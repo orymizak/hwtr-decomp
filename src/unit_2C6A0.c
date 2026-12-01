@@ -658,8 +658,12 @@ u8 Race_IsFinished(void) {
     return ok;
 }
 
-/* NON_MATCHING 194/211 words: FP register allocation in the t clamp (1.0 lands in $f6 instead of $f0) and
- * the second clamp branch is not branch-likely. D_80138D40 as array fixes store scheduling. */
+/* NON_MATCHING 203/211 words: the clamp branch layout and the tail match (storing the lerp / 100 back
+ * into t makes the div result a global pseudo, so it lands in $f2 like in the ROM). FP register
+ * allocation in the clamp still differs: b prefers $f0, so 1.0 lands in $f8 instead of $f0 (and b in
+ * $f0 instead of $f8). D_80138D40 as array fixes store scheduling.
+ * TODO(match-debt): the goto layout and the do/while (0) block (found by the permuter; it fixes a = $f6)
+ * stand in for whatever construct put the clamp arms out of line. */
 #ifdef NON_MATCHING
 #include "common.h"
 #include "race.h"
@@ -702,13 +706,28 @@ u8 pl;
 
         t = 1.0f - (c->fBC - lim) / (2304.0f - lim);
         if (t < 0.0f) {
-            t = 0.0f;
-        } else if (1.0f < t) {
-            t = 1.0f;
-        } else if (t < 0.0f) {
-            t = 0.0f;
+            goto zero;
         }
-        c->yaw = (a + t * (b - a)) / 100.0f * c->yaw;
+        do {
+            if (1.0f < t) {
+                goto one;
+            }
+            if (t < 0.0f) {
+                goto zero2;
+            }
+            goto done;
+        zero:
+            t = 0.0f;
+            goto done;
+        one:
+            t = 1.0f;
+            goto done;
+        zero2:
+            t = 0.0f;
+        done:
+            t = (t * (b - a) + a) / 100.0f;
+            c->yaw = t * c->yaw;
+        } while (0);
     }
     c->unk014 = (f32)(u8)sysInputGetControl[0](pl, 2) / 255.0f;
     c->unk018 = (f32)(u8)sysInputGetControl[0](pl, 3) / 255.0f;

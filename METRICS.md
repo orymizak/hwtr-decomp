@@ -6,7 +6,7 @@ Do not compare figures across metrics: only compare two objdiff runs with each o
 
 | Tool | What it counts | Total | Matched | % |
 |------|----------------|-------|---------|---|
-| objdiff (official) | bytes of functions whose bytes equal the original, exact symbol sizes | 552,756 B / 1,910 fn | 518,576 B / 1,844 fn | 93.82% |
+| objdiff (official) | bytes of functions whose bytes equal the original, exact symbol sizes | 552,756 B / 1,910 fn | 519,868 B / 1,846 fn | 94.05% |
 | `tools/inventory.py` | bytes of functions that have C source (not `INCLUDE_ASM`), size = distance to the next symbol | 554,576 B / 1,915 fn | 520,160 B / 1,850 fn | 93.79% |
 
 (Figures measured on 2026-11-26 by re-running `make` + `python3 tools/objdiff_report.py`
@@ -15,9 +15,9 @@ on the working tree (HEAD 8df6220 + uncommitted changes). ROM SHA-1 `94913a07…
 guarded by `#ifdef NON_MATCHING` fall back to `INCLUDE_ASM` and contribute 0 B to either row. Complete units: 187/221.)
 
 ### Progress to the goal (objdiff)
-- Matched: **518,576 B** of 552,756 B = **93.82 %** (1,844 / 1,910 functions, 96.54 %) — **past 93.8 %!**
+- Matched: **519,868 B** of 552,756 B = **94.05 %** (1,846 / 1,910 functions, 96.65 %) — **past 94 %!**
 - Previous objdiff points (do not mix with inventory.py): 74.77 % (413,280 B, HEAD 31d1fab) → 74.97 % (414,416 B,
-  after `Car_ComputeMass`) → 76.74 % (424,184 B, session 41) → 78.00 % (431,168 B) → 78.67 % (434,864 B, session 44) → 78.92 % (session 46 / HEAD 51af82d) → 80.01 % (442,280 B, session 47) → 81.37 % (449,764 B, session 48) → 84.37 % (466,380 B, session 49) → 87.19 % (HEAD 8df6220) → 89.28 % (493,488 B, session 51) → 89.35 % (493,904 B, session 52) → 90.16 % (498,368 B, session 53) → 90.40 % (499,680 B, session 54) → 90.61 % (500,844 B, session 55–57) → 90.96 % (502,780 B, session 58–59) → 91.11 % (503,596 B, session 60) → 91.25 % (504,372 B, session 61) → 91.54 % (505,980 B, sessions 62–63) → 91.70 % (506,872 B, sessions 64–65) → 92.65 % (512,104 B, session 66) → **93.82 %** (518,576 B, sessions 67–68). Net since 31d1fab: +105,296 B, +70 functions.
+  after `Car_ComputeMass`) → 76.74 % (424,184 B, session 41) → 78.00 % (431,168 B) → 78.67 % (434,864 B, session 44) → 78.92 % (session 46 / HEAD 51af82d) → 80.01 % (442,280 B, session 47) → 81.37 % (449,764 B, session 48) → 84.37 % (466,380 B, session 49) → 87.19 % (HEAD 8df6220) → 89.28 % (493,488 B, session 51) → 89.35 % (493,904 B, session 52) → 90.16 % (498,368 B, session 53) → 90.40 % (499,680 B, session 54) → 90.61 % (500,844 B, session 55–57) → 90.96 % (502,780 B, session 58–59) → 91.11 % (503,596 B, session 60) → 91.25 % (504,372 B, session 61) → 91.54 % (505,980 B, sessions 62–63) → 91.70 % (506,872 B, sessions 64–65) → 92.65 % (512,104 B, session 66) → 93.82 % (518,576 B, sessions 67–68) → **94.05 %** (519,868 B, session 69). Net since 31d1fab: +106,588 B, +72 functions.
 
 ## Why they differ (measured, not assumed)
 

@@ -3549,20 +3549,23 @@ void Championship_Nop(void) {
 typedef struct { s32 lap[9]; s32 f24; u8 p28[2]; u8 f2A; u8 p2B; } CupRec_;
 extern CupRec_ D_80123F60[];
 
-/* TODO(match-debt): 126/127 words (508/508 B exact, s59). `cup == 2` branch matches 100% (`((CupRace_ *)&D_80123EC1)->race` sets MEM_IN_STRUCT_P=1 so the lap store forces the $a0 reload, and duplicating `D_80123F60[2].lap[...] = 0` inside both arms matches the tail merge). Residual: 1-instruction scheduling diff in `else` loop (`subu $v1, $v1, $a0` at 0x1A8 vs 0x1B0 after `lbu D_80123EC1`). */
-#ifdef NON_MATCHING
 typedef struct { u8 b[5]; } Cup5_;
 typedef struct { u8 race; } CupRace_;
 extern Cup5_ D_80100E98;
 extern Cup5_ D_80100EA0;
 static inline u8 *CupSetup_AddOff_(u8 *p, s32 off) { return p + off; }
 
+/* TODO(match-debt): the race byte is read through `CupRace_` (a struct member, so MEM_IN_STRUCT_P forces
+   the reload after each lap store), and the lap-clear address is built in two steps through
+   `CupSetup_AddOff_` (base pointer first, then `race * 4`, then the row offset) so the scheduler keeps the
+   ROM order; a plain `D_80123F60[i].lap[race]` is folded differently by combine. */
 void Cup_SetupRace(void) {
     u8 pts[5];
     u8 used[5];
     u8 i;
     u8 r;
     s32 ofs;
+    u8 *p;
 
     *(Cup5_ *)pts = D_80100E98;
     *(Cup5_ *)used = D_80100EA0;
@@ -3591,13 +3594,11 @@ void Cup_SetupRace(void) {
             } while (used[r] != 0);
             used[r] = 1;
             ofs = i * sizeof(CupRec_);
-            *(s32 *)CupSetup_AddOff_((u8 *)&D_80123F60[0].lap[((CupRace_ *)&D_80123EC1)->race], ofs) = 0;
+            p = CupSetup_AddOff_((u8 *)D_80123F60, ((CupRace_ *)&D_80123EC1)->race * sizeof(s32));
+            *(s32 *)CupSetup_AddOff_(p, ofs) = 0;
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/unit_53B30", Cup_SetupRace);
-#endif
 
 extern u8 D_80100EA8;
 extern s32 D_801414E8;

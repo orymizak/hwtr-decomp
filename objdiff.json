@@ -538,7 +538,7 @@
           "game"
         ],
         "source_path": "src/unit_53B30.c",
-        "complete": false
+        "complete": true
       },
       "base_path": "build/base/src/unit_53B30.o"
     },
@@ -802,7 +802,7 @@
           "audio"
         ],
         "source_path": "src/unit_74AB0.c",
-        "complete": false
+        "complete": true
       },
       "base_path": "build/base/src/unit_74AB0.o"
     },

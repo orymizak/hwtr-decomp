@@ -3,6 +3,14 @@
 ## Trigger: "continúa la decomp de HWTR" (o similar)
 Cuando el usuario indique "continúa la decomp de HWTR" o pida continuar con el proceso de decompilación:
 
+### 0. Evaluación de Carga y Plan de Ejecución
+* Tras leer la última entrada de `SESSION.md`, ejecutar `inventory.py` y comprobar REA, clasificar cada función objetivo:
+  * **(a) Casi-match / ajuste fino:** < 10 palabras de diff o solo registros/stack → permutadores `declperm.py` / `dperm.py`.
+  * **(b) Mediana / patrón conocido:** `try.py` con corte estricto en 5–6 intentos.
+  * **(c) Grande / alta complejidad** (`Ai_Step`, `Coll_*`, structs compartidos): una a la vez, con `rea_query.py` completo y corte en 5–6 intentos.
+* Plan breve (4–6 líneas) con el orden de ataque (a → b → c) y el criterio de congelación (`#ifdef NON_MATCHING` + `TODO(match-debt)`). Indicar cuándo reservar o escalar una función grande, o el cierre de lote (verificación completa y commit), a una sesión dedicada con más margen de razonamiento.
+* **Subagentes (opcional):** solo para tareas acotadas e independientes (búsquedas amplias de `xrefs`/structs o bucles repetitivos de permutación). Pasarles únicamente extractos mínimos de ASM/structs/REA y **nunca** editar `src/*.c` en paralelo.
+
 ### 1. Arranque Rápido (evitar recorridos innecesarios)
 * Leer **solo** la última sesión de `SESSION.md` (~30 líneas) y ejecutar `python3 tools/inventory.py` (o buscar `TODO(match-debt)` en `src/`).
 * **No** leer enteros `MATCH_LOG.md`, `SESSION.md` ni `tools/match/PATTERNS.md` al inicio; consultarlos solo de forma puntual si hace falta contexto de una función o patrón concreto.
@@ -57,3 +65,5 @@ Cuando el usuario indique "continúa la decomp de HWTR" o pida continuar con el 
 * **`MATCH_LOG.md`:** entrada breve por función (3–5 líneas): resultado (`MATCH exacto` | `NON_MATCHING x/n`), **línea `REA:` obligatoria** con lo concreto que aportó (tipo, offset, stride, xref o estructura; o "sin aporte: residual de registros"), hipótesis ganadora o causa del residual, y **Bytes recuperados** (`0 B` si `NON_MATCHING`). Una entrada sin línea `REA:` indica que no se consultó.
 * **`SESSION.md` y `METRICS.md`:** actualizar con el resumen de la sesión y el porcentaje oficial de `objdiff` (única fuente de porcentajes).
 * **`tools/match/PATTERNS.md`:** actualizar solo si aparece un patrón reutilizable nuevo de GCC 2.7.2 o un casi-match relevante.
+  * Al integrar un `MATCH exacto`, retirar su entrada de «Pendientes» (el historial va a `PATTERNS_ARCHIVE.md`); si dejó un patrón reutilizable, añadirlo como regla breve en las secciones generales.
+* **Poda de `SESSION.md`:** conservar en detalle solo las últimas **10 sesiones**; resumir las anteriores en «Historial resumido» (el detalle ya vive en `MATCH_LOG.md` y `METRICS.md`).

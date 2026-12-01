@@ -1127,3 +1127,66 @@ Nota de entorno: `rea` no está disponible en `PATH` en esta sesión (análisis 
 - **Bytes recuperados:** 0 B oficiales.
 
 **Session 68 result:** gran avance `NON_MATCHING` en `Ai_Step` (`2512/3280` → **3037/3280**, +525 palabras, `13072/13120 B`, delta `-48 B`) + diagnósticos sin cambio en `Hud_DrawTurbos` (`377/382`) y `Cup_SetupRace` (`126/127`); **objdiff 93.82 % (518,576 / 552,756 B, 1,844 / 1,910 functions, 187 / 221 complete units)**. Verificación final (`make`, SHA-1 `94913a07…`, `verify_funcs.py`, `check_no_asm.py`, `objdiff_report.py`) OK.
+
+# Session 69 (2026-12-01)
+
+## Cup_SetupRace (unit_53B30, 508 B / 127 instr, frame 0x38) — MATCH exacto (was NON_MATCHING 126/127)
+- **REA:** not re-queried (sessions 59–68 already confirmed the layout: `&D_80123F60 + race * 4 + i * 0x2C`); the clue came from GCC's own `-dS`/`-dR` dumps.
+- **Diagnóstico:** in sched1 the `lbu D_80123EC1` (insn 268) and `sll` (257) tie at priority `7f000001` and the higher LUID goes last; the load's consumer `sll race,2` (271) is placed at T-8 because `la D_80123F60` (273) has a higher LUID and wins T-7. sched2 then keeps `lbu` before `subu`.
+- **Hipótesis ganadora:** `p = CupSetup_AddOff_((u8 *)D_80123F60, race * sizeof(s32)); *(s32 *)CupSetup_AddOff_(p, ofs) = 0;`: the inline copies the base into its parameter first, so `la` precedes the race load in RTL, the tie flips and `subu` lands at 0x1A8 (**127/127**).
+- **Bytes recuperados:** +508 B.
+
+**Session 69 result:** 1 exact match (`Cup_SetupRace` **+508 B**); **objdiff 93.91 % (519,084 / 552,756 B, 1,845 / 1,910 functions, 188 / 221 complete units)**. Verificación (`make`, SHA-1 `94913a07…`, `verify_funcs.py`, `check_no_asm.py`, `objdiff_report.py`) OK.
+
+## n_alFxPull (unit_74AB0, 784 B / 196 instr, frame 0x60) — MATCH exacto (was NON_MATCHING 195/196)
+- **REA:** not queried; the clue came from `tools/ultralib/src/audio/reverb.c` (`alFxPull`) and the `-dS` dump.
+- **Diagnóstico:** sched1 boosts single-set copies (`_a = ptr`, birthing → `7f000001`), but the hard-coded constants were two insns (`lui` + `ior`) and never boosted, so `w0` was placed before `_a`.
+- **Hipótesis ganadora:** follow the libultra source: constant locals `input = 0x7C0; output = 0x930;`, swapped `buff1`/`buff2` in the loop, and a plain `aDMEMMove(ptr++, output, 0x7C0, 184 << 1);`. CSE folds `output` into one `set`, which flips the order (**196/196**); the old `do {} while (0)` barrier is gone.
+- **Bytes recuperados:** +784 B.
+
+## Race_ReadPlayerControls (unit_2C6A0, 844 B / 211 instr, frame 0x30) — NON_MATCHING 194/211 (sin cambio)
+- **REA:** not re-queried (no new data); diagnosis from `-dg`/`-dl` (`.scratch/s69/rp/g.txt`).
+- **Diagnóstico:** `b` (pseudo 110) is the first operand of `sub.s` (`b - a`) whose result is local-allocated to `$f0`, so it prefers `$f0`; global.c then keeps `1.0f` (pseudo 118, allocated earlier) off `$f0` (`regs_someone_prefers`) and it lands in `$f6`. The `bc1tl` conversions of the 2nd/3rd clamp branches follow from that register choice.
+- **Hipótesis probadas (7, ninguna mejora de 21 diffs):** `t * (b - a) + a` (fixes the `add.s` operand order, same count), `(b - a) * t + a`, `c->yaw *= ...`, `c->yaw * (...)`, ternary clamp, `f32 one = 1.0f`, `b -= a`. Permuter 15 min: the only better score (425) changes the logic (`t = 1.0f; t = 0.0f;`), discarded.
+- **Bytes recuperados:** 0 B. Frozen (variant limit).
+
+**Session 69 result (final):** 2 exact matches (`Cup_SetupRace` +508 B, `n_alFxPull` +784 B); **objdiff 94.05 % (519,868 / 552,756 B, 1,846 / 1,910 functions, 189 / 221 complete units)**. Verificación (`make`, SHA-1 `94913a07…`, `verify_funcs.py`, `check_no_asm.py`, `objdiff_report.py`) OK.
+
+# Session 70 (2026-12-01)
+
+## Race_ReadPlayerControls (unit_2C6A0, 844 B / 211 instr, frame 0x30) — NON_MATCHING 200/211 (was 194/211)
+- **REA:** not re-queried; diagnosis from the target branch shape and `-dg`/`-dl` dumps (`.scratch/s70/g1.greg`).
+- **Diagnóstico:** in the ROM all three clamp checks are `bc1tl .L1EC` with the `mov.s` stolen into the delay slot, and the no-clamp path ends in `j .L1F0` with `sub.s` (b - a) in its slot. That only happens when the arms are out of line (checks first, `goto done`, then `t = 0 / 1 / 0` blocks); reorg then steals each arm into its branch. With the arms inline (`if / else if`), the 2nd check stays `bc1f` + `j` and the 3rd becomes `bc1fl`.
+- **Hipótesis ganadora (parcial):** checks with `goto zero / one / zero2; goto done;` and the arms after them (**197/211**, all branch words now match). Residual (14 words): FP registers only. `b - a` is local-allocated to `$f0`, so `b` prefers `$f0`, `1.0f` avoids it and lands in `$f6`; the ROM has `1.0f`=`$f0`, `a`=`$f6`, `b`=`$f8`, and the final `div.s` result in `$f2`.
+- **Hipótesis probadas sin mejora (~20):** MIN/MAX and ternary clamps (186–189), `static inline Clamp01` with returns (194, inline arms), `do/while(0)`, `for(;;)`, `while(1)` with `break` (188), `else goto done` (194), shared `zero` arm (192–193; `1.0f` moves to `$f4`), `b - a` computed per arm into `d` (191, `d` becomes global and `t` takes `$f0`), `static inline Lerp`/`LerpClamp` (197, same registers), `t = t*(b-a)+a`, `c->yaw *= ...`, block-scoped `k` (196–197). Permuter 20 min on the 197 base: two of its best outputs (score 65) use an uninitialised `new_var` for `1.0f` (logic change, discarded); the third wraps everything from the 2nd check to the final store in `do { ... } while (0)`, which gives **200/211** (`a` now in `$f6`; `1.0f` still `$f8`, `b` `$f0`).
+- **Bytes recuperados:** 0 B. Draft: `.scratch/s70/race_readplayercontrols_200.c`; `src/unit_2C6A0.c` updated under `#ifdef NON_MATCHING` (TODO(match-debt) for the goto layout and the `do/while (0)` block).
+
+# Session 71 (2026-12-01)
+
+## Race_ReadPlayerControls (unit_2C6A0, 844 B / 211 instr, frame 0x30) — NON_MATCHING 203/211 (was 200/211)
+- **Diagnóstico:** in the ROM the final `div.s` writes `$f2` (not tied to its dying first operand), so its result is a global pseudo, not an expression temp. Permuter (20 min on the 200 base) found `c->yaw = (lim = ... / 100.0f) * c->yaw` (201); the ROM register is `t`'s (`$f2`).
+- **Hipótesis ganadora (parcial):** `t = (t * (b - a) + a) / 100.0f; c->yaw = t * c->yaw;` → **203/211**, the tail matches. Residual (8 words): `1.0f` in `$f8` instead of `$f0`, `b` in `$f0` instead of `$f8`. `-dg`: `b` gets a `$f0` preference (it follows whichever byte is loaded second, into `$v0`; swapping the loads moves it to `a`); since `1.0f` has no preference of its own, `prune_preferences` keeps it off `$f0`.
+- **Hipótesis probadas sin mejora:** `c->yaw * (...)`, `c->yaw *=`, `s`/block-scoped `k` for the lerp or the div (194–200), `b -= a` (195), `lim = b - a` / `t * (lim = b - a)` (202), split `t = t * (b - a)` (199), swapped or late `a`/`b` loads (198–202), `f32 one = 1.0f` (203), reusing `s` for `1.0f` (189). Permuter 20 min on the 203 base: the only better output (score 40) changes the logic (`b = 1.0f` in an arm), discarded.
+- **Bytes recuperados:** 0 B. Draft: `.scratch/s71/race_readplayercontrols_203.c`; `src/unit_2C6A0.c` updated under `#ifdef NON_MATCHING`.
+
+# Session 72 (2026-12-01)
+
+## Password_Decode (unit_50510, 1304 B / 326 instr, frame 0x58) — NON_MATCHING 324/326 (sin cambio)
+- **REA:** `procedure_pseudo_code`, `callers` (`Password_Apply`), `callees` (`strcmp`); confirmó los 4 tramos sin aporte estructural nuevo (residual de 2 palabras: orden `andi 0xFF` vs `sb D_80123D2C` y delay slot `addu $v0, $v1, $zero` en `0x2E8`).
+- **Diagnóstico:** 14 variantes sobre `Password_FindChar_` (`s32` vs `u8`), `Password_DecodeChar_` (inline directo, `u8 v`, `s32 prev`) y `Password_Wrap32_` (`s32`, ternaria, `d < 0`, 2 args) quedan en `324/326` o bajan a `310–322/326`. Congelada.
+- **Bytes recuperados:** 0 B.
+
+## Hud_DrawTurbos (unit_49CF0, 1528 B / 382 instr, frame 0x68) — NON_MATCHING 377/382 (sin cambio)
+- **REA:** `procedure_pseudo_code`, `callers` (`Hud_DrawPlayer`), `callees` (`Car_Get`, `RaceClock_Get`); sin aporte nuevo.
+- **Diagnóstico:** Sondeo `buf[0..8]` y volcados `-dr`/`-dl`/`-dg` confirman que sin `buf` `vars=16` y `turbos` cae en `0x1F($sp)`, mientras cualquier `buf[>=2]` en `expand` desplaza `turbos` a `0x37($sp)` y `volatile u8 turbos` cae en `0x18($sp)` (`339/389`). Congelada (límite de sesiones).
+- **Bytes recuperados:** 0 B.
+
+## Mesh_BuildDisplayList (unit_19D40, 2708 B / 677 instr, frame 0x58) — NON_MATCHING 591/677 (sin cambio)
+- **REA:** `procedure_pseudo_code`, `callers`, `callees` (`Gfx_LoadTexture`); sin aporte nuevo (rotación pura `$s0..$s6`).
+- **Diagnóstico:** `-df`/`-dg` confirma que el orden relativo de `p+3 > p > v2 > v1 > v0 > 0xE200001C > mesh` es idéntico al objetivo y solo `curTex` (`15 refs / 706 insns`, pri 637 vs 7807 de `p+3`) salta a `$s0`; `register`, `u16` y expresión en línea no alteran la rotación. Congelada (límite de sesiones).
+- **Bytes recuperados:** 0 B.
+
+## Ai_Step (unit_22440, 13120 B / 3280 instr, frame 0x3C8) — NON_MATCHING 3257/3280 (mejorada desde 3037/3280)
+- **REA:** `procedure_pseudo_code`, `callers` (`Ai_Update`), `callees` (`Mtx3_Orthonormalize`, `Bld_StepRacer`, `Car_StartCrash`, `RaceClock_Get`, `cosf`); confirmó el orden de clamp de `steer` (`0.5235984` antes que `-0.5235984`), el bucle de ruedas con puntero base `0x1B0` y `gAiPhysicsCarCount` sin signo (`u8`).
+- **Avance (+220 palabras, tamaño exacto `13120/13120 B`):** rotación `rollM` fila a fila en Bucle 17 (+86w), asignación encadenada a `0.0f` en `rollM`/`skewM` (+37w), división de `ang` y orden `c, c, s, -s` en Bucle 19 (+13w), `{ u32 two = 2; axis = Ai_Rand_Step_(two) * 2; }` + ceros separados en Bucle 18 (+25w), dos bloques `{ f32 inv = ...; }` en Bucle 16 (+11w), `ai->car->state == 1` en Bucle 12, `t1 + ai->angVel` en Bucle 11, `switch (ai->ctlTimer)` en Bucle 4, `s32 cap = 255; if (totalWeight <= 255) cap = totalWeight;` + orden `numFree`/`totalWeight` en Bucle 3, puntero `rp = &car->points[0].rate` + `spd` hoist en Bucle 20, y `extern u8 gAiPhysicsCarCount`. Residual de **23 palabras** (99.30 %): 1w sched en `0x594`, 7w hoist `D_80138D51.b0` en `0x748/0x978`, 9w swap `$s5/$s6` en Bucle 18, y 3w sched (`0xAE8`, `0x2D90`, `0x32AC`). Guardada en `#ifdef NON_MATCHING` de `src/unit_22440.c`.
+- **Bytes recuperados:** 0 B oficiales.
