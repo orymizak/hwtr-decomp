@@ -30,16 +30,20 @@ typedef struct {
 
 /* Race result block filled by Race_Shutdown (0x124 bytes are cleared first). */
 typedef struct {
-    /* 0x00 */ u8 pad0[0x12];
-    /* 0x12 */ u8 points;
-    /* 0x13 */ u8 pad13[0x19];
+    /* 0x00 */ s32 lapTime[8];
+    /* 0x20 */ s32 bestLap;
+    /* 0x24 */ u8 laps;
+    /* 0x25 */ u8 pad25;
+    /* 0x26 */ u8 points;
+    /* 0x27 */ u8 pad27;
+    /* 0x28 */ s32 score;
 } RacerResult; /* size = 0x2C */
 typedef struct {
     /* 0x00 */ s32 outcome;             /* gRaceOutcome */
     /* 0x04 */ u32 unlockedCars[2][2];  /* 64-bit unlocked mystery car bitmask per player (P1, P2) */
-    /* 0x14 */ u8 pad14[0x1C];
-    /* 0x30 */ RacerResult r[1];        /* gRacerCount entries */
-} RaceResult;
+    /* 0x14 */ u32 unlockedTracks[2];   /* unlocked track bitmask per player (P1, P2) */
+    /* 0x1C */ RacerResult r[6];        /* gRacerCount entries */
+} RaceResult; /* size = 0x124 */
 #define RACE_RESULT_SIZE 0x124
 
 #endif

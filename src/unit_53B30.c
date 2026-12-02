@@ -4,6 +4,8 @@
 #include "save.h"
 #include "race.h"
 #include "profile.h"
+#include "lang.h"
+#include "menu.h"
 
 /* Key newly pressed on any of the four pads. */
 #define INPUT_PRESSED_ANY_PAD(key) \
@@ -27,10 +29,9 @@ typedef struct {
     /* 0x1C */ u8 p1C[0x20];
     /* 0x3C */ RaceRes_ res[2];
 } RaceSt_;
-typedef struct { s32 a; s32 b; s32 c; } V12_;
 extern void (*sysModelLoadAsync)(s32, char *, s32);
 extern void (*sysCarInfoLoad)(char *, void *, void *);
-extern void (*D_80140FD8)(void);
+extern void (*sysModelPostLoad)(void); /* Table_FillStubs no-op on N64 */
 void HighScores_UpdateArrows(void);
 extern void (*sysScreenSetBgAlpha)(s32);
 extern u8 (*sysPakRepair)(u8);
@@ -49,8 +50,6 @@ extern s16 D_800F61D0;
 extern u8 gProfileChoice;
 extern void (*sysInputSaveBindings)(s32, s32);
 u8 Cup_IsUnlocked(u8 i);
-typedef struct { u8 a; u8 pad; s16 b; s16 c; u8 pad2[4]; } E0A_;
-typedef struct { u8 pad[2]; u8 n; u8 pad2; E0A_ *arr; u8 pad3[8]; u8 r; u8 g; u8 bl; } T39_;
 extern void (*sysScreenSetClearColor)(s32, s32, s32);
 extern void (*sysScreenBeginFrame)(void);
 extern void (*sysCameraSetPerspective)(f32, f32, f32, f32);
@@ -68,72 +67,45 @@ u32 SaveSlot_GetCount(u8);
 extern u8 gChampProfileChoice;
 void Controls_UpdateArrowsP1(void);
 u8 Controls_HasConflict(void);
-extern u8 D_80124C7E;
-extern u8 D_80124C7F;
-extern u8 D_80124160;
-extern u8 D_801249F0;
-extern u8 D_80124B30;
+extern u8 gPasswordShowP1;
+extern u8 gPasswordShowP2;
+extern GameSave gDefaultSave;
+extern Profile gDefaultProfileP1;
+extern Profile gDefaultProfileP2;
 void Save_InitDefault(void *);
 void Menu_SetupCamera(void);
 extern u8 gNameChangedP1;
 extern u8 gNameChangedP2;
-extern s32 D_80124C78;
-void Menu_LoadModels(s32);
+extern u32 gPasswordShowTime;
+void Menu_LoadModels(MenuObj *);
 s32 KeyRepeat_IsDue(u8 i);
 s32 Pak_AnyChanged(void);
-extern u8 gRaceResult;
-extern s32 D_800F60E8[];
+extern RaceResult gRaceResult;
+extern s32 gCupTotalTimes[];
 u8 Save_Probe(void);
 void KeyRepeat_Accelerate(u8 i);
 extern u8 gSaveLoaded;
 extern u8 D_80100F88[];
-typedef struct { u8 p0[0x10]; s32 unk10; f32 unk14; } ObjG1_;
-typedef struct { s32 d[0x88C / 4]; } Big88C_;
-typedef struct { u8 a; u8 pad; s16 x; s16 y; u8 pad2[4]; } E0A4_;
 typedef struct { char *name; u8 pad[0xC]; } N10_;
 typedef struct { f32 x; f32 y; f32 z; f32 x2; f32 y2; u8 pad[0x1C]; u16 h30; u16 h32; } E34b_;
 typedef struct { u8 pad[0x20]; u8 n; u8 p[3]; N10_ *names; E34b_ *objs; } TBL_;
-typedef struct { u16 idx; u8 pad[2]; s32 lo; s32 hi; s32 y; s32 reset; f32 x; } Scroll4E_;
 typedef struct { u8 a; u8 b; u8 c; s8 lv; } Bars4_;
-typedef struct {
-    char text[0x18];
-    u8 b18;
-    u8 p19[7];
-    s16 x;
-    s16 y;
-    s16 z;
-    u8 align;
-    u8 style;
-    u8 sheet;
-    u8 r;
-    u8 g;
-    u8 b;
-} It2C_;
-#define b0 text[0]
-typedef struct { u8 n; u8 p1[3]; It2C_ *it; } Ls2C_;
-typedef struct { s32 a; s32 b; s32 c; } V12c_;
-typedef struct { u8 *s; s16 n; s16 x6; s16 x8; s16 y; u8 pC[2]; u8 e; u8 f; u8 g; u8 p11[3]; } ItAA4_;
-typedef struct { u8 p0[0x1C]; ItAA4_ *it; } MnAA4_;
-typedef struct { f32 a; f32 b; f32 c; f32 d; } V4B37_;
-typedef struct { Vec3f p; u8 pC[0xC]; f32 f18; f32 f1C; f32 f20; u8 p24[0xE]; s16 s32; } EnB37_;
-typedef struct { s32 *a; u8 p4[0xC]; } RfB37_;
-typedef struct { u8 p0[0x20]; u8 n; u8 p21[3]; RfB37_ *r; EnB37_ *e; } ObB37_;
+typedef MenuObj Ls2C_;
 typedef struct { u8 p0[0xC]; f32 fC; f32 f10; u8 p14[0x20]; } ElC05_;
-typedef struct { char *name; u8 n; u8 p5[3]; s32 v[3]; } Nm5010_;
 typedef struct { char *s; u8 p4[0xC]; } NmC0_;
 typedef struct { f32 x; f32 y; u8 p8[4]; f32 xC; f32 x10; u8 p14[0x1C]; s16 h30; s16 h32; } ElC0_;
 typedef struct { u8 p0[0x20]; u8 n; u8 p21[3]; NmC0_ *names; ElC0_ *elems; } MnC0_;
 typedef struct { char *s; u8 p4[0xC]; } NmC3_;
 typedef struct { f32 x; f32 y; u8 p8[4]; f32 xC; f32 x10; u8 p14[0x20]; } ElC3_;
 typedef struct { u8 p0[0x20]; u8 n; u8 p21[3]; NmC3_ *names; ElC3_ *elems; } MnC3_;
-extern u8 D_80100CB4;
-extern u8 D_80100CCC;
-extern u8 D_80100CDC;
-extern u8 D_800F6474;
+extern char sPakDamagedStr[];
+extern char sPakAttemptRepairStr[];
+extern char sPakDataLostStr[];
+extern u8 gMainMenuRepeatP1;
 s32 *Cheat_GetBufferP1(void);
 void Cheat_ClearP1(void);
 void MainMenu_InputP1(s32 id);
-extern u8 D_800F6475;
+extern u8 gMainMenuRepeatP2;
 s32 *Cheat_GetBufferP2(void);
 void Cheat_ClearP2(void);
 s32 Config_CheckCheatCode(char *code, void *cfg);
@@ -149,34 +121,22 @@ extern u8 D_801410A8[];
 extern u8 D_800F6400;
 extern char *D_800F649C[];
 void Controls_PlaceArrow(u8 which, u8 name, s32 x, s32 y, u8 val);
-extern u8 D_80100DC0;
-extern u8 D_80100DC8;
+extern char sLangEnglishName[];
+extern char sCarNamesEnglishName[];
 u8 Lang_Load(void *);
 u8 CarNames_Load(void *);
-extern s32 D_801411D0;
-extern s32 D_801411D4;
-extern s32 D_801411D8;
-extern s32 D_801411DC;
-extern s32 D_801411E0;
-extern s32 D_801411E4;
-extern s32 D_8012406C;
-extern s32 D_80124070;
-extern s32 D_80124074;
-extern s32 gGameModeNames;
-extern s32 D_8012407C;
-extern s32 D_80124080;
-extern s32 D_80124084;
-extern s32 D_80124088;
-extern s32 D_80124110[];
-extern Nm5010_ D_800F61F0[18];
+extern char *gCupNames[3];
+extern char *gGameModeNames[5];
+extern char *gControlActionNames[13];
+extern ButtonGlyphMap gButtonGlyphMap[18];
 void Menu_DrawModel(u8, f32, f32, f32, f32, f32, f32, f32);
 void Menu_InitViewMtx(f32 (*m)[4]);
 extern void (*sysCameraApply)(f32 (*)[4]);
 extern u8 D_800F648F;
 extern u8 D_800F648E;
 void HighScores_PickRandom(void);
-extern u8 D_80100BD8;
-void MenuList_Reset(s32 arg0);
+extern u8 sMenuEmptyStr[];
+void MenuList_Reset(MenuObj *m);
 s32 Car_IsUnlocked(u8 i, Profile *p);
 extern void (*sysWorldDraw)(u8);
 extern void (*sysFontLoad)(s32, void *);
@@ -184,7 +144,7 @@ extern u8 D_80100F94;
 void Music_PlaySong(void);
 extern s32 (*sysScreenEndFrame)();
 s32 Menu_EndFrame();
-s32 Menu_LoadBg(s32 *a);
+s32 Menu_LoadBg(void *a);
 extern RaceSetup gRaceSetup;
 extern u8 D_80124D10[];
 extern s32 D_800F9FD0[];
@@ -195,7 +155,6 @@ extern u8 D_8010105C;
 extern u8 D_80101064;
 extern s32 (*sysGameStartRace)(void *);
 void *memcpy(void *, const void *, size_t);
-extern u8 *gLangText[];
 extern s32 (*sysFontGetCharWidth)(s32, u8);
 s8 Font_GetKerning(s32, u8, u8);
 s32 SaveSlot_Add(u32 i, Profile *src);
@@ -204,44 +163,25 @@ extern s32 *D_80141268;
 s32 *Jukebox_GetArtist(s32);
 s32 *Jukebox_GetTitle(s32);
 void Options_UpdateSongTexts(void);
-extern u8 D_80100DF4;
-extern s32 *D_80141480;
-extern u8 D_80100E08;
-extern ObjG1_ D_800F6358;
+extern char sMenuFmtStrColon[];
+extern char sBgMainMenuName[];
+extern MenuTicker gMainMenuTicker;
 u8 Save_ReadAll(void);
 void *Save_GetActiveProfile(void);
 s32 SaveSlot_FindPlayer(s32);
-extern u8 D_80100DAC;
-extern u8 D_80100D94;
-extern s32 *D_8014158C;
-extern u8 D_80100D48;
-extern u8 D_80100D58;
-extern u8 D_80100D68;
-extern u8 D_80100D7C;
-extern s32 *D_80141464;
-extern s32 *D_80141468;
-extern s32 *D_8014146C;
-extern u8 D_80100CC8;
-extern u8 D_80100CF0;
-extern u8 D_80100D08;
-extern u8 D_80100D20;
-extern u8 D_80100CAC;
-extern s32 *D_8014124C;
-extern s32 *D_80141250;
-extern u8 D_80100D88;
-extern s32 *D_80141470;
-extern s32 *D_80141474;
-extern s32 *D_80141478;
-extern s32 *D_80141258;
-extern s32 *D_8014125C;
-extern u8 D_80100D38;
-extern s32 *D_80141454;
-extern s32 *D_80141458;
-extern s32 *D_80141234;
-extern s32 *D_80141238;
-extern s32 *D_8014123C;
-extern s32 *D_80141240;
-extern s32 *D_80141244;
+extern char sPakRepairFailedStr[];
+extern char sPakRepairOkStr[];
+extern char sPakNoteTitleStr[];
+extern char sPakNoteCorruptStr[];
+extern char sPakIncompleteSaveStr[];
+extern char sPakDontUseStr[];
+extern char sMenuBlankStr[];
+extern char sPakContNoSaveStr[];
+extern char sPakDamagedTitleStr[];
+extern char sPakUnsupportedStr[];
+extern char sMenuFmtStrIntColon[];
+extern char sPakNoteMissingStr[];
+extern char sPakCreateFailedStr[];
 extern u8 D_80100FAC;
 extern u8 D_80100FB4;
 extern u8 D_80100FBC;
@@ -250,30 +190,25 @@ extern u8 D_80124CA0;
 extern u8 D_80124CC0;
 extern char *D_800F64A8[];
 void HighScores_PlaceArrow(s32 i, s32 x, s32 y, s32 c);
-extern char *D_800F6478[];
+extern char *gChampArrowNames[];
 void Championship_PlaceArrow(s32 i, s32 x, s32 y, s32 c);
-extern char *D_800F646C[];
+extern char *gMainMenuArrowNames[];
 void MainMenu_PlaceArrow(s32 i, s32 x, s32 y, s32 c);
-extern s32 D_80141504;
-extern s32 D_80141508;
-extern s32 D_8014150C;
-extern u8 D_80100CA0;
-extern u8 D_80100EB4;
-extern u8 D_80100F34;
-extern u8 D_80100F48;
-extern s32 *D_80141248;
-extern s32 *D_80141254;
-extern s32 D_80100DBC;
-extern u8 D_80100E74;
-extern ObjG1_ D_800F63A0;
+extern char sMenuFmtStr[];
+extern char sMenuFmtStrStr[];
+extern char sCupQuitLine1[];
+extern char sCupQuitLine2[];
+extern s32 sPasswordBlankStr;
+extern char sBgChampionshipName[];
+extern MenuTicker gChampTicker;
 extern Bars4_ D_801240E4;
-extern u8 D_80100F0C;
-extern u8 D_80100F14;
-extern u8 D_80100F1C;
-void Menu_SetText(Ls2C_ *m, u8 idx, void *str, s32 x, s32 y, s32 z, s32 align, s32 style, u8 sheet, u8 r, u8 g, u8 b);
+extern char sRaceLoseLine1[];
+extern char sRaceLoseLine2Fmt[];
+extern char sRaceLoseLine3[];
+void Menu_SetText(MenuObj *m, u8 idx, void *str, s32 x, s32 y, s32 z, s32 align, s32 style, u8 sheet, u8 r, u8 g, u8 b);
 extern Bars4_ D_801240E0;
 extern u8 D_80100FA4;
-extern ObjG1_ D_800F63B8;
+extern MenuTicker D_800F63B8;
 extern void (*sysInputLoadBindings)(s32, s32);
 extern void (*sysAudioSetMusicVolume)(s32);
 extern void (*sysAudioSetVoiceVolume)(s32);
@@ -281,12 +216,12 @@ extern void (*sysMenuExitHook)(void);
 extern void (*sysScreenFreeBg)(void);
 void MenuFont_FreeAll(void);
 void Menu_FreeAll(void);
-extern u32 D_800F6078[];
+extern u32 gMenuDeltaSecondsTime[];
 u8 Input_PressedOnce(u8 i, s32 k);
 extern void (*sysAudioSetAmbientVolume)(s32);
 void MenuFont_LoadAll(void);
 void MenuObjs_Alloc(void);
-Big88C_ *Save_GetProfile(s32);
+GameSave *Save_GetProfile(s32);
 void Records_SaveRaceResult(void *);
 void Track_SelectPrev(void);
 extern u8 gPasswordP1;
@@ -294,8 +229,7 @@ extern u8 gPasswordP2;
 s32 Password_Apply(void *, Profile *);
 void Password_Get(s32, s32 *);
 void Track_SelectNext(void);
-extern s32 D_8014122C;
-extern u8 D_80100CA4;
+extern char sMenuFmtStrInt[];
 void Profile_InitDefault(void *arg0, s32 arg1);
 void Controls_UpdateArrowsP2(void);
 extern u8 D_800F648C;
@@ -303,56 +237,27 @@ extern u8 D_800F648D;
 extern u8 gPakErrorPort;
 extern u8 D_801240D5;
 extern u8 gCupWon;
-extern s8 D_800F60D4[][6];
+extern s8 gCupTracks[][6];
 void Garage_SetCarTextsP1(void);
 void Garage_SetCarTextsP2(void);
-extern s32 D_801240F4;
-extern u8 D_80124C95;
-void Menu_ResetTicker(ObjG1_ *o);
-extern u8 D_800F6476;
+extern Vec3f gCarPreviewOffsetP2;
+extern u8 gCarModelReadyP2;
+void Menu_ResetTicker(MenuTicker *o);
+extern u8 gMainMenuInputFlip;
 s32 Menu_IsKeyHeld(s32, s32);
-extern u8 D_800F6480;
-extern u8 D_80124C94;
+extern u8 gChampRepeatP1;
+extern u8 gCarModelReadyP1;
 extern void (*sysFontDrawChar)(s32, s32, s32, s32, s32);
 extern void (*sysDraw2DSetColor)(s32, s32, s32);
 extern void Fsm_Trigger(void *, s32);
 extern GameSave *gActiveSave;
-extern u8 D_80123EBE;
-extern u8 D_80123EBF;
-extern u8 D_80123EC1;
 void MenuCar_Draw(u8 id, Vec3f off);
 void MenuGlobe_Draw(s8);
-/* A menu text: a run of positioned glyphs drawn from one font sheet. */
-typedef struct {
-    /* 0x00 */ char str[0x18];
-    /* 0x18 */ u8 nChars;
-    /* 0x19 */ u8 p19[3];
-    /* 0x1C */ E0A4_ *chars;
-    /* 0x20 */ s16 x;
-    /* 0x22 */ s16 y;
-    /* 0x24 */ s16 z;
-    /* 0x26 */ u8 align;
-    /* 0x27 */ u8 style;
-    /* 0x28 */ u8 sheet;
-    /* 0x29 */ u8 r, g, b;
-} MnText_; /* size = 0x2C */
-typedef struct { u8 p0[0x10]; u8 r; u8 g; u8 b; u8 p13[5]; } MnSprite_;
-typedef struct {
-    u8 nText; u8 p1[3]; MnText_ *text;
-    u8 nSprites; u8 p9[3]; MnSprite_ *sprites;
-    u8 nButtons; u8 p11[3]; MnSprite_ *buttons;
-    u8 nItems; u8 p19[0x13];
-    u8 hiR; u8 hiG; u8 hiB;
-} Menu_;
-void Menu_Draw(Menu_ *m, s8 selText, s8 selButton, s32 arg3, s8 selItem, s32 arg5, s32 arg6, u8 noText);
-extern s32 D_801240E8;
-extern s32 D_801240EC;
-extern s32 D_801240F0;
+void Menu_Draw(MenuObj *m, s8 selText, s8 selButton, s32 arg3, s8 selItem, s32 arg5, s32 arg6, u8 noText);
+extern Vec3f gCarPreviewOffsetP1;
 extern u8 (*sysModelPollLoad)();
 extern u8 D_801240DF;
 extern u8 D_80100FE4;
-extern void *D_800F5F10;
-extern void *D_800F5F0C;
 extern s16 D_800F610C[];
 extern s16 D_800F6170[];
 extern u8 gRegisterKey;
@@ -368,8 +273,8 @@ extern s8 D_801240DE;
 extern s8 gRenamePending;
 extern void *D_80124CE0;
 void * SaveSlot_Get(u32, u32);
-extern s32 D_80124150;
-extern s32 D_80124154;
+extern s32 gSelectedProfileIdP1;
+extern s32 gSelectedProfileIdP2;
 extern void *D_800F5F6C;
 extern u8 gKeyboardText;
 extern u8 D_800F64A4;
@@ -394,7 +299,7 @@ extern s8 gGarageDirtyP1;
 extern u8 gGarageReadyP1;
 extern u8 gGarageReadyP2;
 extern u8 gMainMenuSel;
-extern u8 gKeyRepeatTime;
+extern u32 gKeyRepeatTime[2];
 void Menu_StartDim(void);
 void Menu_StartFadeOut(void);
 void Menu_StartFadeIn(void);
@@ -404,80 +309,66 @@ s32 Music_GetSongTrack(u32);
 extern s8 gMenuSong;
 extern u8 gMenuFsm;
 extern char *gCarModelNames[];
-extern f32 D_80123E88;
-extern f32 D_80123E8C;
-extern f32 D_80123E90;
+extern Vec3f gMenuGlobeTargetPos;
 f32 MenuPos_ToWorldX(s32);
 f32 MenuPos_ToWorldY(s32);
 f32 MenuPos_ToWorldZ(s32);
-extern f32 D_80123E70;
-extern Vec3f D_80123E74;
+extern f32 gMenuGlobeAngle;
+extern Vec3f gMenuGlobePos;
 void MenuGlobe_Hide(void);
-extern f32 D_80123E80;
-extern f32 D_80123E84;
-extern f32 D_80123E94;
-extern u8 D_80123E98;
+extern f32 gMenuGlobeScale;
+extern f32 gMenuGlobeTargetAngle;
+extern f32 gMenuGlobeTargetScale;
+extern u8 gMenuGlobeEaseAngle;
 void MenuCar_Hide(u8 i);
-/* Per-player camera zoom and field of view (current/target, radians). */
-extern f32 D_800F60A0[2];
-extern f32 D_800F60A8[2];
-extern f32 D_800F60B0[2];
-extern f32 D_800F60B8[2];
-extern u8 D_800F60C0[2];
+/* Per-player car preview scale and rotation angle (current/target, radians). */
+extern f32 gMenuCarScale[2];
+extern f32 gMenuCarTargetScale[2];
+extern f32 gMenuCarAngle[2];
+extern f32 gMenuCarTargetAngle[2];
+extern u8 gMenuCarEaseAngle[2];
 
 extern s32 (*sysScreenLoadBg)(s32);
 extern s8 gPakDialogSel;
-s32 Menu_LayoutTexts(s32);
-extern s32 D_800F5F18;
-extern s32 D_800F5F1C;
+s32 Menu_LayoutTexts(void *);
 extern s32 (*audMusicStop)();
 extern s8 gMusicFadeMode;
-extern s32 D_800F6468;
+extern u32 gAttractStartTime;
 extern s32 (*sysTimeGetMillis)();
 s32 Menu_FreeModels();
 extern s32 (*sysScreenAllocBg)();
 s32 Lang_Free();
 extern s32 (*sysMenuExit)();
-s32 Menu_StartEnter(s32);
-extern s32 gMenuObjs[];
+s32 Menu_StartEnter(void *);
+extern MenuObj *gMenuObjs[33];
 s32 Menu_HandlePad1(s32);
-extern s32 D_80100DD0;
+extern char sBgLegalName[];
 extern u8 gMenuFadeMode;
 extern u8 gMenuFadeLevel;
 extern u8 gMenuHideText;
-extern s32 D_800F5F20;
-extern s32 D_80100DDC;
-extern s32 D_80100DE4;
-extern s32 D_800F5F24;
-extern s32 D_80100DEC;
+extern char sBgEaLogoName[];
+extern char sBgSfsLogoName[];
+extern char sBgSplashName[];
 extern s8 gSplashSeen;
-extern s8 D_80124C75;
-s32 Menu_ResetTexts(s32);
-extern s32 D_800F5F14;
-extern s32 gKeyRepeatDelay;
-extern s32 D_80124C88;
+extern s8 gSplashSfxPlayed;
+s32 Menu_ResetTexts(void *);
+extern u32 gKeyRepeatDelay[2];
 extern s32 (*sysModelAllocBuffers)();
 extern s32 (*sysModelFreeBuffers)();
 extern s32 (*sysModelFree)(s32);
-extern s32 (*D_80140FDC)();
-s32 NameList_Find(s32 *);
-s32 NameList_Remove(s32 *);
-extern s32 D_80100E10;
+extern s32 (*sysModelPreFree)(); /* Table_FillStubs no-op on N64 */
+s32 NameList_Find(void *);
+s32 NameList_Remove(void *);
+extern char sTrackPreviewWorldName[];
 extern s32 (*sysWorldFree)(s32);
-extern s32 D_800F5F28;
-s32 Menu_Nop(s32);
-extern s32 D_800F5F2C;
+s32 Menu_Nop(void *);
 extern s8 gInChampionship;
 extern s8 gChampionshipSel;
-s32 Menu_StartLeave(s32);
-extern s32 D_800F5F34;
-extern s32 D_80100ED4;
-extern s32 D_800F5F38;
-extern s32 D_80100EFC;
-extern s32 D_80124C98;
-extern s32 D_800F5F3C;
-extern s32 D_80100F04;
-extern s32 D_800F5F30;
+s32 Menu_StartLeave(void *);
+extern char sBgCupResultsName[];
+extern char sBgRaceWinName[];
+extern u32 gRaceEndShowTime;
+extern char sBgRaceLoseName[];
 extern s8 gCupQuitChoice;
 extern s32 D_800F6484;
 extern s32 D_800F6488;
@@ -545,7 +436,7 @@ s32 strcpy(s32 *, s32);
 extern s32 gPlayer2Name;
 extern s32 gPlayer1Name;
 
-extern u32 D_800F6050[];
+extern u32 gMenuDeltaTenthsTime[];
 extern s32 (*sysTimeGetMillis)();
 
 /* TODO (Bug potential): Discontinuity in delta time calculation. In Menu_DeltaSeconds, delta > 500 clamps to 0.5f (d / 1000.0f).
@@ -558,18 +449,18 @@ f32 Menu_DeltaTenths(u8 arg0) {
     u32 delta;
     f32 ret;
 
-    if (D_800F6050[arg0] == 0) {
+    if (gMenuDeltaTenthsTime[arg0] == 0) {
         ret = 0.15f;
-        D_800F6050[arg0] = sysTimeGetMillis();
+        gMenuDeltaTenthsTime[arg0] = sysTimeGetMillis();
     } else {
         now = sysTimeGetMillis();
-        delta = now - D_800F6050[arg0];
+        delta = now - gMenuDeltaTenthsTime[arg0];
         if (delta > 100) {
             ret = 0.1f;
         } else {
             ret = (f32)delta / 100.0f;
         }
-        D_800F6050[arg0] = now;
+        gMenuDeltaTenthsTime[arg0] = now;
     }
     return ret;
 }
@@ -580,18 +471,18 @@ f32 Menu_DeltaSeconds(u8 i) {
     u32 now;
     u32 d;
 
-    if (D_800F6078[i] == 0) {
+    if (gMenuDeltaSecondsTime[i] == 0) {
         r = 0.15f;
-        D_800F6078[i] = sysTimeGetMillis();
+        gMenuDeltaSecondsTime[i] = sysTimeGetMillis();
     } else {
         now = sysTimeGetMillis();
-        d = now - D_800F6078[i];
+        d = now - gMenuDeltaSecondsTime[i];
         if (d > 500) {
             r = 0.5f;
         } else {
             r = d / 1000.0f;
         }
-        D_800F6078[i] = now;
+        gMenuDeltaSecondsTime[i] = now;
     }
     return r;
 }
@@ -604,7 +495,7 @@ void Menu_SubmitModel(s8 a) {
 }
 
 
-s32 Menu_LoadBg(s32 *a) {
+s32 Menu_LoadBg(void *a) {
     return sysScreenLoadBg((s32)a);
 }
 
@@ -723,17 +614,19 @@ void Menu_DrawModel(u8 id, f32 x, f32 y, f32 z, f32 rx, f32 ry, f32 rz, f32 scal
     Menu_SubmitModel(id);
 }
 
-void Menu_DrawModels(ObB37_ *o) {
+void Menu_DrawModels(MenuObj *o) {
     u8 i;
     s32 r;
 
-    for (i = 0; i < o->n; i++) {
-        r = NameList_Find(o->r[i].a);
-        Menu_DrawModel(r, o->e[i].p.x, o->e[i].p.y, o->e[i].p.z, o->e[i].f18, o->e[i].f1C, o->e[i].f20, o->e[i].s32 / 100.0f);
+    for (i = 0; i < o->nModels; i++) {
+        r = NameList_Find(o->models[i].name);
+        Menu_DrawModel(r, o->modelStates[i].pos.x, o->modelStates[i].pos.y, o->modelStates[i].pos.z,
+                       o->modelStates[i].rot.x, o->modelStates[i].rot.y, o->modelStates[i].rot.z,
+                       o->modelStates[i].scale / 100.0f);
     }
 }
 
-void Menu_DrawText(MnText_ *t, u8 mode, u8 c) {
+void Menu_DrawText(MenuText *t, u8 mode, u8 c) {
     u8 r = 0;
     u8 g = 0;
     u8 b = 0;
@@ -745,55 +638,55 @@ void Menu_DrawText(MnText_ *t, u8 mode, u8 c) {
         b = t->b;
     }
     for (i = 0; i < t->nChars; i++) {
-        E0A4_ *e = &t->chars[i];
+        MenuChar *e = &t->chars[i];
 
         if (mode != 0) {
-            Menu_DrawChar(e->a, t->sheet, e->x, e->y, mode, c, c, c);
+            Menu_DrawChar(e->ch, t->sheet, e->x, e->y, mode, c, c, c);
         } else {
-            Menu_DrawChar(e->a, t->sheet, e->x, e->y, 0, r, g, b);
+            Menu_DrawChar(e->ch, t->sheet, e->x, e->y, 0, r, g, b);
         }
     }
 }
 
-void Menu_DrawSprite(T39_ *t, u8 r, u8 g, u8 b) {
+void Menu_DrawSprite(MenuSprite *t, u8 r, u8 g, u8 b) {
     s32 i;
 
-    for (i = 0; i < t->n; i++) {
-        E0A_ *e = (E0A_ *)((u8 *)t->arr + i * 10);
+    for (i = 0; i < t->nChars; i++) {
+        MenuChar *e = (MenuChar *)((u8 *)t->chars + i * sizeof(MenuChar));
 
-        Menu_DrawChar(e->a, 1, e->b, e->c, 0, t->r, t->g, t->bl);
+        Menu_DrawChar(e->ch, 1, e->x, e->y, 0, t->r, t->g, t->b);
     }
 }
 
 
-void Menu_DrawButton(u8 *t, u8 r, s32 g, s32 b, u8 mode, s32 unused, u8 c) {
+void Menu_DrawButton(MenuSprite *t, u8 r, s32 g, s32 b, u8 mode, s32 unused, u8 c) {
     s32 one = 1;
     s32 i;
 
-    for (i = 0; i < t[2]; i++) {
-        E0A4_ *e = &(*(E0A4_ **)(t + 4))[i];
+    for (i = 0; i < t->nChars; i++) {
+        MenuChar *e = &t->chars[i];
 
         if (mode != 0) {
-            Menu_DrawChar(e->a, one, e->x, e->y, mode, c, c, c);
+            Menu_DrawChar(e->ch, one, e->x, e->y, mode, c, c, c);
         } else {
-            Menu_DrawChar(e->a, one, e->x, e->y, 0, r, g, b);
+            Menu_DrawChar(e->ch, one, e->x, e->y, 0, r, g, b);
         }
     }
 }
 
 
-void Menu_DrawItem(MnAA4_ *m, u8 idx, u8 col) {
-    ItAA4_ *it;
+void Menu_DrawItem(MenuObj *m, u8 idx, u8 col) {
+    MenuField *it;
     s32 i;
     s32 x;
     s32 y;
 
-    it = &m->it[idx];
+    it = &m->fields[idx];
     i = 0;
     y = it->y;
-    x = (it->x6 + it->x8) / 2 - (it->n * 15) / 2;
-    for (; i < it->n; i++, x += 15) {
-        Menu_DrawChar(it->s[i], 0, x, y, col, it->e, it->f, it->g);
+    x = (it->x0 + it->x1) / 2 - (it->len * 15) / 2;
+    for (; i < it->len; i++, x += 15) {
+        Menu_DrawChar(it->buf[i], 0, x, y, col, it->r, it->g, it->b);
     }
 }
 
@@ -811,61 +704,61 @@ void Menu_DrawItem(MnAA4_ *m, u8 idx, u8 col) {
  *   } PlayerCam;
  */
 void MenuCar_Init(u8 i) {
-    D_800F60C0[i] = 0;
-    D_800F60B0[i] = CAM_FOV_130DEG;
-    D_800F60B8[i] = CAM_FOV_130DEG;
-    D_800F60A0[i] = 1.0f;
-    D_800F60A8[i] = 1.0f;
+    gMenuCarEaseAngle[i] = 0;
+    gMenuCarAngle[i] = CAM_FOV_130DEG;
+    gMenuCarTargetAngle[i] = CAM_FOV_130DEG;
+    gMenuCarScale[i] = 1.0f;
+    gMenuCarTargetScale[i] = 1.0f;
 }
 
 s32 MenuCar_ResetAngle(u8 i) {
-    D_800F60B8[i] = CAM_FOV_130DEG;
-    D_800F60B0[i] = CAM_FOV_130DEG;
+    gMenuCarTargetAngle[i] = CAM_FOV_130DEG;
+    gMenuCarAngle[i] = CAM_FOV_130DEG;
     return 1;
 }
 
 void MenuCar_Show(u8 i) {
     if (i < 2) {
-        D_800F60A0[i] = 0.0f;
-        D_800F60C0[i] = 0;
-        D_800F60A8[i] = 1.0f;
-        D_800F60B8[i] = CAM_FOV_130DEG;
+        gMenuCarScale[i] = 0.0f;
+        gMenuCarEaseAngle[i] = 0;
+        gMenuCarTargetScale[i] = 1.0f;
+        gMenuCarTargetAngle[i] = CAM_FOV_130DEG;
     }
 }
 
 void MenuCar_Hide(u8 i) {
     if (i < 2) {
-        D_800F60A8[i] = 0.0f;
-        D_800F60C0[i] = 0;
+        gMenuCarTargetScale[i] = 0.0f;
+        gMenuCarEaseAngle[i] = 0;
     }
 }
 
 void MenuCar_ScaleTo150(u8 i) {
     if (i < 2) {
-        D_800F60C0[i] = 0;
-        D_800F60A8[i] = 1.5f;
+        gMenuCarEaseAngle[i] = 0;
+        gMenuCarTargetScale[i] = 1.5f;
     }
 }
 
 void MenuCar_ScaleTo100(u8 i) {
     if (i < 2) {
-        D_800F60C0[i] = 0;
-        D_800F60A8[i] = 1.0f;
-        D_800F60B8[i] = CAM_FOV_130DEG;
+        gMenuCarEaseAngle[i] = 0;
+        gMenuCarTargetScale[i] = 1.0f;
+        gMenuCarTargetAngle[i] = CAM_FOV_130DEG;
     }
 }
 
 void MenuCar_ScaleTo175(u8 i) {
     if (i < 2) {
-        D_800F60C0[i] = 0;
-        D_800F60A8[i] = 1.75f;
+        gMenuCarEaseAngle[i] = 0;
+        gMenuCarTargetScale[i] = 1.75f;
     }
 }
 
 void MenuCar_ScaleTo200(u8 i) {
     if (i < 2) {
-        D_800F60C0[i] = 0;
-        D_800F60A8[i] = 2.0f;
+        gMenuCarEaseAngle[i] = 0;
+        gMenuCarTargetScale[i] = 2.0f;
     }
 }
 
@@ -903,9 +796,9 @@ void MenuCar_Draw(u8 id, Vec3f off) {
     } else {
         dt = Menu_DeltaTenths(1);
     }
-    if (D_800F60C0[id] != 0) {
-        f32 diff = D_800F60B8[id] - D_800F60B0[id];
-        D_800F60B0[id] += diff * dt;
+    if (gMenuCarEaseAngle[id] != 0) {
+        f32 diff = gMenuCarTargetAngle[id] - gMenuCarAngle[id];
+        gMenuCarAngle[id] += diff * dt;
     } else {
         {
             f32 ds;
@@ -914,19 +807,19 @@ void MenuCar_Draw(u8 id, Vec3f off) {
             } else {
                 ds = Menu_DeltaSeconds(1);
             }
-            D_800F60B0[id] += ds * 1.256636f;
+            gMenuCarAngle[id] += ds * 1.256636f;
         }
-        while (D_800F60B0[id] > 6.28318f) {
-            D_800F60B0[id] -= 6.28318f;
+        while (gMenuCarAngle[id] > 6.28318f) {
+            gMenuCarAngle[id] -= 6.28318f;
         }
-        sysModelRotateAllParts(id, D_800F60B0[id] * 4.0f);
+        sysModelRotateAllParts(id, gMenuCarAngle[id] * 4.0f);
     }
     {
-        f32 diff = D_800F60A8[id] - D_800F60A0[id];
-        D_800F60A0[id] += diff * dt;
+        f32 diff = gMenuCarTargetScale[id] - gMenuCarScale[id];
+        gMenuCarScale[id] += diff * dt;
     }
-    if (D_800F60A8[id] == 0.0f && D_800F60A0[id] < 1.0f / 3.0f) {
-        D_800F60A0[id] = 0.0f;
+    if (gMenuCarTargetScale[id] == 0.0f && gMenuCarScale[id] < 1.0f / 3.0f) {
+        gMenuCarScale[id] = 0.0f;
     }
 
     d.x = gMenuCarTarget[id].x - gMenuCarPos[id].x;
@@ -939,15 +832,15 @@ void MenuCar_Draw(u8 id, Vec3f off) {
     gMenuCarPos[id].y += d.y;
     gMenuCarPos[id].z += d.z;
 
-    m[0][0] *= D_800F60A0[id];
-    m[0][1] *= D_800F60A0[id];
-    m[0][2] *= D_800F60A0[id];
-    m[1][0] *= D_800F60A0[id];
-    m[1][1] *= D_800F60A0[id];
-    m[1][2] *= D_800F60A0[id];
-    m[2][0] *= D_800F60A0[id];
-    m[2][1] *= D_800F60A0[id];
-    m[2][2] *= D_800F60A0[id];
+    m[0][0] *= gMenuCarScale[id];
+    m[0][1] *= gMenuCarScale[id];
+    m[0][2] *= gMenuCarScale[id];
+    m[1][0] *= gMenuCarScale[id];
+    m[1][1] *= gMenuCarScale[id];
+    m[1][2] *= gMenuCarScale[id];
+    m[2][0] *= gMenuCarScale[id];
+    m[2][1] *= gMenuCarScale[id];
+    m[2][2] *= gMenuCarScale[id];
 
     m[0][3] += m[0][0] * gMenuCarPos[id].x + m[0][1] * gMenuCarPos[id].y + m[0][2] * gMenuCarPos[id].z;
     m[1][3] += m[1][0] * gMenuCarPos[id].x + m[1][1] * gMenuCarPos[id].y + m[1][2] * gMenuCarPos[id].z;
@@ -972,8 +865,8 @@ void MenuCar_Draw(u8 id, Vec3f off) {
         m[2][2] = b;
     }
     {
-        f32 c = cosf(D_800F60B0[id]);
-        f32 s = sinf(D_800F60B0[id]);
+        f32 c = cosf(gMenuCarAngle[id]);
+        f32 s = sinf(gMenuCarAngle[id]);
         f32 a, b;
 
         a = m[0][0] * c + m[0][1] * s;
@@ -999,42 +892,42 @@ void MenuCar_Draw(u8 id, Vec3f off) {
 }
 
 void MenuGlobe_SpinLarge(void) {
-    D_80123E98 = 0;
-    D_80123E94 = 0.75f;
+    gMenuGlobeEaseAngle = 0;
+    gMenuGlobeTargetScale = 0.75f;
 }
 
 void MenuGlobe_SpinSmall(void) {
-    D_80123E98 = 0;
-    D_80123E94 = 0.5f;
-    D_80123E84 = 2.5307255f;
+    gMenuGlobeEaseAngle = 0;
+    gMenuGlobeTargetScale = 0.5f;
+    gMenuGlobeTargetAngle = 2.5307255f;
 }
 
 void MenuGlobe_Reset(void) {
-    D_80123E80 = 0.0f;
-    D_80123E98 = 0;
-    D_80123E94 = 0.5f;
-    D_80123E84 = 2.5307255f;
+    gMenuGlobeScale = 0.0f;
+    gMenuGlobeEaseAngle = 0;
+    gMenuGlobeTargetScale = 0.5f;
+    gMenuGlobeTargetAngle = 2.5307255f;
 }
 
 void MenuGlobe_Hide(void) {
-    D_80123E94 = 0.0f;
-    D_80123E98 = 0;
+    gMenuGlobeTargetScale = 0.0f;
+    gMenuGlobeEaseAngle = 0;
 }
 
 void MenuGlobe_SetPos(s32 arg0, s32 arg1, s32 arg2) {
-    D_80123E74.x = MenuPos_ToWorldX(arg0);
-    D_80123E74.y = MenuPos_ToWorldY(arg1);
-    D_80123E74.z = MenuPos_ToWorldZ(arg2);
+    gMenuGlobePos.x = MenuPos_ToWorldX(arg0);
+    gMenuGlobePos.y = MenuPos_ToWorldY(arg1);
+    gMenuGlobePos.z = MenuPos_ToWorldZ(arg2);
 }
 
 void MenuGlobe_MoveTo(s32 arg0, s32 arg1, s32 arg2) {
-    D_80123E88 = MenuPos_ToWorldX(arg0);
-    D_80123E8C = MenuPos_ToWorldY(arg1);
-    D_80123E90 = MenuPos_ToWorldZ(arg2);
+    gMenuGlobeTargetPos.x = MenuPos_ToWorldX(arg0);
+    gMenuGlobeTargetPos.y = MenuPos_ToWorldY(arg1);
+    gMenuGlobeTargetPos.z = MenuPos_ToWorldZ(arg2);
 }
 
-extern s32 D_80100BD0;
-/* Draws the rotating menu model (D_80100BD0): eases its angle, scale and position towards the targets set by
+extern char sMenuGlobeWorldName[];
+/* Draws the rotating menu model ("world"): eases its angle, scale and position towards the targets set by
  * MenuGlobe_SpinLarge..MenuGlobe_MoveTo (or spins freely when no target angle is set), then submits it. */
 void MenuGlobe_Draw(s8 unused) {
     f32 m[3][4];
@@ -1043,39 +936,39 @@ void MenuGlobe_Draw(s8 unused) {
 
     Menu_InitViewMtx(m);
     k = Menu_DeltaTenths(3);
-    if (D_80123E98) {
-        D_80123E70 += (D_80123E84 - D_80123E70) * k;
+    if (gMenuGlobeEaseAngle) {
+        gMenuGlobeAngle += (gMenuGlobeTargetAngle - gMenuGlobeAngle) * k;
     } else {
-        D_80123E70 += Menu_DeltaSeconds(3) * 1.256636f;
-        while (D_80123E70 > 6.28318f) {
-            D_80123E70 -= 6.28318f;
+        gMenuGlobeAngle += Menu_DeltaSeconds(3) * 1.256636f;
+        while (gMenuGlobeAngle > 6.28318f) {
+            gMenuGlobeAngle -= 6.28318f;
         }
     }
-    D_80123E80 += (D_80123E94 - D_80123E80) * k;
-    if (D_80123E94 == 0.0f && D_80123E80 < 0.33333334f) {
-        D_80123E80 = 0.0f;
+    gMenuGlobeScale += (gMenuGlobeTargetScale - gMenuGlobeScale) * k;
+    if (gMenuGlobeTargetScale == 0.0f && gMenuGlobeScale < 0.33333334f) {
+        gMenuGlobeScale = 0.0f;
     }
-    d.x = D_80123E88 - D_80123E74.x;
-    d.y = D_80123E8C - D_80123E74.y;
-    d.z = D_80123E90 - D_80123E74.z;
+    d.x = gMenuGlobeTargetPos.x - gMenuGlobePos.x;
+    d.y = gMenuGlobeTargetPos.y - gMenuGlobePos.y;
+    d.z = gMenuGlobeTargetPos.z - gMenuGlobePos.z;
     d.x *= k;
     d.y *= k;
     d.z *= k;
-    D_80123E74.x += d.x;
-    D_80123E74.y += d.y;
-    D_80123E74.z += d.z;
-    m[0][0] *= D_80123E80;
-    m[0][1] *= D_80123E80;
-    m[0][2] *= D_80123E80;
-    m[1][0] *= D_80123E80;
-    m[1][1] *= D_80123E80;
-    m[1][2] *= D_80123E80;
-    m[2][0] *= D_80123E80;
-    m[2][1] *= D_80123E80;
-    m[2][2] *= D_80123E80;
-    m[0][3] += m[0][0] * D_80123E74.x + m[0][1] * D_80123E74.y + m[0][2] * D_80123E74.z;
-    m[1][3] += m[1][0] * D_80123E74.x + m[1][1] * D_80123E74.y + m[1][2] * D_80123E74.z;
-    m[2][3] += m[2][0] * D_80123E74.x + m[2][1] * D_80123E74.y + m[2][2] * D_80123E74.z;
+    gMenuGlobePos.x += d.x;
+    gMenuGlobePos.y += d.y;
+    gMenuGlobePos.z += d.z;
+    m[0][0] *= gMenuGlobeScale;
+    m[0][1] *= gMenuGlobeScale;
+    m[0][2] *= gMenuGlobeScale;
+    m[1][0] *= gMenuGlobeScale;
+    m[1][1] *= gMenuGlobeScale;
+    m[1][2] *= gMenuGlobeScale;
+    m[2][0] *= gMenuGlobeScale;
+    m[2][1] *= gMenuGlobeScale;
+    m[2][2] *= gMenuGlobeScale;
+    m[0][3] += m[0][0] * gMenuGlobePos.x + m[0][1] * gMenuGlobePos.y + m[0][2] * gMenuGlobePos.z;
+    m[1][3] += m[1][0] * gMenuGlobePos.x + m[1][1] * gMenuGlobePos.y + m[1][2] * gMenuGlobePos.z;
+    m[2][3] += m[2][0] * gMenuGlobePos.x + m[2][1] * gMenuGlobePos.y + m[2][2] * gMenuGlobePos.z;
     {
         f32 c = cosf(-1.2217295f);
         f32 s = sinf(-1.2217295f);
@@ -1095,8 +988,8 @@ void MenuGlobe_Draw(s8 unused) {
         m[2][2] = b;
     }
     {
-        f32 c = cosf(D_80123E70);
-        f32 s = sinf(D_80123E70);
+        f32 c = cosf(gMenuGlobeAngle);
+        f32 s = sinf(gMenuGlobeAngle);
         f32 a, b;
 
         a = m[0][0] * c + m[0][1] * s;
@@ -1113,13 +1006,13 @@ void MenuGlobe_Draw(s8 unused) {
         m[2][1] = b;
     }
     sysCameraApply(m);
-    sysWorldDraw(NameList_Find(&D_80100BD0));
+    sysWorldDraw(NameList_Find(sMenuGlobeWorldName));
 }
 
 extern u8 gMenuHighlight;
 /* Draws a menu: its texts (selText highlighted), sprites, buttons (selButton highlighted) and
  * items (selItem highlighted), pulsing the highlight colour over time. */
-void Menu_Draw(Menu_ *m, s8 selText, s8 selButton, s32 arg3, s8 selItem, s32 arg5, s32 arg6, u8 noText) {
+void Menu_Draw(MenuObj *m, s8 selText, s8 selButton, s32 arg3, s8 selItem, s32 arg5, s32 arg6, u8 noText) {
     u32 i;
 
     gMenuHighlight += (s32)(Menu_DeltaSeconds(8) * 450.0f);
@@ -1143,7 +1036,7 @@ void Menu_Draw(Menu_ *m, s8 selText, s8 selButton, s32 arg3, s8 selItem, s32 arg
             Menu_DrawButton(&m->buttons[i], m->buttons[i].r, m->buttons[i].g, m->buttons[i].b, 0, 1, gMenuHighlight);
         }
     }
-    for (i = 0; i < m->nItems; i++) {
+    for (i = 0; i < m->nFields; i++) {
         if ((s8)i == selItem) {
             Menu_DrawItem(m, i, 1);
         } else {
@@ -1152,19 +1045,19 @@ void Menu_Draw(Menu_ *m, s8 selText, s8 selButton, s32 arg3, s8 selItem, s32 arg
     }
 }
 
-void Menu_SetText(Ls2C_ *m, u8 idx, void *str, s32 x, s32 y, s32 z, s32 align, s32 style, u8 sheet, u8 r, u8 g, u8 b) {
-    It2C_ *item;
+void Menu_SetText(MenuObj *m, u8 idx, void *str, s32 x, s32 y, s32 z, s32 align, s32 style, u8 sheet, u8 r, u8 g, u8 b) {
+    MenuText *item;
     char *dst;
     char *src;
     char *end;
 
-    if (idx > (s32)(m->n - 1)) {
+    if (idx > (s32)(m->nText - 1)) {
         return;
     }
 
-    item = &m->it[idx];
+    item = &m->text[idx];
     if (str == NULL) {
-        item->text[0] = D_80100BD8;
+        item->text[0] = sMenuEmptyStr[0];
     } else if (strlen(str) >= 25) {
         dst = item->text;
         src = str;
@@ -1187,37 +1080,36 @@ void Menu_SetText(Ls2C_ *m, u8 idx, void *str, s32 x, s32 y, s32 z, s32 align, s
     item->sheet = sheet;
 }
 
-void MenuList_Reset(s32 arg0) {
-    Ls2C_ *l = (Ls2C_ *)arg0;
+void MenuList_Reset(MenuObj *l) {
     u8 i;
     u8 *src;
 
     i = 0;
-    if (l->n != 0) {
-        src = &D_80100BD8;
+    if (l->nText != 0) {
+        src = sMenuEmptyStr;
         do {
-            l->it[i].b0 = *src;
-            l->it[i].b18 = 0;
+            l->text[i].text[0] = *src;
+            l->text[i].nChars = 0;
             i++;
-        } while (i < l->n);
+        } while (i < l->nText);
     }
 }
 
-void Menu_ResetTicker(ObjG1_ *o) {
-    o->unk14 = o->unk10;
+void Menu_ResetTicker(MenuTicker *o) {
+    o->x = o->startX;
 }
 
 
-void Menu_DrawTicker(Scroll4E_ *t) {
+void Menu_DrawTicker(MenuTicker *t) {
     u8 *s;
     s32 x;
     s32 n;
 
-    s = gLangText[t->idx];
+    s = (u8 *)gLangText[t->langId];
     x = t->x;
     n = 0;
     for (; *s != 0; s++) {
-        if (t->lo < x && x < t->hi) {
+        if (t->left < x && x < t->right) {
             Menu_DrawChar(*s, 1, x, t->y, 1, 0xF0, 0xF0, 0xF0);
             n++;
         }
@@ -1227,8 +1119,8 @@ void Menu_DrawTicker(Scroll4E_ *t) {
             x += sysFontGetCharWidth(0, *s);
         }
     }
-    if (n == 0 && t->x < t->lo) {
-        t->x = t->reset;
+    if (n == 0 && t->x < t->left) {
+        t->x = t->startX;
         return;
     }
     t->x -= Menu_DeltaSeconds(4) * 45.0f;
@@ -1238,16 +1130,16 @@ u8 Text_ButtonGlyphs(char *name, u8 *out) {
     u8 i;
     u8 j;
 
-    for (i = 0; i < ARRAY_COUNT(D_800F61F0); i++) {
-        if (strcmp(name, D_800F61F0[i].name) == 0) {
-            for (j = 0; j < D_800F61F0[i].n; j++) {
-                out[j] = D_800F61F0[i].v[j];
+    for (i = 0; i < ARRAY_COUNT(gButtonGlyphMap); i++) {
+        if (strcmp(name, gButtonGlyphMap[i].name) == 0) {
+            for (j = 0; j < gButtonGlyphMap[i].count; j++) {
+                out[j] = gButtonGlyphMap[i].glyphs[j];
             }
             out[j] = 0;
             return 1;
         }
     }
-    sprintf((char *)out, (char *)&D_80100CA0, name);
+    sprintf((char *)out, sMenuFmtStr, name);
     return 0;
 }
 
@@ -1278,7 +1170,7 @@ void Profile_InitDefault(void *arg0, s32 arg1) {
     u8 i = arg1;
     u8 j;
 
-    sprintf((char *)buf, (char *)&D_80100CA4, D_8014122C, i + 1);
+    sprintf((char *)buf, sMenuFmtStrInt, gLangText[LANG_PLAYER], i + 1);
     strcpy((s32 *)(o + 8), (s32)buf);
     *(u32 *)(o + 0x14) = 0xB48EE52E;
     *(s32 *)(o + 0x18) = 0x10B;
@@ -1296,17 +1188,13 @@ void Profile_InitDefault(void *arg0, s32 arg1) {
 }
 
 
-typedef struct { char name[12]; u32 value; } SaveRecord;
-typedef struct { SaveRecord e[5]; } SaveRecTable;
-/* Save data (gActiveSave): record tables, two per track (12) and one per cup (3). */
-typedef struct { u8 p0[4]; SaveRecTable highA[12]; SaveRecTable times[12]; SaveRecTable highB[3]; } SaveData;
 void Menu_UpdateFade(void);
-#define SAVE_DATA ((SaveData *)gActiveSave)
-extern char *D_80141230;
 
-/* TODO(match-debt): register asm for opt and ff preserves GCC 2.7.2 register allocation */
 extern u8 gTuning[];
 
+/* Fills every record table with empty entries and sets the default options.
+ * TODO(match-debt): the tables are addressed as g + offset + i * size; &g->raceRecords[i]
+ * changes the address arithmetic. */
 void Save_InitDefault(void *save) {
     GameSave *g = save;
     SaveRecord a;
@@ -1315,41 +1203,39 @@ void Save_InitDefault(void *save) {
     u8 i;
     u8 j;
     SaveRecTable *t;
-    register u8 opt asm("$4");
-    register u8 ff asm("$3");
+    u8 opt;
 
     for (i = 0; i < 12; i++) {
         j = 0;
-        t = (SaveRecTable *)(i * 80 + (s32)g + 4);
+        t = (SaveRecTable *)(i * (s32)sizeof(SaveRecTable) + (s32)g + OFFSETOF(GameSave, raceRecords));
         for (; j < 5; j++) {
-            strcpy((s32 *)a.name, (s32)D_80141230);
+            strcpy((s32 *)a.name, (s32)gLangText[LANG_EMPTY]);
             a.value = 0;
             t->e[j] = a;
         }
         j = 0;
-        t = (SaveRecTable *)(i * 80 + (s32)g + 0x3C4);
+        t = (SaveRecTable *)(i * (s32)sizeof(SaveRecTable) + (s32)g + OFFSETOF(GameSave, lapRecords));
         for (; j < 5; j++) {
-            strcpy((s32 *)b.name, (s32)D_80141230);
+            strcpy((s32 *)b.name, (s32)gLangText[LANG_EMPTY]);
             b.value = 0;
             t->e[j] = b;
         }
     }
     for (i = 0; i < 3; i++) {
         j = 0;
-        t = (SaveRecTable *)(i * 80 + (s32)g + 0x784);
+        t = (SaveRecTable *)(i * (s32)sizeof(SaveRecTable) + (s32)g + OFFSETOF(GameSave, cupRecords));
         for (; j < 5; j++) {
-            strcpy((s32 *)c.name, (s32)D_80141230);
+            strcpy((s32 *)c.name, (s32)gLangText[LANG_EMPTY]);
             c.value = 0;
             t->e[j] = c;
         }
     }
     opt = gTuning[0x20];
-    ff = 0xFF;
-    g->musicVolume = ff;
-    g->voiceVolume = ff;
+    g->musicVolume = 0xFF;
     g->sfxVolume = 200;
     g->pad87F = 1;
-    g->records[0x874] = 0;
+    g->voiceVolume = 0xFF;
+    g->flag874 = 0;
     g->gameMode = 2;
     g->option0 = opt;
 }
@@ -1376,9 +1262,9 @@ void Save_CheckLoaded(void) {
 void Save_Load(void) {
     void (**fp)(s32, s32);
 
-    Save_InitDefault(&D_80124160);
-    Profile_InitDefault(&D_801249F0, 0);
-    Profile_InitDefault(&D_80124B30, 1);
+    Save_InitDefault(&gDefaultSave);
+    Profile_InitDefault(&gDefaultProfileP1, 0);
+    Profile_InitDefault(&gDefaultProfileP2, 1);
     if (Save_ReadAll() == 0) {
         Fsm_Trigger(&gMenuFsm, 0x23);
         return;
@@ -1387,17 +1273,17 @@ void Save_Load(void) {
     gProfileP1 = (Profile *)SaveSlot_FindPlayer(0);
     gProfileP2 = (Profile *)SaveSlot_FindPlayer(1);
     if (gActiveSave == NULL) {
-        gActiveSave = (GameSave *)&D_80124160;
-        gProfileP1 = (Profile *)&D_801249F0;
-        gProfileP2 = (Profile *)&D_80124B30;
+        gActiveSave = &gDefaultSave;
+        gProfileP1 = &gDefaultProfileP1;
+        gProfileP2 = &gDefaultProfileP2;
         Fsm_Trigger(&gMenuFsm, 0x23);
         return;
     }
     if (gProfileP1 == 0) {
-        gProfileP1 = (Profile *)&D_801249F0;
+        gProfileP1 = &gDefaultProfileP1;
     }
     if (gProfileP2 == 0) {
-        gProfileP2 = (Profile *)&D_80124B30;
+        gProfileP2 = &gDefaultProfileP2;
     }
     sysAudioSetSfxVolume(0xFF);
     fp = &sysInputLoadBindings;
@@ -1438,62 +1324,62 @@ void PakDialog_Input(void) {
 }
 
 void PakNotFound_Enter(void) {
-    Menu_SetText(gMenuObjs[4], 0, D_80141234, 320, 160, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 1, D_80141238, 320, 180, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 2, D_8014123C, 320, 200, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 3, D_80141240, 320, 220, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 4, D_80141244, 320, 250, 1, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(gMenuObjs[4], 5, D_80141248, 320, 270, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 0, gLangText[LANG_PAK_TITLE], 320, 160, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 1, gLangText[LANG_PAK_NOT_FOUND], 320, 180, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 2, gLangText[LANG_PAK_CONT_NO_SAVE_1], 320, 200, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 3, gLangText[LANG_PAK_CONT_NO_SAVE_2], 320, 220, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 4, gLangText[LANG_RETRY], 320, 250, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 5, gLangText[LANG_YES], 320, 270, 1, 0, 1, 1, 127, 127, 127);
 }
 
 
 void PakNoNote_Enter(void) {
     s32 buf[8];
 
-    sprintf((char *)buf, (char *)&D_80100CAC, (s32)D_80141234, gPakErrorPort);
-    Menu_SetText(gMenuObjs[4], 0, buf, 320, 150, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 1, D_8014124C, 320, 170, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 2, D_80141238, 320, 190, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 3, D_80141250, 320, 210, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 4, D_80141254, 320, 250, 0, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(gMenuObjs[4], 5, D_80141248, 320, 270, 0, 0, 1, 1, 127, 127, 127);
+    sprintf((char *)buf, sMenuFmtStrIntColon, gLangText[LANG_PAK_TITLE], gPakErrorPort);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 0, buf, 320, 150, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 1, gLangText[LANG_PAK_NOTE_TITLE], 320, 170, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 2, gLangText[LANG_PAK_NOT_FOUND], 320, 190, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 3, gLangText[LANG_PAK_CREATE_NOTE], 320, 210, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 4, gLangText[LANG_NO], 320, 250, 0, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 5, gLangText[LANG_YES], 320, 270, 0, 0, 1, 1, 127, 127, 127);
 }
 
 
 void PakNoSave_Enter(void) {
-    Menu_SetText(gMenuObjs[4], 0, D_80141454, 320, 160, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 1, D_80141458, 320, 180, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 2, D_8014123C, 320, 200, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 3, D_80141240, 320, 220, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 4, D_80141254, 320, 250, 1, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(gMenuObjs[4], 5, D_80141248, 320, 270, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 0, gLangText[LANG_PAK_WARN_NO_SAVE_1], 320, 160, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 1, gLangText[LANG_PAK_WARN_NO_SAVE_2], 320, 180, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 2, gLangText[LANG_PAK_CONT_NO_SAVE_1], 320, 200, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 3, gLangText[LANG_PAK_CONT_NO_SAVE_2], 320, 220, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 4, gLangText[LANG_NO], 320, 250, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 5, gLangText[LANG_YES], 320, 270, 1, 0, 1, 1, 127, 127, 127);
 }
 
 
 void PakDamaged_Enter(void) {
     s32 buf[8];
 
-    sprintf((char *)buf, (char *)&D_80100CAC, (s32)D_80141234, gPakErrorPort);
-    Menu_SetText(gMenuObjs[4], 0, buf, 320, 160, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 1, (s32 *)&D_80100CB4, 320, 180, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 2, (s32 *)&D_80100CC8, 320, 230, 0, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(gMenuObjs[4], 3, D_80141244, 320, 210, 1, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(gMenuObjs[4], 4, (s32 *)&D_80100CCC, 320, 230, 0, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(gMenuObjs[5], 0, (s32 *)&D_80100CDC, 320, 250, 0, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(gMenuObjs[4], 5, (s32 *)&D_80100CF0, 320, 270, 1, 0, 1, 1, 127, 127, 127);
-    Menu_StartEnter(gMenuObjs[5]);
+    sprintf((char *)buf, sMenuFmtStrIntColon, gLangText[LANG_PAK_TITLE], gPakErrorPort);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 0, buf, 320, 160, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 1, sPakDamagedStr, 320, 180, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 2, sMenuBlankStr, 320, 230, 0, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 3, gLangText[LANG_RETRY], 320, 210, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 4, sPakAttemptRepairStr, 320, 230, 0, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_REPAIR], 0, sPakDataLostStr, 320, 250, 0, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 5, sPakContNoSaveStr, 320, 270, 1, 0, 1, 1, 127, 127, 127);
+    Menu_StartEnter(gMenuObjs[MENU_OBJ_PAK_REPAIR]);
 }
 
 void PakUnsupported_Enter(void) {
     s32 buf[8];
 
-    sprintf((char *)buf, (char *)&D_80100CAC, (s32)D_80141234, gPakErrorPort);
-    Menu_SetText(gMenuObjs[4], 0, buf, 320, 150, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 1, (s32 *)&D_80100D08, 320, 170, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 2, (s32 *)&D_80100D20, 320, 190, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 3, (s32 *)&D_80100CC8, 320, 210, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 4, D_80141244, 320, 250, 0, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(gMenuObjs[4], 5, (s32 *)&D_80100CF0, 320, 270, 0, 0, 1, 1, 127, 127, 127);
+    sprintf((char *)buf, sMenuFmtStrIntColon, gLangText[LANG_PAK_TITLE], gPakErrorPort);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 0, buf, 320, 150, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 1, sPakDamagedTitleStr, 320, 170, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 2, sPakUnsupportedStr, 320, 190, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 3, sMenuBlankStr, 320, 210, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 4, gLangText[LANG_RETRY], 320, 250, 0, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 5, sPakContNoSaveStr, 320, 270, 0, 0, 1, 1, 127, 127, 127);
 }
 
 
@@ -1503,11 +1389,11 @@ void PakRepair_Draw(void) {
     Menu_SetupCamera();
     Menu_UpdateFade();
     none = -1;
-    Menu_Draw((Menu_ *)gMenuObjs[4], gPakDialogSel, -1, -1, none, none, none, 0);
+    Menu_Draw(gMenuObjs[MENU_OBJ_PAK_DIALOG], gPakDialogSel, -1, -1, none, none, none, 0);
     if ((u8)gPakDialogSel == 4) {
-        Menu_Draw((Menu_ *)gMenuObjs[5], 0, -1, -1, none, none, none, 0);
+        Menu_Draw(gMenuObjs[MENU_OBJ_PAK_REPAIR], 0, -1, -1, none, none, none, 0);
     } else {
-        Menu_Draw((Menu_ *)gMenuObjs[5], -1, -1, -1, none, none, none, 0);
+        Menu_Draw(gMenuObjs[MENU_OBJ_PAK_REPAIR], -1, -1, -1, none, none, none, 0);
     }
     Menu_EndFrame();
 }
@@ -1570,96 +1456,96 @@ void PakDialog_Resolve3(void) {
 void PakFull_Enter(void) {
     s32 buf[8];
 
-    sprintf((char *)buf, (char *)&D_80100CA4, (s32)D_80141234, gPakErrorPort);
-    Menu_SetText(gMenuObjs[4], 0, buf, 320, 160, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 1, D_80141464, 320, 180, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 2, D_80141468, 320, 200, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 3, D_8014146C, 320, 220, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 4, D_80141248, 320, 250, 1, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(gMenuObjs[4], 5, D_80141244, 320, 270, 1, 0, 1, 1, 127, 127, 127);
+    sprintf((char *)buf, sMenuFmtStrInt, gLangText[LANG_PAK_TITLE], gPakErrorPort);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 0, buf, 320, 160, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 1, gLangText[LANG_PAK_FULL_1], 320, 180, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 2, gLangText[LANG_PAK_FULL_2], 320, 200, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 3, gLangText[LANG_PAK_FULL_3], 320, 220, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 4, gLangText[LANG_YES], 320, 250, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 5, gLangText[LANG_RETRY], 320, 270, 1, 0, 1, 1, 127, 127, 127);
 }
 
 
 void PakCreateFailed_Enter(void) {
-    Menu_SetText(gMenuObjs[4], 0, D_80141234, 320, 160, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 1, (s32 *)&D_80100D38, 320, 180, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 2, D_8014123C, 320, 200, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 3, D_80141240, 320, 220, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 4, D_80141248, 320, 250, 1, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(gMenuObjs[4], 5, D_80141244, 320, 270, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 0, gLangText[LANG_PAK_TITLE], 320, 160, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 1, sPakCreateFailedStr, 320, 180, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 2, gLangText[LANG_PAK_CONT_NO_SAVE_1], 320, 200, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 3, gLangText[LANG_PAK_CONT_NO_SAVE_2], 320, 220, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 4, gLangText[LANG_YES], 320, 250, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 5, gLangText[LANG_RETRY], 320, 270, 1, 0, 1, 1, 127, 127, 127);
 }
 
 
 void PakNoteCorrupt_Enter(void) {
     s32 buf[8];
 
-    sprintf((char *)buf, (char *)&D_80100CA4, (s32)D_80141234, gPakErrorPort);
-    Menu_SetText(gMenuObjs[4], 0, buf, 320, 160, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 1, (s32 *)&D_80100D48, 320, 180, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 2, (s32 *)&D_80100D58, 320, 200, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 3, (s32 *)&D_80100D68, 320, 220, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 4, D_80141244, 320, 250, 1, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(gMenuObjs[4], 5, (s32 *)&D_80100D7C, 320, 270, 1, 0, 1, 1, 127, 127, 127);
+    sprintf((char *)buf, sMenuFmtStrInt, gLangText[LANG_PAK_TITLE], gPakErrorPort);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 0, buf, 320, 160, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 1, sPakNoteTitleStr, 320, 180, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 2, sPakNoteCorruptStr, 320, 200, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 3, sPakIncompleteSaveStr, 320, 220, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 4, gLangText[LANG_RETRY], 320, 250, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 5, sPakDontUseStr, 320, 270, 1, 0, 1, 1, 127, 127, 127);
 }
 
 
 
 
 void PakOtherError_Enter(void) {
-    Menu_SetText(gMenuObjs[4], 0, D_80141258, 320, 160, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 1, D_8014125C, 320, 180, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 2, D_8014123C, 320, 200, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 3, D_80141240, 320, 220, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 4, D_80141244, 320, 250, 1, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(gMenuObjs[4], 5, D_80141248, 320, 270, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 0, gLangText[LANG_PAK_OTHER_ERR_1], 320, 160, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 1, gLangText[LANG_PAK_OTHER_ERR_2], 320, 180, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 2, gLangText[LANG_PAK_CONT_NO_SAVE_1], 320, 200, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 3, gLangText[LANG_PAK_CONT_NO_SAVE_2], 320, 220, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 4, gLangText[LANG_RETRY], 320, 250, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 5, gLangText[LANG_YES], 320, 270, 1, 0, 1, 1, 127, 127, 127);
 }
 
 
 void PakChanged_Enter(void) {
-    Menu_SetText(gMenuObjs[4], 0, D_80141470, 320, 160, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 1, D_80141474, 320, 180, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 2, D_8014123C, 320, 200, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 3, D_80141240, 320, 220, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 4, D_80141244, 320, 250, 1, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(gMenuObjs[4], 5, D_80141478, 320, 270, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 0, gLangText[LANG_PAK_CHANGED_1], 320, 160, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 1, gLangText[LANG_PAK_CHANGED_2], 320, 180, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 2, gLangText[LANG_PAK_CONT_NO_SAVE_1], 320, 200, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 3, gLangText[LANG_PAK_CONT_NO_SAVE_2], 320, 220, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 4, gLangText[LANG_RETRY], 320, 250, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 5, gLangText[LANG_PAK_DONT_SAVE], 320, 270, 1, 0, 1, 1, 127, 127, 127);
 }
 
 
 void PakNoteMissing_Enter(void) {
-    Menu_SetText(gMenuObjs[4], 0, D_80141234, 320, 160, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 1, (s32 *)&D_80100D88, 320, 180, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 2, D_8014123C, 320, 200, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 3, D_80141240, 320, 220, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 4, D_80141244, 320, 250, 1, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(gMenuObjs[4], 5, D_80141248, 320, 270, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 0, gLangText[LANG_PAK_TITLE], 320, 160, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 1, sPakNoteMissingStr, 320, 180, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 2, gLangText[LANG_PAK_CONT_NO_SAVE_1], 320, 200, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 3, gLangText[LANG_PAK_CONT_NO_SAVE_2], 320, 220, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 4, gLangText[LANG_RETRY], 320, 250, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 5, gLangText[LANG_YES], 320, 270, 1, 0, 1, 1, 127, 127, 127);
 }
 
 
 void PakRepairOk_Enter(void) {
     s32 buf[8];
 
-    sprintf((char *)buf, (char *)&D_80100CA4, (s32)D_80141234, gPakErrorPort);
+    sprintf((char *)buf, sMenuFmtStrInt, gLangText[LANG_PAK_TITLE], gPakErrorPort);
     gPakDialogSel = 4;
-    Menu_SetText(gMenuObjs[4], 0, (s32 *)&D_80100CC8, 320, 160, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 1, buf, 320, 180, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 2, (s32 *)&D_80100D94, 320, 200, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 3, (s32 *)&D_80100CC8, 320, 220, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 4, D_8014158C, 320, 250, 1, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(gMenuObjs[4], 5, (s32 *)&D_80100CC8, 320, 270, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 0, sMenuBlankStr, 320, 160, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 1, buf, 320, 180, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 2, sPakRepairOkStr, 320, 200, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 3, sMenuBlankStr, 320, 220, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 4, gLangText[LANG_CONTINUE], 320, 250, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 5, sMenuBlankStr, 320, 270, 1, 0, 1, 1, 127, 127, 127);
 }
 
 
 void PakRepairFailed_Enter(void) {
     s32 buf[8];
 
-    sprintf((char *)buf, (char *)&D_80100CA4, (s32)D_80141234, gPakErrorPort);
+    sprintf((char *)buf, sMenuFmtStrInt, gLangText[LANG_PAK_TITLE], gPakErrorPort);
     gPakDialogSel = 4;
-    Menu_SetText(gMenuObjs[4], 0, (s32 *)&D_80100CC8, 320, 160, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 1, buf, 320, 180, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 2, (s32 *)&D_80100DAC, 320, 200, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 3, (s32 *)&D_80100CC8, 320, 220, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[4], 4, D_8014158C, 320, 250, 1, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(gMenuObjs[4], 5, (s32 *)&D_80100CC8, 320, 270, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 0, sMenuBlankStr, 320, 160, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 1, buf, 320, 180, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 2, sPakRepairFailedStr, 320, 200, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 3, sMenuBlankStr, 320, 220, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 4, gLangText[LANG_CONTINUE], 320, 250, 1, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PAK_DIALOG], 5, sMenuBlankStr, 320, 270, 1, 0, 1, 1, 127, 127, 127);
 }
 
 
@@ -1771,7 +1657,7 @@ void PakCheck_Enter(void) {
     gPakDialogSel = 4;
     Menu_LoadBg(0);
     Menu_StartDim();
-    Menu_StartEnter(D_800F5F18);
+    Menu_StartEnter(gMenuObjs[MENU_OBJ_PAK_DIALOG]);
 }
 
 void PakDialog_SelectNone(void) {
@@ -1779,14 +1665,14 @@ void PakDialog_SelectNone(void) {
 }
 
 void PakDialog_LayoutTexts(void) {
-    Menu_LayoutTexts(D_800F5F18);
-    Menu_LayoutTexts(D_800F5F1C);
+    Menu_LayoutTexts(gMenuObjs[MENU_OBJ_PAK_DIALOG]);
+    Menu_LayoutTexts(gMenuObjs[MENU_OBJ_PAK_REPAIR]);
 }
 
 void PakDialog_Draw(void) {
     Menu_SetupCamera();
     Menu_UpdateFade();
-    Menu_Draw(gMenuObjs[4], gPakDialogSel, -1, -1, -1, -1, -1, 0);
+    Menu_Draw(gMenuObjs[MENU_OBJ_PAK_DIALOG], gPakDialogSel, -1, -1, -1, -1, -1, 0);
     Menu_EndFrame();
 }
 
@@ -1819,7 +1705,7 @@ void Save_CreateNew(void) {
         return;
     }
     Save_ReadAll();
-    gActiveSave = (GameSave *)Save_GetProfile(slot);
+    gActiveSave = Save_GetProfile(slot);
     Save_InitDefault(gActiveSave);
     Profile_InitDefault(&buf, 0);
     SaveSlot_Add(slot, &buf);
@@ -1855,12 +1741,12 @@ void Pak_DispatchCreateError(void) {
 
 void Save_NewGame(void) {
     gSaveLoaded = 0;
-    gActiveSave = (GameSave *)&D_80124160;
-    Save_InitDefault(&D_80124160);
-    gProfileP1 = (Profile *)&D_801249F0;
-    Profile_InitDefault(&D_801249F0, 0);
-    gProfileP2 = (Profile *)&D_80124B30;
-    Profile_InitDefault(&D_80124B30, 1);
+    gActiveSave = &gDefaultSave;
+    Save_InitDefault(&gDefaultSave);
+    gProfileP1 = &gDefaultProfileP1;
+    Profile_InitDefault(&gDefaultProfileP1, 0);
+    gProfileP2 = &gDefaultProfileP2;
+    Profile_InitDefault(&gDefaultProfileP2, 1);
     sysAudioSetSfxVolume(0xFF);
 }
 
@@ -1869,13 +1755,13 @@ void Save_CommitLoaded(void) {
     s32 x;
 
     gSaveLoaded = 0;
-    *(Big88C_ *)&D_80124160 = *(Big88C_ *)gActiveSave;
-    *(Profile *)&D_801249F0 = *gProfileP1;
-    *(Profile *)&D_80124B30 = *gProfileP2;
-    x = D_80100DBC;
-    gActiveSave = (GameSave *)&D_80124160;
-    gProfileP1 = (Profile *)&D_801249F0;
-    gProfileP2 = (Profile *)&D_80124B30;
+    gDefaultSave = *gActiveSave;
+    gDefaultProfileP1 = *gProfileP1;
+    gDefaultProfileP2 = *gProfileP2;
+    x = sPasswordBlankStr;
+    gActiveSave = &gDefaultSave;
+    gProfileP1 = &gDefaultProfileP1;
+    gProfileP2 = &gDefaultProfileP2;
     *(s32 *)&gPasswordP1 = x;
     if (gNumPlayers == 2) {
         *(s32 *)&gPasswordP2 = x;
@@ -2200,7 +2086,7 @@ void Music_FadeToHalf(void) {
 }
 
 void Menu_ResetAttractTimer(void) {
-    D_800F6468 = sysTimeGetMillis();
+    gAttractStartTime = sysTimeGetMillis();
 }
 
 /* TODO (Clean version / Bug check): [evaluated 2026-11-18: the overflow-safe delta changes the
@@ -2213,7 +2099,7 @@ void Menu_ResetAttractTimer(void) {
  *   }
  */
 void Menu_AttractTimeout(void) {
-    if ((u32)sysTimeGetMillis() > (u32)(D_800F6468 + 30000)) {
+    if ((u32)sysTimeGetMillis() > (u32)(gAttractStartTime + 30000)) {
         Fsm_Trigger(&gMenuFsm, 0x38);
     }
 }
@@ -2237,29 +2123,28 @@ void Boot_AllocBg(void) {
     sysScreenAllocBg();
 }
 
-/* Copies language strings into the menu tables: gLangText[59..65] to the eight game-mode
- * entries D_8012406C..D_80124088 (the last one repeats entry 59) and gLangText[70..82] to
- * D_80124110[13]. (The user's TODO read D_801411CC as a calibration block: it is
- * &gLangText[59].) */
+/* Copies language strings into the menu tables: gLangText[59..61] to gCupNames[3],
+ * gLangText[62..65, 59] to gGameModeNames[5], and gLangText[70..82] to
+ * gControlActionNames[13]. */
 void Boot_LoadLanguage(void) {
     u8 i;
 
-    if (!Lang_Load(&D_80100DC0)) {
+    if (!Lang_Load(sLangEnglishName)) {
         Fsm_Trigger(&gMenuFsm, 0x12);
     }
-    if (!CarNames_Load(&D_80100DC8)) {
+    if (!CarNames_Load(sCarNamesEnglishName)) {
         Fsm_Trigger(&gMenuFsm, 0x12);
     }
-    D_8012406C = (s32)gLangText[59];
-    D_80124070 = (s32)gLangText[60];
-    D_80124074 = (s32)gLangText[61];
-    gGameModeNames = (s32)gLangText[62];
-    D_8012407C = (s32)gLangText[63];
-    D_80124080 = (s32)gLangText[64];
-    D_80124084 = (s32)gLangText[65];
-    D_80124088 = (s32)gLangText[59];
+    gCupNames[0] = gLangText[LANG_CUP_HOT_WHEELS];
+    gCupNames[1] = gLangText[LANG_CUP_SECRET_CAR];
+    gCupNames[2] = gLangText[LANG_CUP_TWINMILL];
+    gGameModeNames[0] = gLangText[LANG_MODE_PRACTICE];
+    gGameModeNames[1] = gLangText[LANG_MODE_PRACTICE_AIRTIME];
+    gGameModeNames[2] = gLangText[LANG_MODE_EXHIBITION];
+    gGameModeNames[3] = gLangText[LANG_MODE_AIRTIME];
+    gGameModeNames[4] = gLangText[LANG_CUP_HOT_WHEELS];
     for (i = 0; i < 13; i++) {
-        D_80124110[i] = (s32)gLangText[i + 70];
+        gControlActionNames[i] = gLangText[i + LANG_CTRL_STEER_LEFT];
     }
 }
 
@@ -2279,7 +2164,7 @@ void Boot_Nop(void) {
 
 void Menu_ExitToGame(void) {
     if (gSaveLoaded == 0) {
-        *Save_GetProfile(0) = *(Big88C_ *)&D_80124160;
+        *Save_GetProfile(0) = gDefaultSave;
     }
     Music_StopMenuTrack();
     sysAudioSetMusicVolume(gActiveSave->musicVolume);
@@ -2303,7 +2188,7 @@ void Menu_ReturnFromGame(void) {
     Music_PickMenuTrack();
     Music_StartMenuTrack();
     if (gSaveLoaded == 0) {
-        *(Big88C_ *)&D_80124160 = *Save_GetProfile(0);
+        gDefaultSave = *Save_GetProfile(0);
     }
     Records_SaveRaceResult(&gRaceResult);
 }
@@ -2394,7 +2279,7 @@ void BootScreen_Input(void) {
 }
 
 void Legal_Enter(void) {
-    Menu_LoadBg(&D_80100DD0);
+    Menu_LoadBg(sBgLegalName);
 }
 
 void Legal_Draw(void) {
@@ -2477,31 +2362,31 @@ void Menu_UpdateFade(void) {
 
 void Legal_EnterAgain(void) {
     Menu_StartFadeIn();
-    Menu_LoadBg(&D_80100DD0);
-    Menu_StartEnter(D_800F5F20);
+    Menu_LoadBg(sBgLegalName);
+    Menu_StartEnter(gMenuObjs[MENU_OBJ_LOGO]);
 }
 
 void LogoEA_Enter(void) {
     Menu_StartFadeIn();
-    Menu_LoadBg(&D_80100DDC);
-    Menu_StartEnter(D_800F5F20);
+    Menu_LoadBg(sBgEaLogoName);
+    Menu_StartEnter(gMenuObjs[MENU_OBJ_LOGO]);
 }
 
 void LogoSFS_Enter(void) {
     Menu_StartFadeIn();
-    Menu_LoadBg(&D_80100DE4);
-    Menu_StartEnter(D_800F5F20);
+    Menu_LoadBg(sBgSfsLogoName);
+    Menu_StartEnter(gMenuObjs[MENU_OBJ_LOGO]);
 }
 
 void Logo_Draw(void) {
     Menu_SetupCamera();
     Menu_UpdateFade();
-    Menu_Draw(gMenuObjs[6], -1, 0, -1, -1, -1, -1, gMenuHideText);
+    Menu_Draw(gMenuObjs[MENU_OBJ_LOGO], -1, 0, -1, -1, -1, -1, gMenuHideText);
     Menu_EndFrame();
 }
 
 void Logo_Animate(void) {
-    Menu_Animate((*(void * *)&D_800F5F20), 6U);
+    Menu_Animate(gMenuObjs[MENU_OBJ_LOGO], MENU_OBJ_LOGO);
 }
 
 void Logo_Leave(void) {
@@ -2509,25 +2394,25 @@ void Logo_Leave(void) {
 }
 
 void Splash_Enter(void) {
-    Menu_LoadBg(&D_80100DEC);
+    Menu_LoadBg(sBgSplashName);
     Menu_StartFadeIn();
-    Menu_StartEnter(D_800F5F24);
+    Menu_StartEnter(gMenuObjs[MENU_OBJ_SPLASH]);
     gSplashSeen = 0;
-    D_80124C75 = 0;
+    gSplashSfxPlayed = 0;
 }
 
 void Splash_LayoutTexts(void) {
-    Menu_LayoutTexts(D_800F5F24);
+    Menu_LayoutTexts(gMenuObjs[MENU_OBJ_SPLASH]);
 }
 
 void Splash_Draw(void) {
     Menu_SetupCamera();
     Menu_UpdateFade();
-    if (*(u8 *)&D_80124C75 == 0 && (u8)gMenuFadeLevel == 0xFF) {
-        D_80124C75 = 1;
+    if (*(u8 *)&gSplashSfxPlayed == 0 && (u8)gMenuFadeLevel == 0xFF) {
+        gSplashSfxPlayed = 1;
         sysSfxPlay(0x37, 1, 1.0f, 1.0f);
     }
-    Menu_Draw(gMenuObjs[7], -1, 0, -1, -1, -1, -1, gMenuHideText);
+    Menu_Draw(gMenuObjs[MENU_OBJ_SPLASH], -1, 0, -1, -1, -1, -1, gMenuHideText);
     Menu_EndFrame();
 }
 
@@ -2536,7 +2421,7 @@ void Splash_Input(void) {
 }
 
 void Splash_Animate(void) {
-    Menu_Animate((*(void * *)&D_800F5F24), 7U);
+    Menu_Animate(gMenuObjs[MENU_OBJ_SPLASH], MENU_OBJ_SPLASH);
 }
 
 void Splash_Leave(void) {
@@ -2561,10 +2446,10 @@ void Welcome_CheckNames(void) {
     gNameChangedP2 = 0;
     Password_Get((s32)gProfileP1, a);
     Password_Get((s32)gProfileP2, b);
-    if (strcmp((char *)&gPasswordP1, (char *)&D_80100CC8) == 0) {
+    if (strcmp((char *)&gPasswordP1, sMenuBlankStr) == 0) {
         strcpy((s32 *)&gPasswordP1, (s32)a);
     }
-    if (strcmp((char *)&gPasswordP2, (char *)&D_80100CC8) == 0) {
+    if (strcmp((char *)&gPasswordP2, sMenuBlankStr) == 0) {
         strcpy((s32 *)&gPasswordP2, (s32)b);
     }
     if (strcmp((char *)&gPasswordP1, (char *)a) != 0) {
@@ -2579,7 +2464,7 @@ void Welcome_CheckNames(void) {
 
 void Welcome_Dispatch(void) {
     if (gNameChangedP1 != 0 || gNameChangedP2 != 0) {
-        D_80124C78 = sysTimeGetMillis();
+        gPasswordShowTime = sysTimeGetMillis();
         Fsm_Trigger(&gMenuFsm, 0x34);
     } else {
         Fsm_Trigger(&gMenuFsm, 0x35);
@@ -2592,72 +2477,72 @@ void Password_Enter(void) {
     s32 c[8];
     u8 *src;
 
-    Menu_StartEnter(D_800F5F14);
+    Menu_StartEnter(gMenuObjs[MENU_OBJ_PASSWORD]);
     Menu_LoadBg(NULL);
     Menu_StartFadeIn();
     if (gNameChangedP1 != 0) {
-        sprintf((char *)a, (char *)&D_80100DF4, gProfileP1->name);
+        sprintf((char *)a, sMenuFmtStrColon, gProfileP1->name);
         src = &gPasswordP1;
         gNameChangedP1 = 0;
-        D_80124C7E = 1;
-        D_80124C7F = 0;
+        gPasswordShowP1 = 1;
+        gPasswordShowP2 = 0;
     } else {
-        sprintf((char *)a, (char *)&D_80100DF4, gProfileP2->name);
+        sprintf((char *)a, sMenuFmtStrColon, gProfileP2->name);
         src = &gPasswordP2;
         gNameChangedP2 = 0;
-        D_80124C7E = 0;
-        D_80124C7F = 1;
+        gPasswordShowP1 = 0;
+        gPasswordShowP2 = 1;
     }
     strcpy(b, (s32)src);
     ((u8 *)b)[10] = 0;
     strcpy(c, (s32)(src + 10));
     ((u8 *)c)[10] = 0;
-    Menu_SetText(gMenuObjs[3], 0, D_80141480, 320, 170, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[3], 1, a, 320, 195, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[3], 2, b, 320, 220, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(gMenuObjs[3], 3, c, 320, 245, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PASSWORD], 0, gLangText[LANG_PASSWORD_FOR], 320, 170, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PASSWORD], 1, a, 320, 195, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PASSWORD], 2, b, 320, 220, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_PASSWORD], 3, c, 320, 245, 0, 0, 1, 1, 255, 255, 255);
 }
 
 void Password_ResetTexts(void) {
-    Menu_ResetTexts(D_800F5F14);
+    Menu_ResetTexts(gMenuObjs[MENU_OBJ_PASSWORD]);
 }
 
 void Password_Draw(void) {
     Menu_SetupCamera();
     Menu_UpdateFade();
-    Menu_Draw(gMenuObjs[3], -1, -1, -1, -1, -1, -1, gMenuHideText);
+    Menu_Draw(gMenuObjs[MENU_OBJ_PASSWORD], -1, -1, -1, -1, -1, -1, gMenuHideText);
     Menu_EndFrame();
 }
 
 void Password_Input(void) {
-    if ((u32)sysTimeGetMillis() > (u32)(D_80124C78 + 5000)) {
-        if (D_80124C7E != 0) {
+    if ((u32)sysTimeGetMillis() > (u32)(gPasswordShowTime + 5000)) {
+        if (gPasswordShowP1 != 0) {
             Menu_HandlePad1(0x50);
-        } else if (D_80124C7F != 0) {
+        } else if (gPasswordShowP2 != 0) {
             Menu_HandlePad2(0x50);
         }
     }
 }
 
 void KeyRepeat_Stamp(s32 arg0) {
-    *(s32 *)((u8 *)&gKeyRepeatTime + ((arg0 & 0xFF) * 4)) = sysTimeGetMillis();
+    gKeyRepeatTime[arg0 & 0xFF] = sysTimeGetMillis();
 }
 
 void KeyRepeat_ResetP1(void) {
-    gKeyRepeatDelay = 0;
+    gKeyRepeatDelay[0] = 0;
 }
 
 void KeyRepeat_ResetP2(void) {
-    D_80124C88 = 0;
+    gKeyRepeatDelay[1] = 0;
 }
 
 void KeyRepeat_Accelerate(u8 i) {
-    if (((u32 *)&gKeyRepeatDelay)[i] == 0) {
-        ((u32 *)&gKeyRepeatDelay)[i] = 500;
+    if (gKeyRepeatDelay[i] == 0) {
+        gKeyRepeatDelay[i] = 500;
     } else {
-        ((u32 *)&gKeyRepeatDelay)[i] >>= 1;
-        if (((u32 *)&gKeyRepeatDelay)[i] < 250) {
-            ((u32 *)&gKeyRepeatDelay)[i] = 250;
+        gKeyRepeatDelay[i] >>= 1;
+        if (gKeyRepeatDelay[i] < 250) {
+            gKeyRepeatDelay[i] = 250;
         }
     }
 }
@@ -2666,7 +2551,7 @@ void KeyRepeat_Accelerate(u8 i) {
 s32 KeyRepeat_IsDue(u8 i) {
     u32 now = sysTimeGetMillis();
 
-    return ((u32 *)&gKeyRepeatTime)[i] + ((u32 *)&gKeyRepeatDelay)[i] < now;
+    return gKeyRepeatTime[i] + gKeyRepeatDelay[i] < now;
 }
 
 
@@ -2675,20 +2560,20 @@ void Boot_SetOnePlayer(void) {
 }
 
 void MainMenu_PlaceArrow(s32 i, s32 x, s32 y, s32 c) {
-    TBL_ *t = (TBL_ *)D_800F5F28;
+    MenuObj *t = gMenuObjs[MENU_OBJ_MAIN];
     u8 j;
 
-    for (j = 0; j < t->n; j++) {
-        if (strcmp(t->names[j].name, D_800F646C[(u8)i]) == 0) {
+    for (j = 0; j < t->nModels; j++) {
+        if (strcmp(t->models[j].name, gMainMenuArrowNames[(u8)i]) == 0) {
             if ((x < 0) & (y < 0)) {
-                t->objs[j].h30 = (u8)c;
+                t->modelStates[j].targetScale = (u8)c;
                 return;
             }
-            t->objs[j].h30 = (u8)c;
-            t->objs[j].x = MenuPos_ToWorldX(x);
-            t->objs[j].y = MenuPos_ToWorldY(y);
-            t->objs[j].x2 = t->objs[j].x;
-            t->objs[j].y2 = t->objs[j].y;
+            t->modelStates[j].targetScale = (u8)c;
+            t->modelStates[j].pos.x = MenuPos_ToWorldX(x);
+            t->modelStates[j].pos.y = MenuPos_ToWorldY(y);
+            t->modelStates[j].targetX = t->modelStates[j].pos.x;
+            t->modelStates[j].targetY = t->modelStates[j].pos.y;
             return;
         }
     }
@@ -2723,9 +2608,9 @@ void MainMenu_UpdateArrows(void) {
 void MainMenu_Enter(void) {
 
     Menu_StartFadeIn();
-    Menu_LoadBg((s32 *)&D_80100E08);
-    MenuList_Reset(gMenuObjs[8]);
-    Menu_StartEnter(gMenuObjs[8]);
+    Menu_LoadBg(sBgMainMenuName);
+    MenuList_Reset(gMenuObjs[MENU_OBJ_MAIN]);
+    Menu_StartEnter(gMenuObjs[MENU_OBJ_MAIN]);
     gKeyRepeatCountP1 = 0;
     gKeyRepeatCountP2 = 0;
     MenuCar_Show(0);
@@ -2754,7 +2639,7 @@ void MainMenu_Enter(void) {
         gProfileChoice = 0;
     }
     gLoadPlayer = 0;
-    Menu_ResetTicker(&D_800F6358);
+    Menu_ResetTicker(&gMainMenuTicker);
 }
 
 void MainMenu_CheckPlayers(void) {
@@ -2792,9 +2677,9 @@ void CarPreview_LoadP1(void) {
 
     sysModelLoadAsync(0, gCarModelNames[gProfileP1->car], 0);
     sysCarInfoLoad(gCarModelNames[gProfileP1->car], big, buf);
-    D_80140FD8();
-    *(V12_ *)&D_801240E8 = *(V12_ *)(big + 0x80);
-    D_80124C94 = 0;
+    sysModelPostLoad();
+    gCarPreviewOffsetP1 = *(Vec3f *)(big + 0x80);
+    gCarModelReadyP1 = 0;
 }
 
 void CarPreview_LoadP2(void) {
@@ -2803,24 +2688,24 @@ void CarPreview_LoadP2(void) {
 
     sysModelLoadAsync(1, gCarModelNames[gProfileP2->car], 0);
     sysCarInfoLoad(gCarModelNames[gProfileP2->car], big, buf);
-    D_80140FD8();
-    *(V12_ *)&D_801240F4 = *(V12_ *)(big + 0x80);
-    D_80124C95 = 0;
+    sysModelPostLoad();
+    gCarPreviewOffsetP2 = *(Vec3f *)(big + 0x80);
+    gCarModelReadyP2 = 0;
 }
 
 
 void CarPreview_FreeP1(void) {
-    D_80140FDC();
+    sysModelPreFree();
     sysModelFree(0);
 }
 
 void CarPreview_FreeP2(void) {
-    D_80140FDC();
+    sysModelPreFree();
     sysModelFree(1);
 }
 
 void TrackPreview_Load(void) {
-    s8 k = NameList_Add(&D_80100E10);
+    s8 k = NameList_Add(sTrackPreviewWorldName);
     u8 v = gProfileP1->track;
 
     if (k > 0) {
@@ -2830,93 +2715,88 @@ void TrackPreview_Load(void) {
 
 
 void TrackPreview_Free(void) {
-    sysWorldFree(NameList_Find(&D_80100E10) & 0xFF);
-    NameList_Remove(&D_80100E10);
+    sysWorldFree(NameList_Find(sTrackPreviewWorldName) & 0xFF);
+    NameList_Remove(sTrackPreviewWorldName);
 }
 
 void MainMenu_ResetTexts(void) {
-    Menu_ResetTexts(D_800F5F28);
+    Menu_ResetTexts(gMenuObjs[MENU_OBJ_MAIN]);
 }
 
 void MainMenu_LayoutTexts(void) {
-    Menu_LayoutTexts(D_800F5F28);
+    Menu_LayoutTexts(gMenuObjs[MENU_OBJ_MAIN]);
 }
 
 extern s32 *gCarDisplayNames[];
-extern s32 *D_800F9FE0[][3];
+extern char *gTrackDisplayNames[][3];
 extern u16 gProfileChoiceText[];
-extern s32 *D_80141298;
-extern s32 *D_8014129C;
-extern s32 *D_80141260;
 
 void MainMenu_SetupTexts(void) {
-    s32 *p;
+    MenuObj **p;
     u8 c;
 
-    p = &D_800F5F28;
-    Menu_SetText(*p, 0, (s32 *)gProfileP1->name, 286, 122, 0, 0, 1, 0, 255, 255, 255);
+    p = &gMenuObjs[MENU_OBJ_MAIN];
+    Menu_SetText(*p, 0, gProfileP1->name, 286, 122, 0, 0, 1, 0, 255, 255, 255);
     Menu_SetText(*p, 2, gCarDisplayNames[gProfileP1->car], 289, 238, 0, 0, 1, 1, 255, 255, 255);
     c = gProfileP1->track;
-    Menu_SetText(*p, 4, D_800F9FE0[(u8)(c / 3)][(u8)(c % 3)], 384, 270, 0, 0, 1, 0, 255, 255, 255);
-    Menu_SetText(*p, 5, ((s32 **)&gGameModeNames)[gActiveSave->gameMode], 76, 407, 0, 1, 0, 1, 127, 127, 127);
-    Menu_SetText(*p, 6, (s32 *)gLangText[gProfileChoiceText[gProfileChoice]], 76, 305, 0, 1, 0, 1, 127, 127, 127);
+    Menu_SetText(*p, 4, gTrackDisplayNames[(u8)(c / 3)][(u8)(c % 3)], 384, 270, 0, 0, 1, 0, 255, 255, 255);
+    Menu_SetText(*p, 5, gGameModeNames[gActiveSave->gameMode], 76, 407, 0, 1, 0, 1, 127, 127, 127);
+    Menu_SetText(*p, 6, gLangText[gProfileChoiceText[gProfileChoice]], 76, 305, 0, 1, 0, 1, 127, 127, 127);
     if (gActiveSave->gameMode == 4) {
-        Menu_SetText(*p, 7, D_8014129C, 76, 170, 0, 1, 0, 1, 127, 127, 127);
+        Menu_SetText(*p, 7, gLangText[LANG_ENTER_CUP], 76, 170, 0, 1, 0, 1, 127, 127, 127);
     } else {
-        Menu_SetText(*p, 7, D_80141298, 76, 170, 0, 1, 0, 1, 127, 127, 127);
+        Menu_SetText(*p, 7, gLangText[LANG_RACE], 76, 170, 0, 1, 0, 1, 127, 127, 127);
     }
     if (gNumPlayers == 2) {
-        Menu_SetText(gMenuObjs[8], 1, (s32 *)gProfileP2->name, 492, 122, 0, 0, 1, 0, 255, 255, 255);
-        Menu_SetText(gMenuObjs[8], 3, gCarDisplayNames[gProfileP2->car], 490, 238, 0, 0, 1, 1, 255, 255, 255);
+        Menu_SetText(gMenuObjs[MENU_OBJ_MAIN], 1, gProfileP2->name, 492, 122, 0, 0, 1, 0, 255, 255, 255);
+        Menu_SetText(gMenuObjs[MENU_OBJ_MAIN], 3, gCarDisplayNames[gProfileP2->car], 490, 238, 0, 0, 1, 1, 255, 255, 255);
     } else {
-        Menu_SetText(gMenuObjs[8], 1, D_80141260, 500, 185, 0, 0, 1, 1, 255, 255, 255);
-        Menu_SetText(gMenuObjs[8], 3, (s32 *)&D_80100CC8, 490, 238, 0, 0, 1, 1, 255, 255, 255);
+        Menu_SetText(gMenuObjs[MENU_OBJ_MAIN], 1, gLangText[LANG_PRESS_START], 500, 185, 0, 0, 1, 1, 255, 255, 255);
+        Menu_SetText(gMenuObjs[MENU_OBJ_MAIN], 3, sMenuBlankStr, 490, 238, 0, 0, 1, 1, 255, 255, 255);
     }
 }
 
-extern s32 D_801240F8;
-extern s32 D_801240FC;
 void MainMenu_Draw(void) {
     Menu_SetupCamera();
     Menu_UpdateFade();
-    if (D_80124C94 == 0) {
-        D_80124C94 = sysModelPollLoad(0);
+    if (gCarModelReadyP1 == 0) {
+        gCarModelReadyP1 = sysModelPollLoad(0);
     }
-    if (D_80124C95 == 0) {
-        D_80124C95 = sysModelPollLoad(1);
+    if (gCarModelReadyP2 == 0) {
+        gCarModelReadyP2 = sysModelPollLoad(1);
     }
     switch (gMainMenuSel) {
         case 0:
-            Menu_Draw(gMenuObjs[8], 7, -1, -1, -1, -1, -1, (u8) gMenuHideText);
+            Menu_Draw(gMenuObjs[MENU_OBJ_MAIN], 7, -1, -1, -1, -1, -1, (u8) gMenuHideText);
             break;
         case 1:
-            Menu_Draw(gMenuObjs[8], -1, 0, -1, -1, -1, -1, (u8) gMenuHideText);
+            Menu_Draw(gMenuObjs[MENU_OBJ_MAIN], -1, 0, -1, -1, -1, -1, (u8) gMenuHideText);
             break;
         case 2:
-            Menu_Draw(gMenuObjs[8], -1, 1, -1, -1, -1, -1, (u8) gMenuHideText);
+            Menu_Draw(gMenuObjs[MENU_OBJ_MAIN], -1, 1, -1, -1, -1, -1, (u8) gMenuHideText);
             break;
         case 3:
-            Menu_Draw(gMenuObjs[8], 6, -1, -1, -1, -1, -1, (u8) gMenuHideText);
+            Menu_Draw(gMenuObjs[MENU_OBJ_MAIN], 6, -1, -1, -1, -1, -1, (u8) gMenuHideText);
             break;
         case 4:
-            Menu_Draw(gMenuObjs[8], -1, 2, -1, -1, -1, -1, (u8) gMenuHideText);
+            Menu_Draw(gMenuObjs[MENU_OBJ_MAIN], -1, 2, -1, -1, -1, -1, (u8) gMenuHideText);
             break;
         case 5:
-            Menu_Draw(gMenuObjs[8], 5, -1, -1, -1, -1, -1, (u8) gMenuHideText);
+            Menu_Draw(gMenuObjs[MENU_OBJ_MAIN], 5, -1, -1, -1, -1, -1, (u8) gMenuHideText);
             break;
         default:
-            Menu_Draw(gMenuObjs[8], -1, -1, -1, -1, -1, -1, (u8) gMenuHideText);
+            Menu_Draw(gMenuObjs[MENU_OBJ_MAIN], -1, -1, -1, -1, -1, -1, (u8) gMenuHideText);
             break;
     }
-    if (D_80124C94 != 0) {
-        MenuCar_Draw(0, *(Vec3f *)&D_801240E8);
+    if (gCarModelReadyP1 != 0) {
+        MenuCar_Draw(0, gCarPreviewOffsetP1);
     }
-    if (gNumPlayers == 2 && D_80124C95 != 0) {
-        MenuCar_Draw(1, *(Vec3f *)&D_801240F4);
+    if (gNumPlayers == 2 && gCarModelReadyP2 != 0) {
+        MenuCar_Draw(1, gCarPreviewOffsetP2);
     }
     ((s32 (*)(void)) MenuGlobe_Draw)();
     if (gMenuHideText == 0) {
-        Menu_DrawTicker(&D_800F6358);
+        Menu_DrawTicker(&gMainMenuTicker);
     }
     Menu_EndFrame();
 }
@@ -2927,13 +2807,13 @@ void MainMenu_InputP1(s32 id) {
         sysSfxPlay(0x34, 1, 1.0f, 1.0f);
         Cheat_ClearP1();
     }
-    if (D_80124C94 && ((gMainMenuSel != 0 && gMainMenuSel < 4) || gMainMenuSel == 5)) {
+    if (gCarModelReadyP1 && ((gMainMenuSel != 0 && gMainMenuSel < 4) || gMainMenuSel == 5)) {
         if ((u8)Menu_IsKeyHeld(0, 0x10)) {
             if ((u8)KeyRepeat_IsDue(0)) {
                 Fsm_Trigger(&gMenuFsm, 10);
                 KeyRepeat_Accelerate(0);
                 KeyRepeat_Stamp(0);
-                D_800F6474 = 1;
+                gMainMenuRepeatP1 = 1;
                 gKeyRepeatCountP1++;
             }
         } else if ((u8)Menu_IsKeyHeld(0, 0x11)) {
@@ -2941,12 +2821,12 @@ void MainMenu_InputP1(s32 id) {
                 Fsm_Trigger(&gMenuFsm, 12);
                 KeyRepeat_Accelerate(0);
                 KeyRepeat_Stamp(0);
-                D_800F6474 = 1;
+                gMainMenuRepeatP1 = 1;
                 gKeyRepeatCountP1++;
             }
-        } else if (D_800F6474) {
+        } else if (gMainMenuRepeatP1) {
             KeyRepeat_ResetP1();
-            D_800F6474 = 0;
+            gMainMenuRepeatP1 = 0;
             gKeyRepeatCountP1 = 0;
         }
     }
@@ -2958,13 +2838,13 @@ void MainMenu_InputP2(s32 id) {
         sysSfxPlay(0x34, 1, 1.0f, 1.0f);
         Cheat_ClearP2();
     }
-    if (D_80124C95 && gNumPlayers == 2 && gMainMenuSel == 1) {
+    if (gCarModelReadyP2 && gNumPlayers == 2 && gMainMenuSel == 1) {
         if ((u8)Menu_IsKeyHeld(1, 0x10)) {
             if ((u8)KeyRepeat_IsDue(1)) {
                 Fsm_Trigger(&gMenuFsm, 11);
                 KeyRepeat_Accelerate(1);
                 KeyRepeat_Stamp(1);
-                D_800F6475 = 1;
+                gMainMenuRepeatP2 = 1;
                 gKeyRepeatCountP2++;
             }
         } else if ((u8)Menu_IsKeyHeld(1, 0x11)) {
@@ -2972,12 +2852,12 @@ void MainMenu_InputP2(s32 id) {
                 Fsm_Trigger(&gMenuFsm, 13);
                 KeyRepeat_Accelerate(1);
                 KeyRepeat_Stamp(1);
-                D_800F6475 = 1;
+                gMainMenuRepeatP2 = 1;
                 gKeyRepeatCountP2++;
             }
-        } else if (D_800F6475) {
+        } else if (gMainMenuRepeatP2) {
             KeyRepeat_ResetP2();
-            D_800F6475 = 0;
+            gMainMenuRepeatP2 = 0;
             gKeyRepeatCountP2 = 0;
         }
     }
@@ -3004,19 +2884,19 @@ void MainMenu_Input(void) {
         a |= 0x10;
         break;
     }
-    if (D_800F6476 == 0) {
+    if (gMainMenuInputFlip == 0) {
         MainMenu_InputP1(a);
         MainMenu_InputP2(b);
-        D_800F6476 = 1;
+        gMainMenuInputFlip = 1;
     } else {
         MainMenu_InputP2(b);
         MainMenu_InputP1(a);
-        D_800F6476 = 0;
+        gMainMenuInputFlip = 0;
     }
 }
 
 void MainMenu_Animate(void) {
-    Menu_Animate((*(void * *)&D_800F5F28), 8U);
+    Menu_Animate(gMenuObjs[MENU_OBJ_MAIN], MENU_OBJ_MAIN);
 }
 
 void MainMenu_MoveUp(void) {
@@ -3276,8 +3156,8 @@ void Profile_Select(void) {
             Fsm_Trigger(&gMenuFsm, 0x49);
             break;
         case 1:
-            D_80124150 = gProfileP1->id;
-            D_80124154 = gProfileP2->id;
+            gSelectedProfileIdP1 = gProfileP1->id;
+            gSelectedProfileIdP2 = gProfileP2->id;
             Fsm_Trigger(&gMenuFsm, 0x4A);
             break;
         case 2:
@@ -3290,7 +3170,7 @@ void Profile_Select(void) {
 
 void MainMenu_Leave(void) {
     Menu_StartFadeOut();
-    Menu_StartLeave(D_800F5F28);
+    Menu_StartLeave(gMenuObjs[MENU_OBJ_MAIN]);
     MenuCar_Hide(0U);
     MenuCar_Hide(1U);
     MenuCar_MoveTo(0U, 0x190, 0x190, 0);
@@ -3300,24 +3180,24 @@ void MainMenu_Leave(void) {
 }
 
 void MainMenu_LeaveFrame(void) {
-    Menu_Nop(D_800F5F28);
+    Menu_Nop(gMenuObjs[MENU_OBJ_MAIN]);
 }
 
 void Championship_PlaceArrow(s32 i, s32 x, s32 y, s32 c) {
-    TBL_ *t = (TBL_ *)D_800F5F2C;
+    MenuObj *t = gMenuObjs[MENU_OBJ_CHAMPIONSHIP];
     u8 j;
 
-    for (j = 0; j < t->n; j++) {
-        if (strcmp(t->names[j].name, D_800F6478[(u8)i]) == 0) {
+    for (j = 0; j < t->nModels; j++) {
+        if (strcmp(t->models[j].name, gChampArrowNames[(u8)i]) == 0) {
             if ((x < 0) & (y < 0)) {
-                t->objs[j].h30 = (u8)c;
+                t->modelStates[j].targetScale = (u8)c;
                 return;
             }
-            t->objs[j].h30 = (u8)c;
-            t->objs[j].x = MenuPos_ToWorldX(x);
-            t->objs[j].y = MenuPos_ToWorldY(y);
-            t->objs[j].x2 = t->objs[j].x;
-            t->objs[j].y2 = t->objs[j].y;
+            t->modelStates[j].targetScale = (u8)c;
+            t->modelStates[j].pos.x = MenuPos_ToWorldX(x);
+            t->modelStates[j].pos.y = MenuPos_ToWorldY(y);
+            t->modelStates[j].targetX = t->modelStates[j].pos.x;
+            t->modelStates[j].targetY = t->modelStates[j].pos.y;
             return;
         }
     }
@@ -3346,30 +3226,18 @@ void Championship_UpdateArrows(void) {
 }
 
 
-/* Race position of a player (0 = first), by score with ties broken by index.
- * TODO(match-debt): the comma expression and the dead 'j = 0' only exist to match. */
+/* Race position of a player (0 = first), by score with ties broken by index. */
 u8 Cup_GetPosition(u8 player) {
-    s32 rank;
-    s32 i;
-    u32 p;
-    u32 a;
-    u32 b;
-    u32 j;
+    u8 rank = 0;
+    u8 i;
 
-    rank = 0;
-    i = 0;
-    p = player & 0xFF;
-    j = 0;
-    do {
-        j = i & 0xFF;
-        if (j != p && ((a = gProfileP1->cupPoints[j],
-                        b = gProfileP1->cupPoints[p], b < a) ||
-                       ((a == b) & (j < p)))) {
+    for (i = 0; i < 6; i++) {
+        if (i != player && ((u32)gProfileP1->cupPoints[i] > (u32)gProfileP1->cupPoints[player] ||
+                            (gProfileP1->cupPoints[i] == gProfileP1->cupPoints[player] && i < player))) {
             rank++;
         }
-        i++;
-    } while ((u32)(i & 0xFF) < 6);
-    return rank & 0xFF;
+    }
+    return rank;
 }
 
 u8 Cup_GetPositionNoTies(u8 n) {
@@ -3397,7 +3265,7 @@ void Menu_EnterMainOrCup(void) {
 
 void Championship_Enter(void) {
     gInChampionship = 1;
-    Menu_LoadBg((s32 *)&D_80100E74);
+    Menu_LoadBg(sBgChampionshipName);
     Menu_StartFadeIn();
     gNumPlayers = 1;
     gKeyRepeatCountP1 = 0;
@@ -3420,8 +3288,8 @@ void Championship_Enter(void) {
     if (gSaveLoaded == 0 && (u8)gChampProfileChoice == 1) {
         gChampProfileChoice = 0;
     }
-    Menu_StartEnter(D_800F5F2C);
-    Menu_ResetTicker(&D_800F63A0);
+    Menu_StartEnter(gMenuObjs[MENU_OBJ_CHAMPIONSHIP]);
+    Menu_ResetTicker(&gChampTicker);
     Championship_UpdateArrows();
 }
 
@@ -3431,7 +3299,7 @@ void Cup_ResetProgress(void) {
     gProfileP1->cupRace = 0;
     for (i = 0; i < 6; i++) {
         gProfileP1->cupPoints[i] = 0;
-        D_800F60E8[i] = 0;
+        gCupTotalTimes[i] = 0;
     }
 }
 
@@ -3443,8 +3311,8 @@ void Cup_ValidateSelection(void) {
 }
 
 void CupTrackPreview_Load(void) {
-    s8 k = NameList_Add(&D_80100E10);
-    u8 v = D_800F60D4[gProfileP1->cup][gProfileP1->cupRace];
+    s8 k = NameList_Add(sTrackPreviewWorldName);
+    u8 v = gCupTracks[gProfileP1->cup][gProfileP1->cupRace];
 
     if (k > 0) {
         sysWorldLoad(k, gTrackNames[(u8)(v / 3)][(u8)(v % 3)]);
@@ -3453,35 +3321,35 @@ void CupTrackPreview_Load(void) {
 
 
 void Championship_Animate(void) {
-    Menu_Animate((*(void * *)&D_800F5F2C), 9U);
+    Menu_Animate(gMenuObjs[MENU_OBJ_CHAMPIONSHIP], MENU_OBJ_CHAMPIONSHIP);
 }
 
 void Championship_Draw(void) {
     Menu_SetupCamera();
     Menu_UpdateFade();
-    if (D_80124C94 == 0) {
-        D_80124C94 = sysModelPollLoad(0);
+    if (gCarModelReadyP1 == 0) {
+        gCarModelReadyP1 = sysModelPollLoad(0);
     }
     switch ((u8)gChampionshipSel) {
     case 3:
-        Menu_Draw(gMenuObjs[9], 6, -1, -1, -1, -1, -1, gMenuHideText);
+        Menu_Draw(gMenuObjs[MENU_OBJ_CHAMPIONSHIP], 6, -1, -1, -1, -1, -1, gMenuHideText);
         break;
     case 4:
-        Menu_Draw(gMenuObjs[9], -1, 3, -1, -1, -1, -1, gMenuHideText);
+        Menu_Draw(gMenuObjs[MENU_OBJ_CHAMPIONSHIP], -1, 3, -1, -1, -1, -1, gMenuHideText);
         break;
     case 5:
-        Menu_Draw(gMenuObjs[9], 5, -1, -1, -1, -1, -1, gMenuHideText);
+        Menu_Draw(gMenuObjs[MENU_OBJ_CHAMPIONSHIP], 5, -1, -1, -1, -1, -1, gMenuHideText);
         break;
     default:
-        Menu_Draw(gMenuObjs[9], -1, gChampionshipSel, -1, -1, -1, -1, gMenuHideText);
+        Menu_Draw(gMenuObjs[MENU_OBJ_CHAMPIONSHIP], -1, gChampionshipSel, -1, -1, -1, -1, gMenuHideText);
         break;
     }
-    if (D_80124C94 != 0) {
-        MenuCar_Draw(0, *(Vec3f *)&D_801240E8);
+    if (gCarModelReadyP1 != 0) {
+        MenuCar_Draw(0, gCarPreviewOffsetP1);
     }
     ((s32 (*)())MenuGlobe_Draw)();
     if (gMenuHideText == 0) {
-        Menu_DrawTicker(&(*(u8 *)&D_800F63A0));
+        Menu_DrawTicker(&gChampTicker);
     }
     Menu_EndFrame();
 }
@@ -3489,7 +3357,7 @@ void Championship_Draw(void) {
 void Championship_Input(void) {
     u16 mask;
 
-    if (D_80124C94 != 0) {
+    if (gCarModelReadyP1 != 0) {
         mask = 0x63;
         switch ((*(u8 *)&gChampionshipSel)) {
         case 0:
@@ -3518,7 +3386,7 @@ void Championship_Input(void) {
                     Fsm_Trigger(&(*(s32 *)&gMenuFsm), 0xA);
                     KeyRepeat_Accelerate(0);
                     KeyRepeat_Stamp(0);
-                    D_800F6480 = 1;
+                    gChampRepeatP1 = 1;
                     gKeyRepeatCountP1 += 1;
                 }
             } else if (Menu_IsKeyHeld(0, 0x11) & 0xFF) {
@@ -3526,12 +3394,12 @@ void Championship_Input(void) {
                     Fsm_Trigger(&(*(s32 *)&gMenuFsm), 0xC);
                     KeyRepeat_Accelerate(0);
                     KeyRepeat_Stamp(0);
-                    D_800F6480 = 1;
+                    gChampRepeatP1 = 1;
                     gKeyRepeatCountP1 += 1;
                 }
-            } else if (D_800F6480 != 0) {
+            } else if (gChampRepeatP1 != 0) {
                 KeyRepeat_ResetP1();
-                D_800F6480 = 0;
+                gChampRepeatP1 = 0;
                 gKeyRepeatCountP1 = 0;
             }
         }
@@ -3546,113 +3414,94 @@ void Championship_Nop(void) {
 
 }
 
-typedef struct { s32 lap[9]; s32 f24; u8 p28[2]; u8 f2A; u8 p2B; } CupRec_;
-extern CupRec_ D_80123F60[];
-
 typedef struct { u8 b[5]; } Cup5_;
-typedef struct { u8 race; } CupRace_;
-extern Cup5_ D_80100E98;
-extern Cup5_ D_80100EA0;
-static inline u8 *CupSetup_AddOff_(u8 *p, s32 off) { return p + off; }
+extern Cup5_ sCupAiPoints;
+extern Cup5_ sCupAiUsedZero;
 
-/* TODO(match-debt): the race byte is read through `CupRace_` (a struct member, so MEM_IN_STRUCT_P forces
-   the reload after each lap store), and the lap-clear address is built in two steps through
-   `CupSetup_AddOff_` (base pointer first, then `race * 4`, then the row offset) so the scheduler keeps the
-   ROM order; a plain `D_80123F60[i].lap[race]` is folded differently by combine. */
 void Cup_SetupRace(void) {
     u8 pts[5];
     u8 used[5];
     u8 i;
     u8 r;
-    s32 ofs;
-    u8 *p;
 
-    *(Cup5_ *)pts = D_80100E98;
-    *(Cup5_ *)used = D_80100EA0;
+    *(Cup5_ *)pts = sCupAiPoints;
+    *(Cup5_ *)used = sCupAiUsedZero;
     if (gProfileP1->cup == 2) {
-        D_80123F60[0].f2A = 7;
+        gRaceResult.r[0].points = 7;
         if (sysRandRange(5) != 0) {
-            D_80123F60[1].f2A = 10;
-            D_80123F60[1].lap[((CupRace_ *)&D_80123EC1)->race] = 0;
-            D_80123F60[2].f2A = 8;
-            D_80123F60[2].lap[((CupRace_ *)&D_80123EC1)->race] = 0;
+            gRaceResult.r[1].points = 10;
+            gRaceResult.r[1].lapTime[gRaceSetup.f19 - 1] = 0;
+            gRaceResult.r[2].points = 8;
+            gRaceResult.r[2].lapTime[gRaceSetup.f19 - 1] = 0;
         } else {
-            D_80123F60[1].f2A = 8;
-            D_80123F60[1].lap[((CupRace_ *)&D_80123EC1)->race] = 0;
-            D_80123F60[2].f2A = 10;
-            D_80123F60[2].lap[((CupRace_ *)&D_80123EC1)->race] = 0;
+            gRaceResult.r[1].points = 8;
+            gRaceResult.r[1].lapTime[gRaceSetup.f19 - 1] = 0;
+            gRaceResult.r[2].points = 10;
+            gRaceResult.r[2].lapTime[gRaceSetup.f19 - 1] = 0;
         }
-        D_80123F60[3].f2A = 0;
-        D_80123F60[4].f2A = 0;
-        D_80123F60[5].f2A = 0;
+        gRaceResult.r[3].points = 0;
+        gRaceResult.r[4].points = 0;
+        gRaceResult.r[5].points = 0;
     } else {
-        D_80123F60[0].f2A = 4;
+        gRaceResult.r[0].points = 4;
         for (i = 1; i < 6; i++) {
             do {
                 r = sysRandRange(5);
-                D_80123F60[i].f2A = pts[r];
+                gRaceResult.r[i].points = pts[r];
             } while (used[r] != 0);
             used[r] = 1;
-            ofs = i * sizeof(CupRec_);
-            p = CupSetup_AddOff_((u8 *)D_80123F60, ((CupRace_ *)&D_80123EC1)->race * sizeof(s32));
-            *(s32 *)CupSetup_AddOff_(p, ofs) = 0;
+            gRaceResult.r[i].lapTime[gRaceSetup.f19 - 1] = 0;
         }
     }
 }
 
-extern u8 D_80100EA8;
-extern s32 D_801414E8;
-extern s32 D_801414EC;
-extern s32 D_801414F0;
-extern s32 D_801414F4;
-extern s32 D_801414F8;
-extern s32 D_801414FC;
-extern s32 D_800FA01C[][3];
-extern s32 D_800FA04C[][3];
+extern char sCupRoundFmt[];
+extern char *gTrackDifficultyNames[][3];
+extern char *gTrackStyleNames[][3];
 void Championship_SetupTexts(void) {
     s32 buf[8];
-    s32 *p;
-    s32 *q;
+    MenuObj **p;
+    MenuObj **q;
     s16 t;
     u8 i;
     u8 race;
     u8 pos;
 
-    p = &D_800F5F2C;
-    t = D_800F60D4[gProfileP1->cup][gProfileP1->cupRace];
-    Menu_SetText(*p, 0, (s32 *)gProfileP1->name, 286, 122, 0, 0, 1, 0, 255, 255, 255);
+    p = &gMenuObjs[MENU_OBJ_CHAMPIONSHIP];
+    t = gCupTracks[gProfileP1->cup][gProfileP1->cupRace];
+    Menu_SetText(*p, 0, gProfileP1->name, 286, 122, 0, 0, 1, 0, 255, 255, 255);
     Menu_SetText(*p, 2, gCarDisplayNames[gProfileP1->car], 282, 238, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(*p, 4, D_800F9FE0[t / 3][t % 3], 384, 270, 0, 0, 1, 0, 255, 255, 255);
-    Menu_SetText(*p, 5, ((s32 **)&D_8012406C)[gProfileP1->cup], 76, 407, 0, 1, 0, 1, 127, 127, 127);
-    Menu_SetText(*p, 6, (s32 *)gLangText[gProfileChoiceText[gChampProfileChoice]], 76, 305, 0, 1, 0, 1, 127, 127, 127);
+    Menu_SetText(*p, 4, gTrackDisplayNames[t / 3][t % 3], 384, 270, 0, 0, 1, 0, 255, 255, 255);
+    Menu_SetText(*p, 5, gCupNames[gProfileP1->cup], 76, 407, 0, 1, 0, 1, 127, 127, 127);
+    Menu_SetText(*p, 6, gLangText[gProfileChoiceText[gChampProfileChoice]], 76, 305, 0, 1, 0, 1, 127, 127, 127);
     race = gProfileP1->cupRace + 1;
     for (i = 0; i < 6; i++) {
-        if (D_800F60D4[gProfileP1->cup][i] == -1) {
+        if (gCupTracks[gProfileP1->cup][i] == -1) {
             break;
         }
     }
-    sprintf((char *)buf, (char *)&D_80100EA8, D_801414E8, race, D_801414EC, i);
-    Menu_SetText(gMenuObjs[9], 1, buf, 423, 135, 0, 0, 0, 1, 255, 255, 255);
+    sprintf((char *)buf, sCupRoundFmt, gLangText[LANG_CUP_ROUND], race, gLangText[LANG_CUP_OF], i);
+    Menu_SetText(gMenuObjs[MENU_OBJ_CHAMPIONSHIP], 1, buf, 423, 135, 0, 0, 0, 1, 255, 255, 255);
     if (gProfileP1->cupRace == 0) {
-        sprintf((char *)buf, (char *)D_801414F0);
+        sprintf((char *)buf, gLangText[LANG_CUP_NOT_RANKED]);
     } else {
         pos = Cup_GetPosition(0) + 1;
-        sprintf((char *)buf, (char *)&D_80100CA4, D_801414F4, pos);
+        sprintf((char *)buf, sMenuFmtStrInt, gLangText[LANG_CUP_RANK], pos);
     }
-    q = &D_800F5F2C;
+    q = &gMenuObjs[MENU_OBJ_CHAMPIONSHIP];
     Menu_SetText(*q, 3, buf, 420, 165, 0, 0, 0, 1, 255, 255, 255);
-    sprintf((char *)buf, (char *)&D_80100EB4, D_801414F8, D_800FA01C[t / 3][t % 3]);
+    sprintf((char *)buf, sMenuFmtStrStr, gLangText[LANG_DIFFICULTY], gTrackDifficultyNames[t / 3][t % 3]);
     Menu_SetText(*q, 7, buf, 417, 195, 0, 0, 0, 1, 255, 255, 255);
-    sprintf((char *)buf, (char *)&D_80100EB4, D_801414FC, D_800FA04C[t / 3][t % 3]);
+    sprintf((char *)buf, sMenuFmtStrStr, gLangText[LANG_STRATEGY], gTrackStyleNames[t / 3][t % 3]);
     Menu_SetText(*q, 8, buf, 414, 225, 0, 0, 0, 1, 255, 255, 255);
 }
 
 void Championship_ResetTexts(void) {
-    Menu_ResetTexts(D_800F5F2C);
+    Menu_ResetTexts(gMenuObjs[MENU_OBJ_CHAMPIONSHIP]);
 }
 
 void Championship_LayoutTexts(void) {
-    Menu_LayoutTexts(D_800F5F2C);
+    Menu_LayoutTexts(gMenuObjs[MENU_OBJ_CHAMPIONSHIP]);
 }
 
 void ChampProfile_Select(void) {
@@ -3661,7 +3510,7 @@ void ChampProfile_Select(void) {
             Fsm_Trigger(&gMenuFsm, 0x49);
             break;
         case 1:
-            D_80124150 = gProfileP1->id;
+            gSelectedProfileIdP1 = gProfileP1->id;
             Fsm_Trigger(&gMenuFsm, 0x4A);
             break;
         case 2:
@@ -3682,14 +3531,14 @@ void Championship_LeaveNop(void) {
 }
 
 void Championship_Leave(void) {
-    Menu_StartLeave(D_800F5F2C);
+    Menu_StartLeave(gMenuObjs[MENU_OBJ_CHAMPIONSHIP]);
     MenuCar_Hide(0);
     MenuGlobe_Hide();
     Menu_StartFadeOut();
 }
 
 void Championship_LeaveFrame(void) {
-    Menu_Nop(D_800F5F2C);
+    Menu_Nop(gMenuObjs[MENU_OBJ_CHAMPIONSHIP]);
 }
 
 void Championship_MoveUp(void) {
@@ -3872,7 +3721,7 @@ void Cup_CheckFinished(void) {
     u8 *p = (u8 *)gProfileP1;
 
     gCupWon = 0;
-    if (p[0x23] >= 6 || D_800F60D4[p[0x22]][p[0x23]] == -1) {
+    if (p[0x23] >= 6 || gCupTracks[p[0x22]][p[0x23]] == -1) {
         if ((u8)Cup_GetPosition(0) == 0) {
             Fsm_Trigger(&gMenuFsm, 0x52);
             gCupWon = 1;
@@ -3886,19 +3735,14 @@ void Cup_CheckFinished(void) {
 
 
 void CupResults_Enter(void) {
-    Menu_LoadBg(&D_80100ED4);
-    Menu_StartEnter(D_800F5F34);
+    Menu_LoadBg(sBgCupResultsName);
+    Menu_StartEnter(gMenuObjs[MENU_OBJ_CUP_RESULTS]);
     Menu_StartFadeIn();
 }
 
-extern s32 *D_80141500;
-extern u8 D_80100EE0;
-extern u8 D_80100EE8;
-extern u8 D_80100EEC;
-
-static inline u8 *Cup_AddOff_(u8 *b, u32 o) {
-    return b + o;
-}
+extern char sCupRankNameFmt[];
+extern char sCupPointsFmt[];
+extern char sMenuTimeFmt[];
 
 void CupResults_SetupTexts(void) {
     char buf1[0x20];
@@ -3907,66 +3751,62 @@ void CupResults_SetupTexts(void) {
     u8 pos;
 
     for (i = 0; i < 6; i++) {
-        gProfileP1->cupPoints[i] += D_80123F60[i].f2A;
-        {
-            s32 *d = D_800F60E8;
-            u8 *lap = &D_80123EC1;
-            d[i] += *(s32 *)Cup_AddOff_(*lap * 4 + (u8 *)D_80123F60, i * sizeof(CupRec_));
-        }
+        gProfileP1->cupPoints[i] += gRaceResult.r[i].points;
+        gCupTotalTimes[i] += gRaceResult.r[i].lapTime[gRaceSetup.f19 - 1];
     }
     if (gProfileP1->cup == 2) {
         s32 y;
         for (i = 0; i < 3; i++) {
             if (i == 0) {
-                sprintf(buf1, (char *)&D_80100CA0, gProfileP1->name);
+                sprintf(buf1, sMenuFmtStr, gProfileP1->name);
             } else {
-                sprintf(buf1, (char *)&D_80100CA0, gCarDisplayNames[gRaceSetup.p[i].car]);
+                sprintf(buf1, sMenuFmtStr, gCarDisplayNames[gRaceSetup.p[i].car]);
             }
             pos = Cup_GetPosition(i);
-            sprintf(buf2, (char *)&D_80100EE0, Cup_GetPositionNoTies(i) + 1, buf1);
-            Menu_SetText((*(Ls2C_ **)&D_800F5F34), pos, buf2, 100, y = pos * 0x19 + 0xF0, 0, 0, 0, 1, 255, 255, 255);
-            sprintf(buf2, (char *)&D_80100EE8, gProfileP1->cupPoints[i]);
-            Menu_SetText((*(Ls2C_ **)&D_800F5F34), pos + 6, buf2, 0x113, y, 0, 0, 0, 1, 255, 255, 255);
-            sprintf(buf2, (char *)&D_80100EEC, Time_Minutes(D_800F60E8[i]), Time_Seconds(D_800F60E8[i]), Time_Hundredths(D_800F60E8[i]));
-            Menu_SetText((*(Ls2C_ **)&D_800F5F34), pos + 0xC, buf2, 0x15E, y, 0, 0, 0, 1, 255, 255, 255);
+            sprintf(buf2, sCupRankNameFmt, Cup_GetPositionNoTies(i) + 1, buf1);
+            Menu_SetText(gMenuObjs[MENU_OBJ_CUP_RESULTS], pos, buf2, 100, y = pos * 0x19 + 0xF0, 0, 0, 0, 1, 255, 255, 255);
+            sprintf(buf2, sCupPointsFmt, gProfileP1->cupPoints[i]);
+            Menu_SetText(gMenuObjs[MENU_OBJ_CUP_RESULTS], pos + 6, buf2, 0x113, y, 0, 0, 0, 1, 255, 255, 255);
+            sprintf(buf2, sMenuTimeFmt, Time_Minutes(gCupTotalTimes[i]), Time_Seconds(gCupTotalTimes[i]), Time_Hundredths(gCupTotalTimes[i]));
+            Menu_SetText(gMenuObjs[MENU_OBJ_CUP_RESULTS], pos + 0xC, buf2, 0x15E, y, 0, 0, 0, 1, 255, 255, 255);
         }
         for (i = 3; i < 6; i++) {
-            Menu_SetText((*(Ls2C_ **)&D_800F5F34), i, (s32 *)&D_80100CC8, 100, pos * 0x19 + 0xF0, 0, 0, 0, 1, 255, 255, 255);
-            Menu_SetText((*(Ls2C_ **)&D_800F5F34), i + 6, (s32 *)&D_80100CC8, 0x113, pos * 0x19 + 0xF0, 0, 0, 0, 1, 255, 255, 255);
-            Menu_SetText((*(Ls2C_ **)&D_800F5F34), i + 0xC, (s32 *)&D_80100CC8, 0x15E, pos * 0x19 + 0xF0, 0, 0, 0, 1, 255, 255, 255);
+            Menu_SetText(gMenuObjs[MENU_OBJ_CUP_RESULTS], i, sMenuBlankStr, 100, pos * 0x19 + 0xF0, 0, 0, 0, 1, 255, 255, 255);
+            Menu_SetText(gMenuObjs[MENU_OBJ_CUP_RESULTS], i + 6, sMenuBlankStr, 0x113, pos * 0x19 + 0xF0, 0, 0, 0, 1, 255, 255, 255);
+            Menu_SetText(gMenuObjs[MENU_OBJ_CUP_RESULTS], i + 0xC, sMenuBlankStr, 0x15E, pos * 0x19 + 0xF0, 0, 0, 0, 1, 255, 255, 255);
         }
     } else {
         for (i = 0; i < 6; i++) {
             s32 y2;
             if (i == 0) {
-                sprintf(buf1, (char *)&D_80100CA0, gProfileP1->name);
+                sprintf(buf1, sMenuFmtStr, gProfileP1->name);
             } else {
-                sprintf(buf1, (char *)&D_80100CA0, gCarDisplayNames[gRaceSetup.p[i].car]);
+                sprintf(buf1, sMenuFmtStr, gCarDisplayNames[gRaceSetup.p[i].car]);
             }
             pos = Cup_GetPosition(i);
-            sprintf(buf2, (char *)&D_80100EE0, Cup_GetPositionNoTies(i) + 1, buf1);
-            Menu_SetText((*(Ls2C_ **)&D_800F5F34), pos, buf2, 100, y2 = pos * 0x19 + 0xF0, 0, 0, 0, 1, 255, 255, 255);
-            sprintf(buf2, (char *)&D_80100EE8, gProfileP1->cupPoints[i]);
-            Menu_SetText((*(Ls2C_ **)&D_800F5F34), pos + 6, buf2, 0x113, y2, 0, 0, 0, 1, 255, 255, 255);
-            sprintf(buf2, (char *)&D_80100EEC, Time_Minutes(D_800F60E8[i]), Time_Seconds(D_800F60E8[i]), Time_Hundredths(D_800F60E8[i]));
-            Menu_SetText((*(Ls2C_ **)&D_800F5F34), pos + 0xC, buf2, 0x15E, y2, 0, 0, 0, 1, 255, 255, 255);
+            sprintf(buf2, sCupRankNameFmt, Cup_GetPositionNoTies(i) + 1, buf1);
+            Menu_SetText(gMenuObjs[MENU_OBJ_CUP_RESULTS], pos, buf2, 100, y2 = pos * 0x19 + 0xF0, 0, 0, 0, 1, 255, 255, 255);
+            sprintf(buf2, sCupPointsFmt, gProfileP1->cupPoints[i]);
+            Menu_SetText(gMenuObjs[MENU_OBJ_CUP_RESULTS], pos + 6, buf2, 0x113, y2, 0, 0, 0, 1, 255, 255, 255);
+            sprintf(buf2, sMenuTimeFmt, Time_Minutes(gCupTotalTimes[i]), Time_Seconds(gCupTotalTimes[i]), Time_Hundredths(gCupTotalTimes[i]));
+            Menu_SetText(gMenuObjs[MENU_OBJ_CUP_RESULTS], pos + 0xC, buf2, 0x15E, y2, 0, 0, 0, 1, 255, 255, 255);
         }
     }
-    Menu_SetText((*(Ls2C_ **)&D_800F5F34), 0x12, D_80141500, 200, 200, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[MENU_OBJ_CUP_RESULTS], 0x12, gLangText[LANG_CURRENT_STANDINGS], 200, 200, 0, 0, 1, 1, 255, 255, 255);
 }
 
 void CupResults_ResetTexts(void) {
-    Menu_ResetTexts(D_800F5F34);
+    Menu_ResetTexts(gMenuObjs[MENU_OBJ_CUP_RESULTS]);
 }
 
 void CupResults_Animate(void) {
-    Menu_Animate((*(void * *)&D_800F5F34), 0xBU);
+    Menu_Animate(gMenuObjs[MENU_OBJ_CUP_RESULTS], MENU_OBJ_CUP_RESULTS);
 }
 
 void CupResults_Draw(void) {
     Menu_SetupCamera();
     Menu_UpdateFade();
-    Menu_Draw(gMenuObjs[11], -1, -1, -1, -1, -1, -1, gMenuHideText);
+    Menu_Draw(gMenuObjs[MENU_OBJ_CUP_RESULTS], -1, -1, -1, -1, -1, -1, gMenuHideText);
     Menu_EndFrame();
 }
 
@@ -3979,42 +3819,42 @@ void CupResults_LeaveFrame(void) {
 }
 
 void RaceWin_Input(void) {
-    if ((u32)sysTimeGetMillis() > (u32)(D_80124C98 + 5000)) {
+    if ((u32)sysTimeGetMillis() > (u32)(gRaceEndShowTime + 5000)) {
         Menu_HandlePad1(0x50);
     }
 }
 
 void RaceWin_Enter(void) {
-    Menu_LoadBg(&D_80100EFC);
-    Menu_StartEnter(D_800F5F38);
+    Menu_LoadBg(sBgRaceWinName);
+    Menu_StartEnter(gMenuObjs[MENU_OBJ_RACE_WIN]);
     Menu_StartFadeIn();
-    D_80124C98 = sysTimeGetMillis();
+    gRaceEndShowTime = sysTimeGetMillis();
 }
 
 void RaceWin_SetupTexts(void) {
     s32 buf[16];
-    s32 *fmt = (s32 *)&D_80100CA0;
+    char *fmt = sMenuFmtStr;
 
-    sprintf((char *)buf, fmt, D_80141504);
-    Menu_SetText(gMenuObjs[12], 0, buf, 320, 210, 0, 2, 1, 1, 255, 255, 255);
-    sprintf((char *)buf, (char *)&D_80100EB4, gProfileP1->name, D_80141508);
-    Menu_SetText(gMenuObjs[12], 1, buf, 320, 240, 0, 2, 1, 1, 255, 255, 255);
-    sprintf((char *)buf, fmt, D_8014150C);
-    Menu_SetText(gMenuObjs[12], 2, buf, 320, 270, 0, 2, 1, 1, 255, 255, 255);
+    sprintf((char *)buf, fmt, gLangText[LANG_CUP_VICTORY]);
+    Menu_SetText(gMenuObjs[MENU_OBJ_RACE_WIN], 0, buf, 320, 210, 0, 2, 1, 1, 255, 255, 255);
+    sprintf((char *)buf, sMenuFmtStrStr, gProfileP1->name, gLangText[LANG_HAS]);
+    Menu_SetText(gMenuObjs[MENU_OBJ_RACE_WIN], 1, buf, 320, 240, 0, 2, 1, 1, 255, 255, 255);
+    sprintf((char *)buf, fmt, gLangText[LANG_MAD_SKILLS]);
+    Menu_SetText(gMenuObjs[MENU_OBJ_RACE_WIN], 2, buf, 320, 270, 0, 2, 1, 1, 255, 255, 255);
 }
 
 void RaceWin_ResetTexts(void) {
-    Menu_ResetTexts(D_800F5F38);
+    Menu_ResetTexts(gMenuObjs[MENU_OBJ_RACE_WIN]);
 }
 
 void RaceWin_Animate(void) {
-    Menu_Animate((*(void * *)&D_800F5F38), 0xCU);
+    Menu_Animate(gMenuObjs[MENU_OBJ_RACE_WIN], MENU_OBJ_RACE_WIN);
 }
 
 void RaceWin_Draw(void) {
     Menu_SetupCamera();
     Menu_UpdateFade();
-    Menu_Draw(gMenuObjs[12], -1, -1, -1, -1, -1, -1, gMenuHideText);
+    Menu_Draw(gMenuObjs[MENU_OBJ_RACE_WIN], -1, -1, -1, -1, -1, -1, gMenuHideText);
     Menu_EndFrame();
 }
 
@@ -4027,43 +3867,43 @@ void RaceWin_LeaveFrame(void) {
 }
 
 void RaceLose_Input(void) {
-    if ((u32)sysTimeGetMillis() > (u32)(D_80124C98 + 5000)) {
+    if ((u32)sysTimeGetMillis() > (u32)(gRaceEndShowTime + 5000)) {
         Menu_HandlePad1(0x50);
     }
 }
 
 
 void RaceLose_Enter(void) {
-    Menu_LoadBg(&D_80100F04);
-    Menu_StartEnter(D_800F5F3C);
+    Menu_LoadBg(sBgRaceLoseName);
+    Menu_StartEnter(gMenuObjs[MENU_OBJ_RACE_LOSE]);
     Menu_StartFadeIn();
-    D_80124C98 = sysTimeGetMillis();
+    gRaceEndShowTime = sysTimeGetMillis();
 }
 
 void RaceLose_SetupTexts(void) {
     s32 buf[16];
 
-    sprintf((char *)buf, (char *)&D_80100F0C);
-    Menu_SetText(gMenuObjs[13], 0, buf, 320, 210, 0, 2, 1, 1, 255, 255, 255);
-    sprintf((char *)buf, (char *)&D_80100F14, gProfileP1->name);
-    Menu_SetText(gMenuObjs[13], 1, buf, 320, 240, 0, 2, 1, 1, 255, 255, 255);
-    sprintf((char *)buf, (char *)&D_80100F1C);
-    Menu_SetText(gMenuObjs[13], 2, buf, 320, 270, 0, 2, 1, 1, 255, 255, 255);
+    sprintf((char *)buf, sRaceLoseLine1);
+    Menu_SetText(gMenuObjs[MENU_OBJ_RACE_LOSE], 0, buf, 320, 210, 0, 2, 1, 1, 255, 255, 255);
+    sprintf((char *)buf, sRaceLoseLine2Fmt, gProfileP1->name);
+    Menu_SetText(gMenuObjs[MENU_OBJ_RACE_LOSE], 1, buf, 320, 240, 0, 2, 1, 1, 255, 255, 255);
+    sprintf((char *)buf, sRaceLoseLine3);
+    Menu_SetText(gMenuObjs[MENU_OBJ_RACE_LOSE], 2, buf, 320, 270, 0, 2, 1, 1, 255, 255, 255);
 }
 
 
 void RaceLose_ResetTexts(void) {
-    Menu_ResetTexts(D_800F5F3C);
+    Menu_ResetTexts(gMenuObjs[MENU_OBJ_RACE_LOSE]);
 }
 
 void RaceLose_Animate(void) {
-    Menu_Animate((*(void * *)&D_800F5F3C), 0xDU);
+    Menu_Animate(gMenuObjs[MENU_OBJ_RACE_LOSE], MENU_OBJ_RACE_LOSE);
 }
 
 void RaceLose_Draw(void) {
     Menu_SetupCamera();
     Menu_UpdateFade();
-    Menu_Draw(gMenuObjs[13], -1, -1, -1, -1, -1, -1, gMenuHideText);
+    Menu_Draw(gMenuObjs[MENU_OBJ_RACE_LOSE], -1, -1, -1, -1, -1, -1, gMenuHideText);
     Menu_EndFrame();
 }
 
@@ -4076,24 +3916,24 @@ void RaceLose_LeaveFrame(void) {
 }
 
 void CupQuit_ResetTexts(void) {
-    Menu_ResetTexts(D_800F5F30);
+    Menu_ResetTexts(gMenuObjs[MENU_OBJ_CUP_QUIT]);
 }
 
 void CupQuit_Enter(void) {
-    s32 *p = &D_800F5F30;
+    MenuObj **p = &gMenuObjs[MENU_OBJ_CUP_QUIT];
 
     gCupQuitChoice = 3;
-    Menu_SetText(*p, 0, (s32 *)&D_80100F34, 320, 160, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(*p, 1, (s32 *)&D_80100F48, 320, 190, 0, 0, 1, 1, 255, 255, 255);
-    Menu_SetText(*p, 2, D_80141248, 320, 235, 0, 0, 1, 1, 127, 127, 127);
-    Menu_SetText(*p, 3, D_80141254, 320, 265, 0, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(*p, 0, sCupQuitLine1, 320, 160, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(*p, 1, sCupQuitLine2, 320, 190, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(*p, 2, gLangText[LANG_YES], 320, 235, 0, 0, 1, 1, 127, 127, 127);
+    Menu_SetText(*p, 3, gLangText[LANG_NO], 320, 265, 0, 0, 1, 1, 127, 127, 127);
     Menu_StartEnter(*p);
 }
 
 void CupQuit_Draw(void) {
     Menu_SetupCamera();
     Menu_UpdateFade();
-    Menu_Draw(gMenuObjs[10], gCupQuitChoice, -1, -1, -1, -1, -1, 0);
+    Menu_Draw(gMenuObjs[MENU_OBJ_CUP_QUIT], gCupQuitChoice, -1, -1, -1, -1, -1, 0);
     Menu_EndFrame();
 }
 
@@ -4307,7 +4147,7 @@ void Garage_Enter(void) {
 }
 
 void Garage_InputP1(u16 id) {
-    if (D_80124C94) {
+    if (gCarModelReadyP1) {
         Menu_HandlePad1(id);
         if ((u8)Menu_IsKeyHeld(0, 14)) {
             if ((u8)KeyRepeat_IsDue(0)) {
@@ -4334,7 +4174,7 @@ void Garage_InputP1(u16 id) {
 }
 
 void Garage_InputP2(u16 id) {
-    if (D_80124C95) {
+    if (gCarModelReadyP2) {
         Menu_HandlePad2(id);
         if ((u8)Menu_IsKeyHeld(1, 14)) {
             if ((u8)KeyRepeat_IsDue(1)) {
@@ -4412,9 +4252,9 @@ void Garage_SetupTexts(void) {
     u8 dim = 100;
 
     if (gGarageReadyP1 != 0) {
-        Menu_SetText(*((Ls2C_ **)(&D_800F5F40)), 0, (s32 *)(&D_80100CC8), 0xCC, 0x168, 0, 0, 1, 1, dim, dim, dim);
+        Menu_SetText(*((Ls2C_ **)(&D_800F5F40)), 0, sMenuBlankStr, 0xCC, 0x168, 0, 0, 1, 1, dim, dim, dim);
         Menu_SetText(*((Ls2C_ **)(&D_800F5F40)), 1, (s32 *)gCarNames[gGarageCarP1].s[0], 0xCC, 0x181, 0, 0, 1, 1, 255, 255, 255);
-        Menu_SetText(*((Ls2C_ **)(&D_800F5F40)), 2, (s32 *)(&D_80100CC8), 0xCC, 0x19A, 0, 0, 1, 1, dim, dim, dim);
+        Menu_SetText(*((Ls2C_ **)(&D_800F5F40)), 2, sMenuBlankStr, 0xCC, 0x19A, 0, 0, 1, 1, dim, dim, dim);
     } else if (*(u8 *)&gGarageDirtyP1 != 0) {
         i = gGarageCarP1;
         gGarageDirtyP1 = 0;
@@ -4457,9 +4297,9 @@ void Garage_SetupTexts(void) {
         return;
     }
     if (gGarageReadyP2 != 0) {
-        Menu_SetText(*((Ls2C_ **)(&D_800F5F44)), 0, (s32 *)(&D_80100CC8), 0x1BC, 0x168, 0, 0, 1, 1, dim, dim, dim);
+        Menu_SetText(*((Ls2C_ **)(&D_800F5F44)), 0, sMenuBlankStr, 0x1BC, 0x168, 0, 0, 1, 1, dim, dim, dim);
         Menu_SetText(*((Ls2C_ **)(&D_800F5F44)), 1, (s32 *)gCarNames[gGarageCarP2].s[0], 0x1BC, 0x181, 0, 0, 1, 1, 255, 255, 255);
-        Menu_SetText(*((Ls2C_ **)(&D_800F5F44)), 2, (s32 *)(&D_80100CC8), 0x1BC, 0x19A, 0, 0, 1, 1, dim, dim, dim);
+        Menu_SetText(*((Ls2C_ **)(&D_800F5F44)), 2, sMenuBlankStr, 0x1BC, 0x19A, 0, 0, 1, 1, dim, dim, dim);
         return;
     }
     if (*(u8 *)&gGarageDirtyP2 == 0) {
@@ -4513,11 +4353,11 @@ void Garage_Draw(void) {
     s32 *p;
 
     Menu_SetupCamera();
-    if (D_80124C94 == 0) {
-        D_80124C94 = sysModelPollLoad(0);
+    if (gCarModelReadyP1 == 0) {
+        gCarModelReadyP1 = sysModelPollLoad(0);
     }
-    if (D_80124C95 == 0) {
-        D_80124C95 = sysModelPollLoad(1);
+    if (gCarModelReadyP2 == 0) {
+        gCarModelReadyP2 = sysModelPollLoad(1);
     }
     Menu_UpdateFade();
     if (gMenuHideText == 0) {
@@ -4526,8 +4366,8 @@ void Garage_Draw(void) {
     p = &D_800F5F40;
     Menu_Draw(*p, -1, -1, -1, -1, -1, -1, gMenuHideText);
     if ((u8)Car_IsUnlocked(gGarageCarP1, gProfileP1)) {
-        if (D_80124C94) {
-            MenuCar_Draw(0, *(Vec3f *)&D_801240E8);
+        if (gCarModelReadyP1) {
+            MenuCar_Draw(0, gCarPreviewOffsetP1);
         }
     } else if (gMenuHideText == 0) {
         id = NameList_Find(&D_80100F68);
@@ -4546,8 +4386,8 @@ void Garage_Draw(void) {
         p = &D_800F5F44;
         Menu_Draw(*p, -1, -1, -1, -1, -1, -1, gMenuHideText);
         if ((u8)Car_IsUnlocked(gGarageCarP2, gProfileP2)) {
-            if (D_80124C95) {
-                MenuCar_Draw(1, *(Vec3f *)&D_801240F4);
+            if (gCarModelReadyP2) {
+                MenuCar_Draw(1, gCarPreviewOffsetP2);
             }
         } else if (gMenuHideText == 0) {
             id = NameList_Find(&D_80100F68);
@@ -4620,9 +4460,9 @@ void GarageCar_LoadP1(void) {
     if ((u8)Car_IsUnlocked(gGarageCarP1, gProfileP1) != 0) {
         sysModelLoadAsync(0, gCarModelNames[gGarageCarP1], 1);
         sysCarInfoLoad(gCarModelNames[gGarageCarP1], big, buf);
-        D_80140FD8();
-        *(V12_ *)&D_801240E8 = *(V12_ *)(big + 0x80);
-        D_80124C94 = 0;
+        sysModelPostLoad();
+        gCarPreviewOffsetP1 = *(Vec3f *)(big + 0x80);
+        gCarModelReadyP1 = 0;
         D_801240E0.a = big[0x110];
         D_801240E0.b = big[0x112];
         D_801240E0.c = big[0x111];
@@ -4632,13 +4472,13 @@ void GarageCar_LoadP1(void) {
         D_801240E0.a = 0;
         D_801240E0.b = 0;
         D_801240E0.c = 0;
-        D_80124C94 = 1;
+        gCarModelReadyP1 = 1;
     }
 }
 
 void GarageCar_FreeP1(void) {
     if (Car_IsUnlocked(gGarageCarP1, gProfileP1) & 0xFF) {
-        D_80140FDC();
+        sysModelPreFree();
         sysModelFree(0);
     }
 }
@@ -4653,9 +4493,9 @@ void GarageCar_LoadP2(void) {
     if ((u8)Car_IsUnlocked(gGarageCarP2, gProfileP2) != 0) {
         sysModelLoadAsync(1, gCarModelNames[gGarageCarP2], 1);
         sysCarInfoLoad(gCarModelNames[gGarageCarP2], big, buf);
-        D_80140FD8();
-        *(V12_ *)&D_801240F4 = *(V12_ *)(big + 0x80);
-        D_80124C95 = 0;
+        sysModelPostLoad();
+        gCarPreviewOffsetP2 = *(Vec3f *)(big + 0x80);
+        gCarModelReadyP2 = 0;
         D_801240E4.a = big[0x110];
         D_801240E4.b = big[0x112];
         D_801240E4.c = big[0x111];
@@ -4665,14 +4505,14 @@ void GarageCar_LoadP2(void) {
         D_801240E4.a = 0;
         D_801240E4.b = 0;
         D_801240E4.c = 0;
-        D_80124C95 = 1;
+        gCarModelReadyP2 = 1;
     }
 }
 
 
 void GarageCar_FreeP2(void) {
     if ((gNumPlayers == 2) && (Car_IsUnlocked(gGarageCarP2, gProfileP2) & 0xFF)) {
-        D_80140FDC();
+        sysModelPreFree();
         sysModelFree(1);
     }
 }
@@ -4759,7 +4599,7 @@ void Options_UpdateSongTexts(void) {
     if (gMusicMode == 2) {
         Menu_SetText((s32)t, 0, D_80141268, 73, 418, 0, 1, 0, 1, 127, 127, 127);
     } else {
-        Menu_SetText((s32)t, 0, (s32 *)&D_80100CC8, 73, 414, 0, 1, 0, 1, 127, 127, 127);
+        Menu_SetText((s32)t, 0, sMenuBlankStr, 73, 414, 0, 1, 0, 1, 127, 127, 127);
     }
     Menu_SetText((s32)t, 1, Jukebox_GetArtist((u8)gMenuSong), 426, 385, 0, 0, 1, 1, 255, 255, 255);
     Menu_SetText((s32)t, 2, Jukebox_GetTitle((u8)gMenuSong), 426, 410, 0, 0, 1, 1, 255, 255, 255);
@@ -5055,7 +4895,7 @@ void Credits_Draw(void) {
 
     Menu_SetupCamera();
     Menu_UpdateFade();
-    Menu_Draw((Menu_ *)gMenuObjs[22], -1, D_800F61D6, -1, -1, -1, -1, gMenuHideText);
+    Menu_Draw(gMenuObjs[22], -1, D_800F61D6, -1, -1, -1, -1, gMenuHideText);
     fast = 0;
     if ((u8)Menu_IsKeyHeld(0, 0x12) || (u8)Menu_IsKeyHeld(1, 0x12)) {
         fast = 1;
@@ -5069,7 +4909,7 @@ void Credits_Draw(void) {
             Scroller_Draw(&D_800F2FC0, fast);
             break;
         }
-        Menu_DrawTicker((Scroll4E_ *)&D_800F63E8);
+        Menu_DrawTicker((MenuTicker *)&D_800F63E8);
     }
     Menu_EndFrame();
 }
@@ -5197,7 +5037,7 @@ void Controls_SetupTexts(void) {
     j = 0;
     y = 173;
     for (i = D_80124107; i <= D_80124109; j++, i++) {
-        Menu_SetText((Ls2C_ *)gMenuObjs[17], j, (void *)D_80124110[i], 138, y, 0, 0, 1, 1, 127, 127, 127);
+        Menu_SetText((Ls2C_ *)gMenuObjs[17], j, (void *)gControlActionNames[i], 138, y, 0, 0, 1, 1, 127, 127, 127);
         g = Text_ButtonGlyphs(((char *(*)(s32, s32))sysInputGetKeyName)(0, i), buf);
         if (g) {
             Menu_SetText((Ls2C_ *)gMenuObjs[19], j, buf, 250, y - 15, 0, 0, 0, 2, 127, 127, 127);
@@ -5210,7 +5050,7 @@ void Controls_SetupTexts(void) {
         j = 0;
         y = 173;
         for (i = D_80124108; i <= D_8012410A; j++, i++) {
-            Menu_SetText((Ls2C_ *)gMenuObjs[18], j, (void *)D_80124110[i], 510, y, 0, 0, 1, 1, 127, 127, 127);
+            Menu_SetText((Ls2C_ *)gMenuObjs[18], j, (void *)gControlActionNames[i], 510, y, 0, 0, 1, 1, 127, 127, 127);
             g = Text_ButtonGlyphs(((char *(*)(s32, s32))sysInputGetKeyName)(1, i), buf);
             if (g) {
                 Menu_SetText((Ls2C_ *)gMenuObjs[20], j, buf, 340, y - 15, 0, 0, 0, 2, 127, 127, 127);
@@ -5343,16 +5183,16 @@ u8 Controls_HasConflict(void) {
             strcpy((s32 *)a, (s32)(*getName)(0, i));
             strcpy((s32 *)b, (s32)(*getName)(0, j));
             if (strcmp(a, b) == 0 && D_800F61E0[i] != j) {
-                strcpy((s32 *)&D_80124CA0, D_80124110[i]);
-                strcpy((s32 *)&D_80124CC0, D_80124110[j]);
+                strcpy((s32 *)&D_80124CA0, gControlActionNames[i]);
+                strcpy((s32 *)&D_80124CC0, gControlActionNames[j]);
                 return 1;
             }
             if (gNumPlayers == 2) {
                 strcpy((s32 *)a, (s32)(*getName)(1, i));
                 strcpy((s32 *)b, (s32)(*getName)(1, j));
                 if (strcmp(a, b) == 0 && D_800F61E0[i] != j) {
-                    strcpy((s32 *)&D_80124CA0, D_80124110[i]);
-                    strcpy((s32 *)&D_80124CC0, D_80124110[j]);
+                    strcpy((s32 *)&D_80124CA0, gControlActionNames[i]);
+                    strcpy((s32 *)&D_80124CC0, gControlActionNames[j]);
                     return 1;
                 }
             }
@@ -5578,7 +5418,7 @@ void LoadGame_SetupTexts(void) {
 
     if (Pak_GetStatus(gLoadPakP1) == 0) {
         n = SaveSlot_GetCount(gLoadPakP1);
-        ((s32 (*)(s32 *, s32 *, s32 *, s32))sprintf)(buf, (s32 *)&D_80100CA4, ((s32 **)&D_80141230)[16], gLoadPakP1 + 1);
+        ((s32 (*)(s32 *, char *, char *, s32))sprintf)(buf, sMenuFmtStrInt, gLangText[LANG_CONTROLLER], gLoadPakP1 + 1);
         Menu_SetText(gMenuObjs[23], 0, buf, 0xC0, 0xC4, 0, 0, 1, 1, 0x7F, 0x7F, 0x7F);
         for (i = 0; i < 4; i++) {
             if (i < n) {
@@ -5586,20 +5426,20 @@ void LoadGame_SetupTexts(void) {
                 Menu_SetText(gMenuObjs[23], i + 1, s, 0xC0, i * 46 + 0xEE, 0, 0, 1, 1, 0x7F, 0x7F, 0x7F);
                 D_80124090[i] = s;
             } else {
-                Menu_SetText(gMenuObjs[23], i + 1, ((s32 **)&D_80141230)[0], 0xC0, i * 46 + 0xEE, 0, 0, 1, 1, 0x7F, 0x7F, 0x7F);
-                D_80124090[i] = ((s32 **)&D_80141230)[0];
+                Menu_SetText(gMenuObjs[23], i + 1, gLangText[LANG_EMPTY], 0xC0, i * 46 + 0xEE, 0, 0, 1, 1, 0x7F, 0x7F, 0x7F);
+                D_80124090[i] = gLangText[LANG_EMPTY];
             }
         }
     }
     if (gNumPlayers != 2) {
         for (i = 0; i < 6; i++) {
-            Menu_SetText(gMenuObjs[24], i, (s32 *)&D_80100CC8, 0x1CC, i * 42 + 0xC4, 0, 0, 1, 1, 0x7F, 0x7F, 0x7F);
+            Menu_SetText(gMenuObjs[24], i, sMenuBlankStr, 0x1CC, i * 42 + 0xC4, 0, 0, 1, 1, 0x7F, 0x7F, 0x7F);
         }
         return;
     }
     if (Pak_GetStatus(gLoadPakP2) == 0) {
         n = SaveSlot_GetCount(gLoadPakP2);
-        ((s32 (*)(s32 *, s32 *, s32 *, s32))sprintf)(buf, (s32 *)&D_80100CA4, ((s32 **)&D_80141230)[16], gLoadPakP2 + 1);
+        ((s32 (*)(s32 *, char *, char *, s32))sprintf)(buf, sMenuFmtStrInt, gLangText[LANG_CONTROLLER], gLoadPakP2 + 1);
         Menu_SetText(gMenuObjs[24], 0, buf, 0x1CC, 0xC4, 0, 0, 1, 1, 0x7F, 0x7F, 0x7F);
         for (i = 0; i < 4; i++) {
             if (i < n) {
@@ -5607,8 +5447,8 @@ void LoadGame_SetupTexts(void) {
                 Menu_SetText(gMenuObjs[24], i + 1, s, 0x1CC, i * 46 + 0xEE, 0, 0, 1, 1, 0x7F, 0x7F, 0x7F);
                 D_801240A0[i] = s;
             } else {
-                Menu_SetText(gMenuObjs[24], i + 1, ((s32 **)&D_80141230)[0], 0x1CC, i * 46 + 0xEE, 0, 0, 1, 1, 0x7F, 0x7F, 0x7F);
-                D_801240A0[i] = ((s32 **)&D_80141230)[0];
+                Menu_SetText(gMenuObjs[24], i + 1, gLangText[LANG_EMPTY], 0x1CC, i * 46 + 0xEE, 0, 0, 1, 1, 0x7F, 0x7F, 0x7F);
+                D_801240A0[i] = gLangText[LANG_EMPTY];
             }
         }
     }
@@ -5823,15 +5663,13 @@ void LoadConfirm_Open(void) {
 
 void LoadGame_ApplySlot(void) {
     if (gLoadPlayer == 0) {
-        D_80124150 = (*(s32 *)((u8 *)(SaveSlot_Get((u32) gLoadPakP1, gLoadSlotP1 - 1)) + 0x4));
+        gSelectedProfileIdP1 = (*(s32 *)((u8 *)(SaveSlot_Get((u32) gLoadPakP1, gLoadSlotP1 - 1)) + 0x4));
     } else {
-        D_80124154 = (*(s32 *)((u8 *)(SaveSlot_Get((u32) gLoadPakP2, gLoadSlotP2 - 1)) + 0x4));
+        gSelectedProfileIdP2 = (*(s32 *)((u8 *)(SaveSlot_Get((u32) gLoadPakP2, gLoadSlotP2 - 1)) + 0x4));
     }
     Menu_Advance();
 }
 
-extern u32 D_80124A04[3]; /* P1 default profile unlocks */
-extern u32 D_80124B44[3]; /* P2 default profile unlocks */
 void LoadGame_SyncProfiles(void) {
     Profile a;
     Profile b;
@@ -5847,10 +5685,10 @@ void LoadGame_SyncProfiles(void) {
         for (j = 0; (u8) j < 4; j++) {
             p = SaveSlot_Get((u8) i, (u8) j);
             if (p != NULL) {
-                if (p->id == D_80124150) {
+                if (p->id == gSelectedProfileIdP1) {
                     gProfileP1 = SaveSlot_Get((u8) i, (u8) j);
                     gActiveSave->player1Id = gProfileP1->id;
-                } else if (p->id == D_80124154) {
+                } else if (p->id == gSelectedProfileIdP2) {
                     gProfileP2 = SaveSlot_Get((u8) i, (u8) j);
                     gActiveSave->player2Id = gProfileP2->id;
                 }
@@ -5858,25 +5696,29 @@ void LoadGame_SyncProfiles(void) {
         }
     }
     if (gProfileP1 == NULL) {
-        Profile_InitDefault(&D_801249F0, 0);
-        if ((D_80124A04[0] | a.carUnlocks[0]) != D_80124A04[0] || (D_80124A04[1] | a.carUnlocks[1]) != D_80124A04[1] || (D_80124A04[2] | a.trackUnlocks) != D_80124A04[2]) {
-            D_80124A04[0] |= a.carUnlocks[0];
-            D_80124A04[1] |= a.carUnlocks[1];
-            D_80124A04[2] |= a.trackUnlocks;
-            *(s32 *) &gPasswordP1 = D_80100DBC;
+        Profile_InitDefault(&gDefaultProfileP1, 0);
+        if ((gDefaultProfileP1.carUnlocks[0] | a.carUnlocks[0]) != gDefaultProfileP1.carUnlocks[0]
+            || (gDefaultProfileP1.carUnlocks[1] | a.carUnlocks[1]) != gDefaultProfileP1.carUnlocks[1]
+            || (gDefaultProfileP1.trackUnlocks | a.trackUnlocks) != gDefaultProfileP1.trackUnlocks) {
+            gDefaultProfileP1.carUnlocks[0] |= a.carUnlocks[0];
+            gDefaultProfileP1.carUnlocks[1] |= a.carUnlocks[1];
+            gDefaultProfileP1.trackUnlocks |= a.trackUnlocks;
+            *(s32 *) &gPasswordP1 = sPasswordBlankStr;
         }
-        gProfileP1 = (Profile *)&D_801249F0;
+        gProfileP1 = &gDefaultProfileP1;
         gActiveSave->player1Id = 0;
     }
     if (gProfileP2 == NULL) {
-        Profile_InitDefault(&D_80124B30, 1);
-        if ((D_80124B44[0] | b.carUnlocks[0]) != D_80124B44[0] || (D_80124B44[1] | b.carUnlocks[1]) != D_80124B44[1] || (D_80124B44[2] | b.trackUnlocks) != D_80124B44[2]) {
-            D_80124B44[0] |= b.carUnlocks[0];
-            D_80124B44[1] |= b.carUnlocks[1];
-            D_80124B44[2] |= b.trackUnlocks;
-            *(s32 *) &gPasswordP2 = D_80100DBC;
+        Profile_InitDefault(&gDefaultProfileP2, 1);
+        if ((gDefaultProfileP2.carUnlocks[0] | b.carUnlocks[0]) != gDefaultProfileP2.carUnlocks[0]
+            || (gDefaultProfileP2.carUnlocks[1] | b.carUnlocks[1]) != gDefaultProfileP2.carUnlocks[1]
+            || (gDefaultProfileP2.trackUnlocks | b.trackUnlocks) != gDefaultProfileP2.trackUnlocks) {
+            gDefaultProfileP2.carUnlocks[0] |= b.carUnlocks[0];
+            gDefaultProfileP2.carUnlocks[1] |= b.carUnlocks[1];
+            gDefaultProfileP2.trackUnlocks |= b.trackUnlocks;
+            *(s32 *) &gPasswordP2 = sPasswordBlankStr;
         }
-        gProfileP2 = (Profile *)&D_80124B30;
+        gProfileP2 = &gDefaultProfileP2;
         gActiveSave->player2Id = 0;
     }
 }
@@ -6157,18 +5999,18 @@ void Register_Enter(void) {
     Register_PlaceCursor(D_800F610C[0], D_800F6170[0]);
     if (D_801240D8 != 3) {
         if (gLoadPlayer == 0) {
-            Menu_SetText(gMenuObjs[29], 0, ((s32 **)&D_80141230)[18], 80, 190, 0, 0, 0, 1, 255, 255, 255);
+            Menu_SetText(gMenuObjs[29], 0, gLangText[LANG_PLAYER_1], 80, 190, 0, 0, 0, 1, 255, 255, 255);
         } else {
-            Menu_SetText(gMenuObjs[29], 0, ((s32 **)&D_80141230)[19], 80, 190, 0, 0, 0, 1, 255, 255, 255);
+            Menu_SetText(gMenuObjs[29], 0, gLangText[LANG_PLAYER_2], 80, 190, 0, 0, 0, 1, 255, 255, 255);
         }
         Menu_SetText(gMenuObjs[29], 1, (s32 *)&gKeyboardText, 180, 400, 0, 0, 0, 1, 255, 255, 255);
-        Menu_SetText(gMenuObjs[29], 2, (s32 *)&D_80100CC8, 180, 400, 0, 0, 0, 1, 255, 255, 255);
+        Menu_SetText(gMenuObjs[29], 2, sMenuBlankStr, 180, 400, 0, 0, 0, 1, 255, 255, 255);
     } else {
         Menu_SetText(gMenuObjs[29], 0, D_80141498, 73, 190, 0, 0, 0, 1, 255, 255, 255);
         Menu_SetText(gMenuObjs[29], 1, (s32 *)&gKeyboardText, 180, 400, 0, 0, 0, 1, 255, 255, 255);
-        Menu_SetText(gMenuObjs[29], 2, (s32 *)&D_80100CC8, 180, 400, 0, 0, 0, 1, 255, 255, 255);
+        Menu_SetText(gMenuObjs[29], 2, sMenuBlankStr, 180, 400, 0, 0, 0, 1, 255, 255, 255);
     }
-    Menu_SetText(gMenuObjs[29], 3, ((s32 **)&D_80141230)[17], D_800F616C, D_800F61D0, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(gMenuObjs[29], 3, gLangText[LANG_DONE], D_800F616C, D_800F61D0, 0, 0, 1, 1, 255, 255, 255);
     Menu_ResetTicker(&D_800F6400);
 }
 
@@ -6398,7 +6240,7 @@ void Register_PressKey(void) {
     } else {
         p = &D_800F5F7C;
         Menu_SetText(*p, 1, (s32 *)&gKeyboardText, 180, 400, 0, 0, 0, 1, 255, 255, 255);
-        Menu_SetText(*p, 2, (s32 *)&D_80100CC8, 180, 400, 0, 0, 0, 1, 255, 255, 255);
+        Menu_SetText(*p, 2, sMenuBlankStr, 180, 400, 0, 0, 0, 1, 255, 255, 255);
     }
     Fsm_Trigger(&gMenuFsm, 0x79);
 }
@@ -6493,8 +6335,7 @@ extern u8 D_80101000;
 extern u8 gHighScoresCategory;
 extern u8 D_80124101;
 extern u8 D_80124102;
-extern ObjG1_ D_800F6388;
-void MenuList_Reset(s32);
+extern MenuTicker D_800F6388;
 void HighScores_Enter(void) {
 
     Menu_LoadBg((s32 *)&D_80101000);
@@ -6671,7 +6512,7 @@ void HighScores_NextCategory(void) {
 extern u8 gHighScoresCategory;
 extern u8 D_80124102;
 extern u16 D_800F61D8[];
-extern u8 D_80101008, D_80100EEC, D_80101010;
+extern u8 D_80101008, D_80101010;
 void HighScores_SetupTexts(void) {
     s32 a[8];
     s32 b[8];
@@ -6692,11 +6533,11 @@ void HighScores_SetupTexts(void) {
         sel = D_80124102;
         break;
     }
-    sprintf((char *)a, (char *)&D_80100CA0, gLangText[D_800F61D8[gHighScoresCategory]]);
+    sprintf((char *)a, sMenuFmtStr, gLangText[D_800F61D8[gHighScoresCategory]]);
     if (gHighScoresCategory == 2) {
-        sprintf((char *)b, (char *)&D_80100CA0, ((s32 *)&D_8012406C)[sel]);
+        sprintf((char *)b, sMenuFmtStr, gCupNames[sel]);
     } else {
-        sprintf((char *)b, (char *)&D_80100CA0, D_800F9FE0[sel / 3][sel % 3]);
+        sprintf((char *)b, sMenuFmtStr, gTrackDisplayNames[sel / 3][sel % 3]);
     }
     Menu_SetText((Ls2C_ *)gMenuObjs[30], 0, a, 0x44, 0xA0, 0, 0, 0, 1, 0x7F, 0x7F, 0x7F);
     Menu_SetText((Ls2C_ *)gMenuObjs[30], 1, b, 0x44, 0xCD, 0, 0, 0, 1, 0x7F, 0x7F, 0x7F);
@@ -6704,26 +6545,26 @@ void HighScores_SetupTexts(void) {
     for (i = 0; i < 5; i++) {
         switch (gHighScoresCategory) {
         case 0:
-            sprintf((char *)a, (char *)&D_80101008, i + 1, SAVE_DATA->highA[sel].e[i].name);
-            sprintf((char *)b, (char *)&D_80101010, SAVE_DATA->highA[sel].e[i].value);
+            sprintf((char *)a, (char *)&D_80101008, i + 1, gActiveSave->raceRecords[sel].e[i].name);
+            sprintf((char *)b, (char *)&D_80101010, gActiveSave->raceRecords[sel].e[i].value);
             break;
         case 1:
-            sprintf((char *)a, (char *)&D_80101008, i + 1, SAVE_DATA->times[sel].e[i].name);
-            m = (u16)Time_Minutes(SAVE_DATA->times[sel].e[i].value);
-            s = (u16)Time_Seconds(SAVE_DATA->times[sel].e[i].value);
-            sprintf((char *)b, (char *)&D_80100EEC, m, s, (u16)Time_Hundredths(SAVE_DATA->times[sel].e[i].value));
+            sprintf((char *)a, (char *)&D_80101008, i + 1, gActiveSave->lapRecords[sel].e[i].name);
+            m = (u16)Time_Minutes(gActiveSave->lapRecords[sel].e[i].value);
+            s = (u16)Time_Seconds(gActiveSave->lapRecords[sel].e[i].value);
+            sprintf((char *)b, sMenuTimeFmt, m, s, (u16)Time_Hundredths(gActiveSave->lapRecords[sel].e[i].value));
             break;
         case 2:
-            sprintf((char *)a, (char *)&D_80101008, i + 1, SAVE_DATA->highB[sel].e[i].name);
-            sprintf((char *)b, (char *)&D_80101010, SAVE_DATA->highB[sel].e[i].value);
+            sprintf((char *)a, (char *)&D_80101008, i + 1, gActiveSave->cupRecords[sel].e[i].name);
+            sprintf((char *)b, (char *)&D_80101010, gActiveSave->cupRecords[sel].e[i].value);
             break;
         }
         if (gHighScoresAutoCycle == 0 || i < gHighScoresCycleTicks) {
             Menu_SetText((Ls2C_ *)gMenuObjs[30], (u8)(i + 2), a, 0x177, y, 0, 0, 1, 1, 0xFF, 0xFF, 0xFF);
             Menu_SetText((Ls2C_ *)gMenuObjs[30], (u8)(i + 7), b, 0x217, y, 0, 0, 1, 1, 0xFF, 0xFF, 0xFF);
         } else {
-            Menu_SetText((Ls2C_ *)gMenuObjs[30], (u8)(i + 2), (s32 *)&D_80100CC8, 0x177, y, 0, 0, 1, 1, 0xFF, 0xFF, 0xFF);
-            Menu_SetText((Ls2C_ *)gMenuObjs[30], (u8)(i + 7), (s32 *)&D_80100CC8, 0x217, y, 0, 0, 1, 1, 0xFF, 0xFF, 0xFF);
+            Menu_SetText((Ls2C_ *)gMenuObjs[30], (u8)(i + 2), sMenuBlankStr, 0x177, y, 0, 0, 1, 1, 0xFF, 0xFF, 0xFF);
+            Menu_SetText((Ls2C_ *)gMenuObjs[30], (u8)(i + 7), sMenuBlankStr, 0x217, y, 0, 0, 1, 1, 0xFF, 0xFF, 0xFF);
         }
         y += 0x2E;
     }
@@ -6734,7 +6575,7 @@ void HighScores_Draw(void) {
     Menu_UpdateFade();
     Menu_Draw(gMenuObjs[30], gHighScoresPage, -1, -1, -1, -1, -1, gMenuHideText);
     if (!gMenuHideText) {
-        Menu_DrawTicker((Scroll4E_ *)&D_800F6388);
+        Menu_DrawTicker(&D_800F6388);
     }
     Menu_EndFrame();
 }
@@ -6824,8 +6665,8 @@ void Unlocks_FreeModel(void) {
         return;
     }
     if ((D_80124CFE != D_80124CFF) || (D_80124D00 != D_80124CFE)) {
-        sysWorldFree(NameList_Find(&D_80100E10) & 0xFF);
-        NameList_Remove(&D_80100E10);
+        sysWorldFree(NameList_Find(sTrackPreviewWorldName) & 0xFF);
+        NameList_Remove(sTrackPreviewWorldName);
     }
 }
 
@@ -6835,9 +6676,9 @@ void Unlocks_ShowCar(u8 i) {
 
     sysModelLoadAsync(0, gCarModelNames[i], 1);
     sysCarInfoLoad(gCarModelNames[i], big, buf);
-    D_80140FD8();
-    *(V12c_ *)&D_801240E8 = *(V12c_ *)(big + 0x80);
-    D_80124C94 = 0;
+    sysModelPostLoad();
+    gCarPreviewOffsetP1 = *(Vec3f *)(big + 0x80);
+    gCarModelReadyP1 = 0;
     MenuCar_Show(0);
     MenuCar_ScaleTo200(0);
     MenuCar_SetPos(0, 500, 500, 0);
@@ -6845,7 +6686,7 @@ void Unlocks_ShowCar(u8 i) {
 }
 
 void Unlocks_ShowTrack(u8 i) {
-    sysWorldLoad(NameList_Add(&D_80100E10), gTrackNames[(u8)(i / 3)][(u8)(i % 3)]);
+    sysWorldLoad(NameList_Add(sTrackPreviewWorldName), gTrackNames[(u8)(i / 3)][(u8)(i % 3)]);
     MenuGlobe_Reset();
     MenuGlobe_SpinLarge();
     MenuGlobe_SetPos(500, 500, 0);
@@ -6877,7 +6718,7 @@ void Unlocks_ShowNext(void) {
         Unlocks_ShowTrack(D_80124CFE);
         Menu_SetText(gMenuObjs[32], 0, (s32 *)gProfileP1->name, 0x140, 0x12C, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
         Menu_SetText(gMenuObjs[32], 1, (s32 *)D_8014149C, 0x140, 0x154, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
-        Menu_SetText(gMenuObjs[32], 2, (s32 *)D_800F9FE0[D_80124CFE / 3][D_80124CFE % 3], 0x140, 0x17C, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
+        Menu_SetText(gMenuObjs[32], 2, (s32 *)gTrackDisplayNames[D_80124CFE / 3][D_80124CFE % 3], 0x140, 0x17C, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
         Fsm_Trigger(&gMenuFsm, 0x86);
     } else if (D_80124CE8 != 0 || D_80124CF0 != 0) {
         if (D_80124CE8 != 0) {
@@ -6895,14 +6736,14 @@ void Unlocks_ShowNext(void) {
         Unlocks_ShowTrack(D_80124D00);
         Menu_SetText(gMenuObjs[32], 0, (s32 *)gProfileP2->name, 0x140, 0x12C, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
         Menu_SetText(gMenuObjs[32], 1, (s32 *)D_8014149C, 0x140, 0x154, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
-        Menu_SetText(gMenuObjs[32], 2, (s32 *)D_800F9FE0[D_80124D00 / 3][D_80124D00 % 3], 0x140, 0x17C, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
+        Menu_SetText(gMenuObjs[32], 2, (s32 *)gTrackDisplayNames[D_80124D00 / 3][D_80124D00 % 3], 0x140, 0x17C, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
         Fsm_Trigger(&gMenuFsm, 0x86);
     } else if (D_80124CFC != 0) {
         D_80124D01 = D_80124CFC;
         D_80124CFC = 0;
         Menu_SetText(gMenuObjs[32], 0, (s32 *)gProfileP1->name, 0x140, 0xD2, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
         Menu_SetText(gMenuObjs[32], 1, (s32 *)D_8014149C, 0x140, 0xF0, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
-        Menu_SetText(gMenuObjs[32], 2, ((s32 **)&D_8012406C)[D_80124D01], 0x140, 0x10E, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
+        Menu_SetText(gMenuObjs[32], 2, gCupNames[D_80124D01], 0x140, 0x10E, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
         Fsm_Trigger(&gMenuFsm, 0x86);
     }
     Fsm_Trigger(&gMenuFsm, 0x11);
@@ -6921,10 +6762,10 @@ void Unlocks_Draw(void) {
     Menu_UpdateFade();
     Menu_Draw(gMenuObjs[32], -1, -1, -1, -1, -1, -1, gMenuHideText);
     if (D_80124CFD != -1 || D_80124CFF != D_80124CFD) {
-        if (D_80124C94 == 0) {
-            D_80124C94 = sysModelPollLoad(0);
+        if (gCarModelReadyP1 == 0) {
+            gCarModelReadyP1 = sysModelPollLoad(0);
         } else {
-            MenuCar_Draw(0, *(Vec3f *)&D_801240E8);
+            MenuCar_Draw(0, gCarPreviewOffsetP1);
         }
     } else if (D_80124CFE != D_80124CFF || D_80124D00 != D_80124CFE) {
         MenuGlobe_Draw(D_80124CFE);
@@ -6957,16 +6798,16 @@ void Records_InsertHighA(char *name, u32 value, u8 track) {
     u8 i;
 
     for (i = 0; i < 5; i++) {
-        if (strcmp(SAVE_DATA->highA[track].e[i].name, D_80141230) == 0) {
-            strcpy((s32 *)SAVE_DATA->highA[track].e[i].name, (s32)name);
-            SAVE_DATA->highA[track].e[i].value = value;
+        if (strcmp(gActiveSave->raceRecords[track].e[i].name, gLangText[LANG_EMPTY]) == 0) {
+            strcpy((s32 *)gActiveSave->raceRecords[track].e[i].name, (s32)name);
+            gActiveSave->raceRecords[track].e[i].value = value;
             return;
         }
-        if (SAVE_DATA->highA[track].e[i].value < value) {
-            tmp = SAVE_DATA->highA[track];
-            memcpy(&SAVE_DATA->highA[track].e[i + 1], &tmp.e[i], (4 - i) * sizeof(SaveRecord));
-            strcpy((s32 *)SAVE_DATA->highA[track].e[i].name, (s32)name);
-            SAVE_DATA->highA[track].e[i].value = value;
+        if (gActiveSave->raceRecords[track].e[i].value < value) {
+            tmp = gActiveSave->raceRecords[track];
+            memcpy(&gActiveSave->raceRecords[track].e[i + 1], &tmp.e[i], (4 - i) * sizeof(SaveRecord));
+            strcpy((s32 *)gActiveSave->raceRecords[track].e[i].name, (s32)name);
+            gActiveSave->raceRecords[track].e[i].value = value;
             return;
         }
     }
@@ -6978,16 +6819,16 @@ void Records_InsertTime(char *name, u32 value, u8 track) {
     u8 i;
 
     for (i = 0; i < 5; i++) {
-        if (strcmp(SAVE_DATA->times[track].e[i].name, D_80141230) == 0) {
-            strcpy((s32 *)SAVE_DATA->times[track].e[i].name, (s32)name);
-            SAVE_DATA->times[track].e[i].value = value;
+        if (strcmp(gActiveSave->lapRecords[track].e[i].name, gLangText[LANG_EMPTY]) == 0) {
+            strcpy((s32 *)gActiveSave->lapRecords[track].e[i].name, (s32)name);
+            gActiveSave->lapRecords[track].e[i].value = value;
             return;
         }
-        if (value < SAVE_DATA->times[track].e[i].value) {
-            tmp = SAVE_DATA->times[track];
-            memcpy(&SAVE_DATA->times[track].e[i + 1], &tmp.e[i], (4 - i) * sizeof(SaveRecord));
-            strcpy((s32 *)SAVE_DATA->times[track].e[i].name, (s32)name);
-            SAVE_DATA->times[track].e[i].value = value;
+        if (value < gActiveSave->lapRecords[track].e[i].value) {
+            tmp = gActiveSave->lapRecords[track];
+            memcpy(&gActiveSave->lapRecords[track].e[i + 1], &tmp.e[i], (4 - i) * sizeof(SaveRecord));
+            strcpy((s32 *)gActiveSave->lapRecords[track].e[i].name, (s32)name);
+            gActiveSave->lapRecords[track].e[i].value = value;
             return;
         }
     }
@@ -6999,16 +6840,16 @@ void Records_InsertHighB(char *name, u8 track, u32 value) {
     u8 i;
 
     for (i = 0; i < 5; i++) {
-        if (strcmp(SAVE_DATA->highB[track].e[i].name, D_80141230) == 0) {
-            strcpy((s32 *)SAVE_DATA->highB[track].e[i].name, (s32)name);
-            SAVE_DATA->highB[track].e[i].value = value;
+        if (strcmp(gActiveSave->cupRecords[track].e[i].name, gLangText[LANG_EMPTY]) == 0) {
+            strcpy((s32 *)gActiveSave->cupRecords[track].e[i].name, (s32)name);
+            gActiveSave->cupRecords[track].e[i].value = value;
             return;
         }
-        if (SAVE_DATA->highB[track].e[i].value < value) {
-            tmp = SAVE_DATA->highB[track];
-            memcpy(&SAVE_DATA->highB[track].e[i + 1], &tmp.e[i], (4 - i) * sizeof(SaveRecord));
-            strcpy((s32 *)SAVE_DATA->highB[track].e[i].name, (s32)name);
-            SAVE_DATA->highB[track].e[i].value = value;
+        if (gActiveSave->cupRecords[track].e[i].value < value) {
+            tmp = gActiveSave->cupRecords[track];
+            memcpy(&gActiveSave->cupRecords[track].e[i + 1], &tmp.e[i], (4 - i) * sizeof(SaveRecord));
+            strcpy((s32 *)gActiveSave->cupRecords[track].e[i].name, (s32)name);
+            gActiveSave->cupRecords[track].e[i].value = value;
             return;
         }
     }
@@ -7017,7 +6858,7 @@ void Records_InsertHighB(char *name, u8 track, u32 value) {
 void Records_AddRaceTimes(RaceSt_ *rs) {
     u8 slot;
 
-    slot = D_80123EBF + D_80123EBE * 3 - 1;
+    slot = gRaceSetup.track + gRaceSetup.cup * 3 - 1;
     Records_InsertHighA(gProfileP1->name, rs->res[0].raceTime, slot);
     if (gNumPlayers == 2) {
         Records_InsertHighA(gProfileP2->name, rs->res[1].raceTime, slot);
@@ -7027,11 +6868,11 @@ void Records_AddRaceTimes(RaceSt_ *rs) {
 void Records_AddLapTimes(RaceSt_ *rs) {
     u8 slot;
 
-    slot = D_80123EBF + D_80123EBE * 3 - 1;
-    if (rs->res[0].lap == D_80123EC1) {
+    slot = gRaceSetup.track + gRaceSetup.cup * 3 - 1;
+    if (rs->res[0].lap == gRaceSetup.f19) {
         Records_InsertTime(gProfileP1->name, rs->res[0].lapTime, slot);
     }
-    if (gNumPlayers == 2 && rs->res[1].lap == D_80123EC1) {
+    if (gNumPlayers == 2 && rs->res[1].lap == gRaceSetup.f19) {
         Records_InsertTime(gProfileP2->name, rs->res[1].lapTime, slot);
     }
 }
@@ -7532,7 +7373,7 @@ void Race_StartCup(void) {
             gRaceSetup.p[i].grid = Cup_GetPosition(i);
         }
     }
-    c = D_800F60D4[gProfileP1->cup][gProfileP1->cupRace];
+    c = gCupTracks[gProfileP1->cup][gProfileP1->cupRace];
     gRaceSetup.cup = c / 3;
     gRaceSetup.track = c % 3 + 1;
     strcpy((s32 *)gRaceSetup.name, D_800F9FD0[gRaceSetup.cup]);
@@ -7571,17 +7412,17 @@ void Race_StartCup(void) {
 void Race_ReturnCup(void) {
     u8 *lap;
     s32 ofs;
-    CupRec_ *recs;
+    s32 *recs;
     u8 i;
     s32 *res;
 
-    for (i = 0, lap = &D_80123EC1, recs = D_80123F60; i < 6; i++) {
+    for (i = 0, lap = &gRaceSetup.f19, recs = &gRaceResult.r[0].lapTime[-1]; i < 6; i++) {
         /* TODO(match-debt): recs[i].lap[*lap] adds the terms in another order; the row offset has to be
-           computed first and added to &recs->lap[*lap] as bytes. */
-        ofs = i * sizeof(CupRec_);
-        D_80123F60[i].f24 = 0;
-        *(s32 *)((s32)&recs->lap[*lap] + ofs) = 0;
-        D_80123F60[i].f2A = 0;
+           computed first and added to &recs[*lap] as bytes. */
+        ofs = i * sizeof(RacerResult);
+        gRaceResult.r[i].bestLap = 0;
+        *(s32 *)((s32)&recs[*lap] + ofs) = 0;
+        gRaceResult.r[i].points = 0;
     }
     res = (s32 *)&gRaceResult;
     sysGameEndRace(res);

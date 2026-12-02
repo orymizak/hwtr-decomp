@@ -1,10 +1,26 @@
 #ifndef SAVE_H
 #define SAVE_H
 
-/* Game save (0x88C bytes, gActiveSave): record tables, then the options and the ids of the
-   two active player profiles. Only the tail is mapped so far. */
+/* One high-score entry: player name and score (or time in ms). */
 typedef struct {
-    /* 0x000 */ u8 records[0x878];
+    /* 0x00 */ char name[12];
+    /* 0x0C */ u32 value;
+} SaveRecord; /* size = 0x10 */
+
+/* Five entries, best first. */
+typedef struct {
+    /* 0x00 */ SaveRecord e[5];
+} SaveRecTable; /* size = 0x50 */
+
+/* Game save (0x88C bytes, gActiveSave): record tables, then the options and the ids of the
+   two active player profiles. */
+typedef struct {
+    /* 0x000 */ u8 pad0[4];
+    /* 0x004 */ SaveRecTable raceRecords[12]; /* per track: race score (Records_InsertHighA) */
+    /* 0x3C4 */ SaveRecTable lapRecords[12];  /* per track: best lap time (Records_InsertTime) */
+    /* 0x784 */ SaveRecTable cupRecords[3];   /* per cup (Records_InsertHighB) */
+    /* 0x874 */ u8 flag874;                   /* cleared by Save_InitDefault; no other use found */
+    /* 0x875 */ u8 pad875[3];
     /* 0x878 */ s32 gameMode;   /* 0-4, selected with GameMode_Prev/Next */
     /* 0x87C */ u8 sfxVolume;
     /* 0x87D */ u8 musicVolume;

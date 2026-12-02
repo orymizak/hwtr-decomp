@@ -196,8 +196,16 @@ Each task proposes the final file name in the table below; R1 applies all rename
       in `unit_01050.c`; re-verified the 4 remaining `TODO(match-debt)` items (`Audio_Init`
       barrier, 3× `MenuTexts_*`/`MenuObjs_CopyTexts` `addu` operand order) and preserved the user
       `TODO (Bug potential)` in `unit_6E0C0.c`.
-- [ ] **L10** Menus, part 1: `unit_53B30` first half (302 `D_` in the file).
-- [ ] **L11** Menus, part 2: `unit_53B30` second half.
+- [x] **L10** (2026-12-02) Menus, part 1: `unit_53B30` first half (to `Cup_SetupRace`), new
+      `include/menu.h` and `include/lang.h`. 172 `D_` eliminated (302 → 130 left in the file,
+      none in code before line 3800; the rest are in user `TODO` comments); ~100 names in
+      `symbol_addrs.txt`; `RaceResult`/`RacerResult` (`include/race.h`) and the save record
+      tables (`SaveRecord`/`SaveRecTable`, `include/save.h`) mapped; `OFFSETOF` in
+      `include/common.h`; 3 `TODO(match-debt)` removed, 1 added (`Save_InitDefault`).
+- [ ] **L11** Menus, part 2: `unit_53B30` second half (130 `D_` left). Also: replace local
+      `RaceSt_`/`RaceRes_` (`Records_*`) with `RaceResult` from `include/race.h`; local mirror
+      structs `TBL_`/`N10_`/`E34b_`/`ElC05_`/`MnC0_`/`MnC3_`/`Bars4_`/`Ls2C_`/`CdtEntry_`/
+      `ObjG1d_`; `unit_69E80.c` adopting `include/menu.h` (F1); propose the module name(s).
 - [ ] **L12** Menus, pause, input and save: `unit_50510`, `unit_68D10`, `unit_699E0`,
       `unit_6ADC0`, `unit_6AE90`, `unit_6C240`, `unit_0B140`, `unit_277E0`, `unit_27950`,
       `unit_27A40` (size `gLangText` to `0x4B0` once L10/L11 drop direct `D_80141xxx` refs in
