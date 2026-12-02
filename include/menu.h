@@ -76,6 +76,11 @@ typedef struct {
     /* 0x32 */ s16 scale;
 } MenuModelState; /* size = 0x34 */
 
+/* Garage description of one car: name and four info lines, loaded into gCarNames[41]. */
+typedef struct {
+    /* 0x00 */ char line[5][20];
+} CarInfoText; /* size = 0x64 */
+
 /* Top-level menu screen resource descriptor (entries of gMenuObjs[33]). */
 typedef struct {
     /* 0x00 */ u8 nText;
@@ -134,7 +139,25 @@ enum {
     MENU_OBJ_CUP_QUIT      = 10,
     MENU_OBJ_CUP_RESULTS   = 11,
     MENU_OBJ_RACE_WIN      = 12,
-    MENU_OBJ_RACE_LOSE     = 13
+    MENU_OBJ_RACE_LOSE     = 13,
+    MENU_OBJ_GARAGE_P1     = 14,
+    MENU_OBJ_GARAGE_P2     = 15,
+    MENU_OBJ_OPTIONS       = 16,
+    MENU_OBJ_CONTROLS_ACTIONS_P1 = 17, /* action names (and scroll arrows) */
+    MENU_OBJ_CONTROLS_ACTIONS_P2 = 18,
+    MENU_OBJ_CONTROLS_KEYS_P1    = 19, /* bound key glyphs */
+    MENU_OBJ_CONTROLS_KEYS_P2    = 20,
+    MENU_OBJ_CONTROLS_ERROR = 21,
+    MENU_OBJ_CREDITS       = 22,
+    MENU_OBJ_LOAD_P1       = 23,
+    MENU_OBJ_LOAD_P2       = 24,
+    MENU_OBJ_LOAD_CONFIRM  = 25,
+    MENU_OBJ_LOAD_OPTIONS  = 26,
+    MENU_OBJ_DELETE_CONFIRM = 27,
+    MENU_OBJ_REGISTER_ERROR = 28,
+    MENU_OBJ_REGISTER      = 29, /* name / password keyboard */
+    MENU_OBJ_HIGH_SCORES   = 30,
+    MENU_OBJ_UNLOCKS       = 32
 };
 
 #endif

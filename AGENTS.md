@@ -202,20 +202,24 @@ Each task proposes the final file name in the table below; R1 applies all rename
       `symbol_addrs.txt`; `RaceResult`/`RacerResult` (`include/race.h`) and the save record
       tables (`SaveRecord`/`SaveRecTable`, `include/save.h`) mapped; `OFFSETOF` in
       `include/common.h`; 3 `TODO(match-debt)` removed, 1 added (`Save_InitDefault`).
-- [ ] **L11** Menus, part 2: `unit_53B30` second half (130 `D_` left). Also: replace local
-      `RaceSt_`/`RaceRes_` (`Records_*`) with `RaceResult` from `include/race.h`; local mirror
-      structs `TBL_`/`N10_`/`E34b_`/`ElC05_`/`MnC0_`/`MnC3_`/`Bars4_`/`Ls2C_`/`CdtEntry_`/
-      `ObjG1d_`; `unit_69E80.c` adopting `include/menu.h` (F1); propose the module name(s).
+- [x] **L11** (2026-12-02) Menus, part 2: `unit_53B30` second half. 130 `D_` eliminated (0
+      `D_`/`func_`/`unk` left in the file): ~100 names in `symbol_addrs.txt`; `gMenuObjs`
+      aliases → `gMenuObjs[MENU_OBJ_*]` (enum extended to 32 in `include/menu.h`) and
+      `gLangText` aliases → `gLangText[LANG_*]`; local `RaceSt_`/`RaceRes_` → `RaceResult`;
+      `TBL_`/`N10_`/`E34b_`/`MnC0_`/`MnC3_`/`ElC05_`/`Ls2C_` → `MenuObj`/`MenuModelDef`/
+      `MenuModelState`; `Bars4_` → `GarageStats`; `CdtEntry_` → `CarInfoText` (`include/menu.h`);
+      `ObjG1d_` dropped. `unit_69E80.c` adopting `include/menu.h` moved to F1.
 - [ ] **L12** Menus, pause, input and save: `unit_50510`, `unit_68D10`, `unit_699E0`,
       `unit_6ADC0`, `unit_6AE90`, `unit_6C240`, `unit_0B140`, `unit_277E0`, `unit_27950`,
-      `unit_27A40` (size `gLangText` to `0x4B0` once L10/L11 drop direct `D_80141xxx` refs in
-      `unit_53B30`, and fold `gJukeboxDefaultStr` into `gLangText[218]`).
+      `unit_27A40` (size `gLangText` to `0x4B0`, since `unit_53B30` no longer uses direct `D_80141xxx` refs,
+      and fold `gJukeboxDefaultStr` into `gLangText[218]`; `unit_277E0` adopts `CarInfoText`
+      from `include/menu.h`; `unit_27950` already uses `gKeyboardCharset`).
 - [ ] **L13** System files: `anim_track.c`, `debug_text.c`, `file_table.c`, `font.c`,
       `game_config.c`, `game_init.c`, `heap.c`, `lz.c`, `memory.c`, `sys_table.c`.
 - [ ] **R1** Apply the module renames (`hotwheelsturbo.yaml`, `Makefile`, `objdiff.json`,
       `asm/data` names; scratch copy first, then `make clean && make`).
 - [ ] **F1** Global pass: shared types consolidated in `include/` (e.g., `unit_31E10` adopting
-      `include/ai.h` instead of local `AiSlotState`, `unit_72CF0` adopting `SndConfig` from
+      `include/ai.h` instead of local `AiSlotState`, `unit_69E80` adopting `include/menu.h`, `unit_72CF0` adopting `SndConfig` from
       `include/snd.h`), `legibility_report.py` meets the
       definition of done, `D_` left listed with reasons.
 - [ ] **F2** Docs: READMEs (en/es/pt-BR), `METRICS.md`, final `SESSION.md` summary; Spanish
@@ -277,6 +281,7 @@ Each task proposes the final file name in the table below; R1 applies all rename
 | `src/unit_4F640.c` | `src/race_view.c` |
 | `src/unit_4FB80.c` | `src/replay.c` |
 | `src/unit_4FE30.c` | `src/track_obj.c` |
+| `src/unit_53B30.c` | `src/menu.c` |
 | `src/unit_69E80.c` | `src/menu_fsm.c` |
 | `src/unit_6E0C0.c` | `src/boot.c` |
 | `src/unit_6E200.c` | `src/audio_task.c` |
