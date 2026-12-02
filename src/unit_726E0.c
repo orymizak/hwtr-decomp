@@ -10,19 +10,19 @@ typedef struct AudDmaBuffer_s {
     /* 0x10 */ u8 *ptr;        /* the buffer */
 } AudDmaBuffer;
 #include "include_asm.h"
-extern AudDmaBuffer *D_80127990; /* buffers in use */
-extern AudDmaBuffer *D_80127994; /* free buffers */
-extern s32 D_801279A8;
-extern u8 D_801279B0;
+extern AudDmaBuffer *gAudDmaUsedList; /* buffers in use */
+extern AudDmaBuffer *gAudDmaFreeList; /* free buffers */
+extern s32 gAudDmaPendingCount;
+extern OSMesgQueue gAudDmaMesgQ;
 
 AudDmaBuffer *AudDma_Find();
 u32 AudDma_Callback(u32 addr);
 
-extern void *D_801279C8;
-extern s32 D_801279A4;
-extern OSIoMesg *D_8012799C;
-extern AudDmaBuffer *D_80127998;
-extern void *D_801279A0;
+extern OSPiHandle *gAudDmaRomHandle;
+extern s32 gAudDmaBufSize;
+extern OSIoMesg *gAudDmaIoMesgs;
+extern AudDmaBuffer *gAudDmaBuffers;
+extern OSMesg *gAudDmaMesgBuf;
 void *SndHeap_Alloc(s32);
 void Snd_MemSet(void *, u8, s32);
 s32 *AudDma_New(void);
@@ -31,24 +31,24 @@ s32 *AudDma_New(void);
 void *AudDma_Init(s32 n, s32 size) {
     s32 i;
 
-    D_801279C8 = osCartRomInit();
-    D_8012799C = SndHeap_Alloc(n * 48);
-    D_801279A0 = SndHeap_Alloc(n * 8);
-    D_80127998 = SndHeap_Alloc(n * 20);
-    Snd_MemSet(D_80127998, 0, n * 20);
+    gAudDmaRomHandle = osCartRomInit();
+    gAudDmaIoMesgs = SndHeap_Alloc(n * 48);
+    gAudDmaMesgBuf = SndHeap_Alloc(n * 8);
+    gAudDmaBuffers = SndHeap_Alloc(n * 20);
+    Snd_MemSet(gAudDmaBuffers, 0, n * 20);
     for (i = 0; i < n - 1; i++) {
-        D_80127998[i].next = &D_80127998[i] + 1;
-        D_80127998[i].next->prev = &D_80127998[i];
-        D_80127998[i].ptr = (s32)SndHeap_Alloc(size);
-        D_80127998[i].addr = -1;
+        gAudDmaBuffers[i].next = &gAudDmaBuffers[i] + 1;
+        gAudDmaBuffers[i].next->prev = &gAudDmaBuffers[i];
+        gAudDmaBuffers[i].ptr = (u8 *)SndHeap_Alloc(size);
+        gAudDmaBuffers[i].addr = -1;
     }
-    D_80127998[i].ptr = (s32)SndHeap_Alloc(size);
-    D_80127998[i].addr = -1;
-    D_801279A4 = size;
-    D_801279A8 = 0;
-    D_80127990 = NULL;
-    D_80127994 = D_80127998;
-    osCreateMesgQueue(&D_801279B0, D_801279A0, n * 2);
+    gAudDmaBuffers[i].ptr = (u8 *)SndHeap_Alloc(size);
+    gAudDmaBuffers[i].addr = -1;
+    gAudDmaBufSize = size;
+    gAudDmaPendingCount = 0;
+    gAudDmaUsedList = NULL;
+    gAudDmaFreeList = gAudDmaBuffers;
+    osCreateMesgQueue(&gAudDmaMesgQ, gAudDmaMesgBuf, n * 2);
     return AudDma_New;
 }
 
@@ -58,12 +58,12 @@ void AudDma_Update(void) {
     AudDmaBuffer *b;
     AudDmaBuffer *next;
 
-    if (D_801279A8 != 0) {
+    if (gAudDmaPendingCount != 0) {
         do {
-            osRecvMesg(&D_801279B0, (OSMesg *)&msg, OS_MESG_NOBLOCK);
-        } while (--D_801279A8 != 0);
+            osRecvMesg(&gAudDmaMesgQ, (OSMesg *)&msg, OS_MESG_NOBLOCK);
+        } while (--gAudDmaPendingCount != 0);
     }
-    b = D_80127990;
+    b = gAudDmaUsedList;
     if (b != NULL) {
         do {
             if (--b->frame == 0) {
@@ -75,13 +75,13 @@ void AudDma_Update(void) {
                 if (b->prev != NULL) {
                     b->prev->next = b->next;
                 } else {
-                    D_80127990 = b->next;
+                    gAudDmaUsedList = b->next;
                 }
                 b->prev = NULL;
                 {
-                    AudDmaBuffer *free = D_80127994;
+                    AudDmaBuffer *free = gAudDmaFreeList;
 
-                    D_80127994 = b;
+                    gAudDmaFreeList = b;
                     b->next = free;
                 }
                 b = next;
@@ -109,11 +109,11 @@ u32 AudDma_Callback(u32 addr) {
     return osVirtualToPhysical((void *)(s->ptr + addr - s->addr));
 }
 
-extern void *D_80138144;
-extern s32 D_80145564;
+extern OSPiHandle *gSndDiskRomHandle;
+extern s32 gSndControlFlag;
 
 AudDmaBuffer *AudDma_Find(u32 addr, s32 len) {
-    void *h;
+    OSPiHandle *h;
     AudDmaBuffer *dp;
     AudDmaBuffer *last;
     AudDmaBuffer *fp;
@@ -122,32 +122,32 @@ AudDmaBuffer *AudDma_Find(u32 addr, s32 len) {
     OSIoMesg *m;
 
     if ((addr & 0xFF000000) == 0xFF000000) {
-        h = D_80138144;
+        h = gSndDiskRomHandle;
         addr &= 0xFFFFFF;
         addr += 0x140000;
     } else {
-        if (D_80145564 & 1) {
+        if (gSndControlFlag & 1) {
             return NULL;
         }
-        h = D_801279C8;
+        h = gAudDmaRomHandle;
     }
     end = addr + len;
     last = NULL;
-    for (dp = (D_80127990); dp != NULL; dp = dp->next) {
+    for (dp = gAudDmaUsedList; dp != NULL; dp = dp->next) {
         if (addr < dp->addr) {
             break;
         }
-        if (!(dp->addr + D_801279A4 < end)) {
+        if (!(dp->addr + gAudDmaBufSize < end)) {
             dp->frame = 2;
             return dp;
         }
         last = dp;
     }
-    fp = (D_80127994);
+    fp = gAudDmaFreeList;
     if (fp == NULL) {
-        return D_80127990;
+        return gAudDmaUsedList;
     }
-    D_80127994 = fp->next;
+    gAudDmaFreeList = fp->next;
     if (last != NULL) {
         n = last->next;
         fp->next = n;
@@ -158,21 +158,20 @@ AudDmaBuffer *AudDma_Find(u32 addr, s32 len) {
         last->next = fp;
     } else {
         fp->prev = NULL;
-        fp->next = (D_80127990);
-        if ((D_80127990) != NULL) {
-            (D_80127990)->prev = fp;
+        fp->next = gAudDmaUsedList;
+        if (gAudDmaUsedList != NULL) {
+            gAudDmaUsedList->prev = fp;
         }
-        D_80127990 = fp;
+        gAudDmaUsedList = fp;
     }
     fp->addr = addr & ~1;
     fp->frame = 2;
-    m = &D_8012799C[D_801279A8++];
+    m = &gAudDmaIoMesgs[gAudDmaPendingCount++];
     m->hdr.pri = OS_MESG_PRI_NORMAL;
-    m->hdr.retQueue = &D_801279B0;
+    m->hdr.retQueue = &gAudDmaMesgQ;
     m->dramAddr = fp->ptr;
     m->devAddr = fp->addr;
-    m->size = D_801279A4;
+    m->size = gAudDmaBufSize;
     osEPiStartDma(h, m, OS_READ);
     return fp;
 }
-

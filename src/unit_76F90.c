@@ -1,11 +1,9 @@
 #include "common.h"
 #include "ultra64.h"
 #include "include_asm.h"
-extern u8 D_800FB1A0;
-extern u8 D_80144460;
-
-
+extern u8 nuContDataReadStart_mesg;
+extern OSMesgQueue nuSiMgrMesgQ;
 
 void nuContDataReadStart(void) {
-    osSendMesg(&D_80144460, &D_800FB1A0, 1);
+    osSendMesg(&nuSiMgrMesgQ, &nuContDataReadStart_mesg, 1);
 }

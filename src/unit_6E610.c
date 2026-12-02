@@ -140,7 +140,7 @@ typedef struct { s32 n; u8 p4[8]; s32 flags; s32 unk10; s32 unk14; Ent89_ e[1]; 
 void SndFx_Alloc();
 extern void *gSndVoices;
 extern u8 D_800FACF8;
-extern s32 D_800FB170;
+extern s32 n_alGlobals;
 extern void *n_syn;
 /* Local mirror of the n_audio synthesizer types (n_audio.h), used by the game's own copy of
    n_alSynNew. Sizes: ALParam 0x1C, N_PVoice 0x8C, N_ALAuxBus 0x44, N_ALMainBus 0x14. */
@@ -239,8 +239,8 @@ typedef struct { s32 unk0; s32 unk4; s32 unk8; s32 unkC; s32 unk10; s32 unk14; s
 typedef struct { u16 a; u16 b; u8 c; } AudMsgB_;
 typedef struct { s32 unk0; u8 p4[0x40]; s32 unk44; } Seq12_;
 extern s32 osTvType;
-extern s32 D_80138144;
-extern s32 D_80145564;
+extern s32 gSndDiskRomHandle;
+extern s32 gSndControlFlag;
 extern s32 D_80127920;
 extern s32 *D_80127924;
 extern void *D_80127928;
@@ -263,8 +263,8 @@ void Snd_Init(AudCfgB_ *c) {
     AudMsgB_ msg;
     s32 *q;
 
-    D_80138144 = c->unk40;
-    D_80145564 = c->unk0;
+    gSndDiskRomHandle = c->unk40;
+    gSndControlFlag = c->unk0;
     gSndNumVoices = c->unk4 + SND_MUSIC_VOICES;
     if (osTvType == OS_TV_PAL) {
         gSndFrameRate = 50;
@@ -2143,12 +2143,12 @@ s32 SndCmd_OpAC(SndVoice *c, s32 ptr) {
 }
 
 void SndSyn_Init(s32 arg0, s32 arg1) {
-    if (D_800FB170 == 0) {
-        D_800FB170 = arg0;
+    if (n_alGlobals == 0) {
+        n_alGlobals = arg0;
         if (n_syn == 0) {
             SndFx_UseCustomConfig(arg1);
-            D_8014C6D0 = D_800FB170;
-            n_syn = (void *)D_800FB170;
+            D_8014C6D0 = n_alGlobals;
+            n_syn = (void *)n_alGlobals;
             SndSyn_New((SndSynConfig *)arg1);
         }
     }

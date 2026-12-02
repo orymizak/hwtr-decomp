@@ -72,9 +72,13 @@ Each task proposes the final file name in the table below; R1 applies all rename
       xprintf/xldtob tables, cosf/sinf statics as `cosf_*`/`sinf_*`, `ALResampler` fields;
       function-local statics as `<function>_<name>`). The user's `TODO (Clean version)` in
       `unit_7AA80` still says `D_800FB490` (now `eqpower`, not `alGlobals` pan table).
-- [ ] **U2b** nusys and n_audio names: the `D_` and `unk` left in `unit_726E0`–`unit_78510`
-      (AudDma/SndHeap/Snd manager, `nuSc*`, `nuGfx*`, `nuCont*`, `nuSi*`, `n_al*`), plus the
-      6 `func_` the U2 line counted (now none in these files; check `legibility_report.py`).
+- [x] **U2b** (2026-12-01) nusys, n_audio and sound manager names in `unit_726E0`–`unit_787F0`,
+      `include/nusys.h` and `include/n_audio.h`: 103 `D_` and 16 `unk` eliminated (0 `D_`/`func_`/`unk`
+      left across `unit_726E0`–`unit_87570` and library headers); `NUSched`/`NUScClient`/`NUContPakFile`/
+      `NUContRmbCtl`/`NUSiCallBackList` in `nusys.h`, `N_ALSynth` (`maxAuxBusses`/`sv_dramout`/`sv_first`)
+      in `n_audio.h`, `SndConfig` (`musConfig`) in `unit_72CF0.c`, `gMainStack` reloc in `reloc_addrs.txt`,
+      `rspbootTextStart`/`rspbootTextEnd`/`n_aspMain*`; split `unit_730F0.c` from `unit_72FB0.c`,
+      removing `asm("nop")` from `Snd_InitFrameSize` and `tools/asm_allowlist.txt`.
 - [ ] **L1** Car physics: `unit_31E10` (Car), `include/car.h`, `unit_47B70`, `unit_4D480`
       (RigidBody), `unit_48FA0` (Quat), `unit_48B00` (Array/RefList), `unit_464D0` (Debris).
 - [ ] **L2** AI: `unit_22440`.

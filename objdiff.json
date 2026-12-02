@@ -761,6 +761,18 @@
       "base_path": "build/base/src/unit_72FB0.o"
     },
     {
+      "name": "audio/unit_730F0",
+      "target_path": "build/expected/src/unit_730F0.o",
+      "metadata": {
+        "progress_categories": [
+          "audio"
+        ],
+        "source_path": "src/unit_730F0.c",
+        "complete": true
+      },
+      "base_path": "build/base/src/unit_730F0.o"
+    },
+    {
       "name": "audio/unit_73220",
       "target_path": "build/expected/src/unit_73220.o",
       "metadata": {

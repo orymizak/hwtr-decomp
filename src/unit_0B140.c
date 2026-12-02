@@ -751,7 +751,8 @@ s32 Input_HasRumble(u8 i) {
     return gRumbleState[i].state == 2;
 }
 
-extern u16 D_80140F6A[];
+#include "nusys.h"
+extern NUContRmbCtl nuContRmbCtl[4];
 void nuContRmbStart(s32, s32, s32);
 /* Old-style definition: callers use the unprototyped sysInputRumble hook. Small strengths
    (< 0x40) are dropped; a new rumble only overrides a weaker one still running. */
@@ -767,7 +768,7 @@ s32 Input_Rumble(ch, v)
     if (v < 0x40) {
         v = 0;
     }
-    t = D_80140F6A[ch * 5];
+    t = nuContRmbCtl[ch].frame;
     if (t == 0xFFFF || t == 0 || v >= D_800F0548[ch]) {
         D_800F0548[ch] = v;
         nuContRmbStart(ch, v, 20);

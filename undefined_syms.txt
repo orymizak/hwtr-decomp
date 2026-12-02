@@ -1,7 +1,8 @@
 /* Microcode text inside the rsp_text blob (rspboot and the ucode table D_800F1CC8):
    relative to the blob so they move with it. */
-D_800E7AA0 = _binary_assets_rsp_text_bin_start;
-D_800E7B70 = _binary_assets_rsp_text_bin_start + 0xD0;
+rspbootTextStart = _binary_assets_rsp_text_bin_start;
+rspbootTextEnd = _binary_assets_rsp_text_bin_start + 0xD0;
+n_aspMainTextStart = _binary_assets_rsp_text_bin_start + 0xD0;
 D_800E87D0 = _binary_assets_rsp_text_bin_start + 0xD30;
 D_800E9B60 = _binary_assets_rsp_text_bin_start + 0x20C0;
 D_800EACF0 = _binary_assets_rsp_text_bin_start + 0x3250;

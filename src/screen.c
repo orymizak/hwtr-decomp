@@ -209,7 +209,7 @@ typedef struct { u16 w; u16 h; } ScreenSize;
 void SortQueue_Flush(void);
 void SortQueue_Swap(void);
 void GfxPools_Swap(s32);
-extern s32 D_8014C648;
+extern s32 nuGfxCfb_ptr;
 void EnvMap_Capture(s32, u16, u16);
 void Gfx_FlipFrameParity(void);
 
@@ -221,7 +221,7 @@ s32 Screen_EndFrame(void) {
     gDPFullSync(gDisplayListHead++);
     gSPEndDisplayList(gDisplayListHead++);
     /* TODO(match-debt): plain gScreenWidth/gScreenHeight reads get scheduled before the stores. */
-    EnvMap_Capture(D_8014C648, ((ScreenSize *)&gScreenWidth)->w, ((ScreenSize *)&gScreenWidth)->h);
+    EnvMap_Capture(nuGfxCfb_ptr, ((ScreenSize *)&gScreenWidth)->w, ((ScreenSize *)&gScreenWidth)->h);
     GfxPools_Swap(1);
     gLightsEnabled = 0;
     D_800F2168 = 0;

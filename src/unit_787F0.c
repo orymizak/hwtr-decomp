@@ -1,14 +1,11 @@
 #include "common.h"
+#include "nusys.h"
 #include "include_asm.h"
 
-
-
-typedef struct { u8 p0[8]; s32 unk8; s32 unkC; } PakFileB_;
-typedef struct { PakFileB_ *file; u8 *name; u8 *ext; s32 a; s32 b; } PakArgsB_;
-void bcopy(void *, void *, s32);
-void bzero(void *, s32);
+typedef struct { NUContPakFile *file; u8 *name; u8 *ext; s32 a; s32 b; } PakArgsB_;
 s32 nuSiSendMesg(u16 cmd, void *args);
-void nuContPakFileOpen(PakFileB_ *file, u8 *name, u8 *ext, s32 b, s32 a) {
+
+void nuContPakFileOpen(NUContPakFile *file, u8 *name, u8 *ext, s32 b, s32 a) {
     PakArgsB_ args;
     u8 nameBuf[16];
     u8 extBuf[4];
@@ -16,7 +13,7 @@ void nuContPakFileOpen(PakFileB_ *file, u8 *name, u8 *ext, s32 b, s32 a) {
     PakArgsB_ *msg;
     u8 *np;
 
-    if (file->unkC != 0) {
+    if (file->type != 0) {
         msg = &args;
         np = nameBuf;
         ep = extBuf;
@@ -28,8 +25,8 @@ void nuContPakFileOpen(PakFileB_ *file, u8 *name, u8 *ext, s32 b, s32 a) {
         msg->ext = ep;
         msg->a = a;
         msg->b = b;
-        file->unk8 = nuSiSendMesg(0x203, msg);
+        file->error = nuSiSendMesg(0x203, msg);
     } else {
-        file->unk8 = 1;
+        file->error = 1;
     }
 }

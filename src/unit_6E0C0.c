@@ -18,7 +18,7 @@ void main(void) {
 
 extern void (*gIdleCallback)(void);
 extern OSThread gMainThread;
-extern u8 D_80143840; /* top of the main thread stack */
+extern u64 gMainStack[0x2000 / sizeof(u64)];
 void nuPiInit(void);
 void nuScCreateScheduler(s32, s32);
 void Game_Init(void);
@@ -27,7 +27,7 @@ void Boot_IdleThread(void *arg) {
     nuPiInit();
     nuScCreateScheduler(2, 1);
     osViSetSpecialFeatures(OS_VI_GAMMA_OFF | OS_VI_GAMMA_DITHER_OFF | OS_VI_DIVOT_ON | OS_VI_DITHER_FILTER_ON);
-    osCreateThread(&gMainThread, 3, Game_Init, 0, &D_80143840, 10);
+    osCreateThread(&gMainThread, 3, Game_Init, 0, gMainStack + 0x2000 / sizeof(u64), 10);
     osStartThread(&gMainThread);
     osSetThreadPri(&gIdleThread, 0);
     while (1) {

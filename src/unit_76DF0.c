@@ -1,9 +1,9 @@
 #include "common.h"
 #include "ultra64.h"
 #include "include_asm.h"
-extern u8 D_8012FD90;
-extern u8 D_8012FDA8;
-extern s32 D_80148040;
+extern OSMesgQueue nuPiMesgQ;
+extern OSMesg nuPiMesgBuf[50];
+extern OSPiHandle *nuPiCartHandle;
 
 extern s32 nuGfxDisplay;
 s32 nuContPakMgrInit();
@@ -16,14 +16,14 @@ void nuGfxDisplayOn(void) {
 }
 
 void nuPiInit(void) {
-    osCreatePiManager(0x96, &D_8012FD90, &D_8012FDA8, 0x32);
-    D_80148040 = osCartRomInit();
+    osCreatePiManager(0x96, &nuPiMesgQ, nuPiMesgBuf, 0x32);
+    nuPiCartHandle = osCartRomInit();
 }
 
 void nuPiReadRom(u32 rom, void *buf, u32 size) {
     OSIoMesg io;
     OSMesgQueue mq;
-    void *msg;
+    OSMesg msg;
     u32 n;
 
     osCreateMesgQueue(&mq, &msg, 1);
@@ -39,7 +39,7 @@ void nuPiReadRom(u32 rom, void *buf, u32 size) {
         io.dramAddr = buf;
         io.devAddr = rom;
         io.size = n;
-        osEPiStartDma(D_80148040, &io, OS_READ);
+        osEPiStartDma(nuPiCartHandle, &io, OS_READ);
         rom += n;
         buf = (u8 *)buf + n;
         size -= n;

@@ -2,11 +2,6 @@
 #include "n_audio.h"
 #include "include_asm.h"
 
-extern f64 D_801017B0;
-extern f64 D_801017B8;
-extern f64 D_801017C0;
-extern f64 D_801017C8;
-
 
 /* Builds the synthesizer from c: buses, physical voices and the parameter pool. */
 void n_alSynNew(ALSynConfig *c) {
@@ -24,8 +19,8 @@ void n_alSynNew(ALSynConfig *c) {
     n_syn->outputRate = c->outputRate;
     n_syn->maxOutSamples = 184;
     n_syn->dma = (ALDMANew)c->dmaproc;
-    n_syn->maxAuxBusses = 1;
-    n_syn->outBuf = NULL;
+    n_syn->sv_first = 1;
+    n_syn->sv_dramout = NULL;
     n_syn->auxBus = alHeapAlloc(hp, 1, sizeof(N_ALAuxBus));
     n_syn->auxBus->sourceCount = 0;
     n_syn->auxBus->maxSources = c->maxPVoices;
@@ -83,7 +78,7 @@ Acmd *n_alAudioFrame(Acmd *cmdList, s32 *cmdLen, s16 *outBuf, s32 outLen) {
         if (outLen < nOut) {
             nOut = outLen;
         }
-        n_syn->outBuf = lOutBuf;
+        n_syn->sv_dramout = lOutBuf;
         cmdlEnd = n_alSavePull(n_syn->curSamples, cmdlEnd);
         outLen -= nOut;
         lOutBuf += nOut << 1;
@@ -129,13 +124,13 @@ void _n_freePVoice(N_PVoice *pv) {
 }
 
 s32 _n_timeToSamplesNoRound(s32 micros) {
-    f32 tmp = (f32)micros * n_syn->outputRate / D_801017B0 + D_801017B8;
+    f32 tmp = (f32)micros * n_syn->outputRate / 1000000.0 + 0.5;
 
     return (s32)tmp;
 }
 
 s32 _n_timeToSamples(s32 micros) {
-    f32 tmp = (f32)micros * n_syn->outputRate / D_801017C0 + D_801017C8;
+    f32 tmp = (f32)micros * n_syn->outputRate / 1000000.0 + 0.5;
 
     return (s32)tmp & ~0xF;
 }

@@ -1425,7 +1425,7 @@ void Gfx_SetupRDP(s32 w, s32 h) {
 
 typedef struct { void *img; } BgImg_;
 extern void *D_801380A8;
-extern void *D_8014C648;
+extern void *nuGfxCfb_ptr;
 extern BgImg_ gBgImage;
 
 void Gfx_ClearFrame(u8 r, u8 g, u8 b, s32 w, s32 h) {
@@ -1438,7 +1438,7 @@ void Gfx_ClearFrame(u8 r, u8 g, u8 b, s32 w, s32 h) {
     gDPSetFillColor(gDisplayListHead++, (GPACK_ZDZ(G_MAXFBZ, 0) << 16) | GPACK_ZDZ(G_MAXFBZ, 0));
     gDPFillRectangle(gDisplayListHead++, 0, 0, w - 1, h - 1);
     gDPPipeSync(gDisplayListHead++);
-    gDPSetColorImage(gDisplayListHead++, G_IM_FMT_RGBA, G_IM_SIZ_16b, w, osVirtualToPhysical(D_8014C648));
+    gDPSetColorImage(gDisplayListHead++, G_IM_FMT_RGBA, G_IM_SIZ_16b, w, osVirtualToPhysical(nuGfxCfb_ptr));
     gDPSetFillColor(gDisplayListHead++, (GPACK_RGBA5551(r, g, b, 1) << 16) | GPACK_RGBA5551(r, g, b, 1));
     if (gBgImage.img == NULL) {
         gDPFillRectangle(gDisplayListHead++, 0, 0, w - 1, h - 1);

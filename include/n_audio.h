@@ -4,7 +4,7 @@
 /* NuSystem n_audio: libaudio's synthesizer with the decoder, resampler and envelope mixer of a
  * voice merged into one N_PVoice. The ALParam/ALFilter/ALResampler/ALLowPass/ALDelay/ALFx/...
  * private types are libaudio's own (ultralib src/audio/synthInternals.h); the N_ types below are
- * reconstructed from how the game's driver uses them. Fields named unkXX are not identified yet. */
+ * reconstructed from how the game's driver uses them. */
 
 #include "ultra64.h"
 #include "PR/libaudio.h"
@@ -110,11 +110,11 @@ typedef struct {
     /* 0x30 */ N_ALMainBus *mainBus;
     /* 0x34 */ N_ALAuxBus *auxBus;
     /* 0x38 */ s32 numPVoices;
-    /* 0x3C */ s32 unk3C;
+    /* 0x3C */ s32 maxAuxBusses;
     /* 0x40 */ s32 outputRate;
     /* 0x44 */ s32 maxOutSamples;
-    /* 0x48 */ s16 *outBuf;
-    /* 0x4C */ s32 maxAuxBusses;
+    /* 0x48 */ s16 *sv_dramout;
+    /* 0x4C */ s32 sv_first;
 } N_ALSynth; /* size = 0x50 */
 
 extern N_ALSynth *n_syn; /* the synthesizer (n_syn) */

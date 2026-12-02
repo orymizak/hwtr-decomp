@@ -1,17 +1,18 @@
 #include "common.h"
 #include "ultra64.h"
+#include "nusys.h"
 #include "include_asm.h"
-typedef struct NodeT_ { struct NodeT_ *next; void **entries; u16 id; u8 count; } NodeT_;
-extern NodeT_ *D_800FB220;
-extern u8 D_8014EB40[];
-extern void *D_8012FE70[];
-extern u8 D_80132040[];
+
+extern NUSiCallBackList *nuSiCallBackList;
+extern OSMesgQueue nuSiMesgQ;
+extern OSMesg nuSiMesgBuf[8];
+extern OSThread siMgrThread;
+extern u64 siMgrStack[0x2000 / sizeof(u64)];
+extern OSMesgQueue nuSiMgrMesgQ;
+
 void nuSiMgrThread(void *arg);
 typedef struct { u16 cmd; OSMesgQueue *mq; s32 result; void *args; } ReqI_;
-extern u8 D_80144460[];
 s32 nuSiSendMesg(u16 cmd, void *args);
-
-extern s32 D_8012FE90;
 
 void nuContRmbForceStop(void) {
     nuSiSendMesg(0x304, 0);
@@ -25,25 +26,24 @@ u8 nuSiMgrInit(void) {
     OSContStatus status[4];
     u8 pattern;
 
-    osCreateMesgQueue(D_8014EB40, D_8012FE70, 8);
-    osSetEventMesg(5, D_8014EB40, 0);
-    osContInit(D_8014EB40, &pattern, status);
-    osCreateThread(((u8 *)&D_8012FE90), 5, nuSiMgrThread, 0, D_80132040, 0x73);
-    ((void (*)(void *t))osStartThread)(((u8 *)&D_8012FE90));
+    osCreateMesgQueue(&nuSiMesgQ, nuSiMesgBuf, 8);
+    osSetEventMesg(5, &nuSiMesgQ, 0);
+    osContInit(&nuSiMesgQ, &pattern, status);
+    osCreateThread(&siMgrThread, 5, nuSiMgrThread, 0, siMgrStack + 0x2000 / sizeof(u64), 0x73);
+    osStartThread(&siMgrThread);
     return pattern;
 }
-
 
 s32 nuSiSendMesg(u16 cmd, void *args) {
     OSMesgQueue mq;
     ReqI_ req;
-    void *msgbuf;
+    OSMesg msgbuf;
 
     req.cmd = cmd;
     req.args = args;
     req.mq = &mq;
     osCreateMesgQueue(&mq, &msgbuf, 1);
-    osSendMesg(D_80144460, &req, 1);
+    osSendMesg(&nuSiMgrMesgQ, &req, 1);
     osRecvMesg(&mq, 0, 1);
     return req.result;
 }
@@ -53,32 +53,32 @@ void nuSiMgrStop(void) {
 }
 
 void nuSiMgrRestart(void) {
-    osStartThread(&D_8012FE90);
+    osStartThread(&siMgrThread);
 }
 
-typedef struct { s16 mesg; u8 p2[2]; void *rtnMesgQ; s32 error; } SiMesgT_;
-typedef struct { u8 b[0x10]; } SiClientT_;
-void nuScAddClient(void *c, void *mq, s32 flags);
-void nuScResetClientMesgType(void *arg0, s16 arg1);
+typedef struct { s16 mesg; u8 p2[2]; OSMesgQueue *rtnMesgQ; s32 error; } SiMesgT_;
+void nuScAddClient(NUScClient *c, OSMesgQueue *mq, u16 flags);
+void nuScResetClientMesgType(NUScClient *c, s16 msgType);
+
 void nuSiMgrThread(void *arg) {
-    SiClientT_ client;
-    void *buf[8];
+    NUScClient client;
+    OSMesg buf[8];
     SiMesgT_ *msg;
-    NodeT_ **cb;
+    NUSiCallBackList **cb;
     s32 ret;
     u16 major;
     u16 minor;
 
-    osCreateMesgQueue(D_80144460, buf, 8);
-    nuScAddClient(&client, D_80144460, 1);
+    osCreateMesgQueue(&nuSiMgrMesgQ, buf, 8);
+    nuScAddClient(&client, &nuSiMgrMesgQ, 1);
     while (1) {
-        osRecvMesg(D_80144460, (void **)&msg, 1);
-        cb = &D_800FB220;
+        osRecvMesg(&nuSiMgrMesgQ, (OSMesg *)&msg, 1);
+        cb = &nuSiCallBackList;
         switch (msg->mesg) {
         case 1:
             while (*cb) {
-                if ((*cb)->entries[0]) {
-                    ret = ((s32 (*)(SiMesgT_ *))(*cb)->entries[0])(msg);
+                if ((*cb)->func[0]) {
+                    ret = ((s32 (*)(SiMesgT_ *))(*cb)->func[0])(msg);
                 }
                 if (ret) {
                     break;
@@ -96,9 +96,9 @@ void nuSiMgrThread(void *arg) {
             major = msg->mesg & 0xFF00;
             minor = msg->mesg & 0xFF;
             while (*cb) {
-                if ((*cb)->id == major) {
-                    if (minor < (*cb)->count) {
-                        msg->error = ((s32 (*)(SiMesgT_ *))(*cb)->entries[minor])(msg);
+                if ((*cb)->majorNo == major) {
+                    if (minor < (*cb)->funcNum) {
+                        msg->error = ((s32 (*)(SiMesgT_ *))(*cb)->func[minor])(msg);
                     }
                     if (msg->rtnMesgQ) {
                         osSendMesg(msg->rtnMesgQ, 0, 1);
@@ -112,36 +112,36 @@ void nuSiMgrThread(void *arg) {
     }
 }
 
-void nuSiCallBackAdd(NodeT_ *n) {
-    NodeT_ **pp = &D_800FB220;
+void nuSiCallBackAdd(NUSiCallBackList *n) {
+    NUSiCallBackList **pp = &nuSiCallBackList;
     s32 cnt;
     s32 mask;
 
-    while (*pp != 0) {
-        if ((*pp)->id == n->id) {
+    while (*pp != NULL) {
+        if ((*pp)->majorNo == n->majorNo) {
             return;
         }
         pp = &(*pp)->next;
     }
-    for (cnt = 1; n->entries[cnt] != 0; cnt++) {
+    for (cnt = 1; n->func[cnt] != NULL; cnt++) {
     }
     mask = osSetIntMask(1);
     *pp = n;
-    n->next = 0;
-    n->count = cnt;
+    n->next = NULL;
+    n->funcNum = cnt;
     osSetIntMask(mask);
 }
 
-void nuSiCallBackRemove(NodeT_ *n) {
-    NodeT_ **pp;
+void nuSiCallBackRemove(NUSiCallBackList *n) {
+    NUSiCallBackList **pp;
     s32 mask;
 
-    pp = &D_800FB220;
-    while (*pp != 0) {
+    pp = &nuSiCallBackList;
+    while (*pp != NULL) {
         if ((*pp)->next == n) {
             mask = osSetIntMask(1);
             (*pp)->next = n->next;
-            n->next = 0;
+            n->next = NULL;
             osSetIntMask(mask);
             return;
         }

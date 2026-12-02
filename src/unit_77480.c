@@ -1,11 +1,9 @@
 #include "common.h"
 #include "include_asm.h"
-extern u8 D_800FB1B0;
-extern u8 D_800FB1B4;
-
-
+extern u16 nuContPakCompanyCode;
+extern u32 nuContPakGameCode;
 
 void nuContPakCodeSet(void *arg0, void *arg1) {
-    bcopy(arg0, &D_800FB1B0, 2);
-    bcopy(arg1, &D_800FB1B4, 4);
+    bcopy(arg0, &nuContPakCompanyCode, 2);
+    bcopy(arg1, &nuContPakGameCode, 4);
 }

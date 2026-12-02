@@ -9,6 +9,6 @@ Acmd *n_alSavePull(s32 sampleOffset, Acmd *cmdList) {
 
     ptr = n_alMainBusPull(sampleOffset, cmdList);
     n_aInterleave(ptr++);
-    n_aSaveBuffer(ptr++, 0x2E0, 0, n_syn->outBuf);
+    n_aSaveBuffer(ptr++, 0x2E0, 0, n_syn->sv_dramout);
     return ptr;
 }

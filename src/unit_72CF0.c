@@ -2,15 +2,34 @@
 #include "n_audio.h"
 #include "include_asm.h"
 
+/* N64 Sound Tools (libmus) musConfig layout. */
+typedef struct {
+    /* 0x00 */ u32 controlFlag;
+    /* 0x04 */ s32 channels;
+    /* 0x08 */ void *sched;
+    /* 0x0C */ s32 threadPriority;
+    /* 0x10 */ u8 *heap;
+    /* 0x14 */ s32 heapLength;
+    /* 0x18 */ u8 *ptr;
+    /* 0x1C */ u8 *wbk;
+    /* 0x20 */ void *defaultFxbank;
+    /* 0x24 */ s32 fifoLength;
+    /* 0x28 */ s32 synUpdates;
+    /* 0x2C */ s32 synOutputRate;
+    /* 0x30 */ s32 synRspCmds;
+    /* 0x34 */ s32 synRetraceCount;
+    /* 0x38 */ s32 synNumDmaBufs;
+    /* 0x3C */ s32 synDmaBufSize;
+    /* 0x40 */ void *diskromHandle;
+} SndConfig;
 
+typedef struct { s32 data; s32 samples; } SndAudioBuf;
 
-typedef struct { u8 p0[4]; s32 unk4; u8 p8[4]; s32 unkC; u8 p10[0x18]; s32 unk28; s32 unk2C; s32 unk30; s32 unk34; s32 unk38; s32 unk3C; } AmCfg_;
-typedef struct { s32 a; s32 b; } AmBuf_;
-extern u8 D_8014C158;
-extern OSThread D_801279E0; /* audio manager thread */
-extern s32 D_80127B98;
-extern AmBuf_ *D_80127B94;
-extern s32 D_80127B90;
+extern N_ALSynth gSndGlobals;
+extern OSThread gSndManagerThread; /* audio manager thread */
+extern s32 gSndCmdList;
+extern SndAudioBuf *gSndAudioBufs;
+extern s32 gSndManagerStack;
 ALDMANew AudDma_Init(s32, s32);
 ALHeap *SndHeap_Get(void);
 void SndSyn_Init(void *, ALSynConfig *);
@@ -18,27 +37,27 @@ s32 Snd_InitFrameSize(s32, s32, s32, s32);
 s32 SndHeap_Alloc(s32);
 void Snd_ManagerThread(void *);
 
-void Snd_CreateManager(AmCfg_ *c, s32 a1, u8 fx) {
+void Snd_CreateManager(SndConfig *c, s32 a1, u8 fx) {
     ALSynConfig sc;
     u32 i;
     s32 n;
 
-    sc.maxVVoices = sc.maxPVoices = c->unk4;
-    sc.maxUpdates = c->unk28;
-    sc.dmaproc = AudDma_Init(c->unk38, c->unk3C);
+    sc.maxVVoices = sc.maxPVoices = c->channels;
+    sc.maxUpdates = c->synUpdates;
+    sc.dmaproc = AudDma_Init(c->synNumDmaBufs, c->synDmaBufSize);
     sc.fxType = fx;
-    sc.outputRate = osAiSetFrequency(c->unk2C);
+    sc.outputRate = osAiSetFrequency(c->synOutputRate);
     sc.heap = SndHeap_Get();
-    SndSyn_Init(&D_8014C158, &sc);
-    n = Snd_InitFrameSize(c->unk34, sc.outputRate, a1, 15);
-    D_80127B98 = SndHeap_Alloc(c->unk30 << 3);
-    D_80127B94 = (AmBuf_ *)SndHeap_Alloc(0x18);
+    SndSyn_Init(&gSndGlobals, &sc);
+    n = Snd_InitFrameSize(c->synRetraceCount, sc.outputRate, a1, 15);
+    gSndCmdList = SndHeap_Alloc(c->synRspCmds << 3);
+    gSndAudioBufs = (SndAudioBuf *)SndHeap_Alloc(0x18);
     for (i = 0; i < 3; i++) {
-        D_80127B94[i].a = SndHeap_Alloc(n << 2);
+        gSndAudioBufs[i].data = SndHeap_Alloc(n << 2);
     }
-    D_80127B90 = SndHeap_Alloc(0x2000);
-    osCreateThread(&D_801279E0, 3, Snd_ManagerThread, NULL, (void *)(D_80127B90 + 0x2000), c->unkC);
-    osStartThread(&D_801279E0);
+    gSndManagerStack = SndHeap_Alloc(0x2000);
+    osCreateThread(&gSndManagerThread, 3, Snd_ManagerThread, NULL, (void *)(gSndManagerStack + 0x2000), c->threadPriority);
+    osStartThread(&gSndManagerThread);
 }
 
 
@@ -49,9 +68,9 @@ typedef struct {
     void (*runTask)(AudInfoT_ *);
 } SndTaskHooks;
 extern SndTaskHooks *gSndTaskHooks;
-extern u8 D_800E7B70[];
-extern u8 D_800FCD20[];
-extern AmBuf_ *D_800FAEB0;
+extern u8 n_aspMainTextStart[];
+extern u8 n_aspMainDataStart[];
+extern SndAudioBuf *gSndLastAudioBuf;
 void AudDma_Update(void);
 s32 Snd_GetFrameSamples(u32);
 
@@ -61,12 +80,12 @@ void Snd_ManagerThread(void *arg) {
     u32 bufIdx;
     s32 len;
     u32 status;
-    AmBuf_ *buf;
+    SndAudioBuf *buf;
     Acmd *cmdListEnd;
 
-    task.data = (void *)D_80127B98;
-    task.ucode = D_800E7B70;
-    task.ucode_data = D_800FCD20;
+    task.data = (void *)gSndCmdList;
+    task.ucode = n_aspMainTextStart;
+    task.ucode_data = n_aspMainDataStart;
 
     bufIdx = 0;
     gSndTaskHooks->init();
@@ -80,18 +99,18 @@ void Snd_ManagerThread(void *arg) {
 
         AudDma_Update();
 
-        if (D_800FAEB0 != NULL && cmdCount != 0) {
-            osAiSetNextBuffer((void *)D_800FAEB0->a, D_800FAEB0->b << 2);
+        if (gSndLastAudioBuf != NULL && cmdCount != 0) {
+            osAiSetNextBuffer((void *)gSndLastAudioBuf->data, gSndLastAudioBuf->samples << 2);
         }
 
-        buf = &D_80127B94[bufIdx];
-        buf->b = Snd_GetFrameSamples(len);
-        cmdListEnd = n_alAudioFrame((Acmd *)D_80127B98, &cmdCount, (s16 *)osVirtualToPhysical((void *)buf->a), buf->b);
+        buf = &gSndAudioBufs[bufIdx];
+        buf->samples = Snd_GetFrameSamples(len);
+        cmdListEnd = n_alAudioFrame((Acmd *)gSndCmdList, &cmdCount, (s16 *)osVirtualToPhysical((void *)buf->data), buf->samples);
 
         if (cmdCount != 0) {
-            task.size = (cmdListEnd - (Acmd *)D_80127B98) * sizeof(Acmd);
+            task.size = (cmdListEnd - (Acmd *)gSndCmdList) * sizeof(Acmd);
             gSndTaskHooks->runTask(&task);
-            D_800FAEB0 = buf;
+            gSndLastAudioBuf = buf;
         }
 
         bufIdx = (bufIdx + 1) % 3;

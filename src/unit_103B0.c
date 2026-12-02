@@ -20,7 +20,7 @@ void Screen_SetLightDir(s32 arg0, u8 arg1, u8 arg2, u8 arg3);
 void Screen_SetLightColor(s32 arg0, u8 arg1, u8 arg2, u8 arg3);
 void Screen_ApplyLights();
 extern f32 D_800F2110;
-extern void (*D_800F1CB4)(Msg6F_ *);
+extern void (*nuGfxSwapCfbFunc)(Msg6F_ *);
 extern void (*D_800F1CB8)(Msg6F_ *);
 extern s32 nuGfxDisplay;
 void Gfx_EventThread(void *arg);
@@ -40,11 +40,8 @@ extern s16 D_8010A226;
 extern u8 D_8010A228[];
 extern u8 D_8010C3E0[];
 extern u8 D_8014EC80[];
-extern u8 D_800E7AA0[];
-extern u8 D_800E7B70[];
 extern u8 D_8014CD80[];
 extern u8 D_80138E40[];
-extern u8 D_80140E40[];
 extern u8 D_80143850[];
 void nuGfxDisplayOff(void);
 void Gfx_StartEventThread(void);
@@ -53,7 +50,7 @@ void MtxPool_Grow(void *, u32);
 extern NUScTask *D_8010A220;
 extern s32 *D_80141690;
 extern u16 D_800F1CBC;
-extern s32 D_8014C648;
+extern s32 nuGfxCfb_ptr;
 extern volatile s32 nuGfxTaskSpool;
 extern s32 gViModeIndex;
 extern s32 D_801380A8;
@@ -63,7 +60,6 @@ extern u16 gScreenHeight;
 extern u8 D_800F1CC0;
 extern s32 D_800F1CC8;
 extern s16 D_8010A224;
-extern u8 D_8014D33C;
 extern u8 D_F1CF8;
 void nuGfxThreadStart(void);
 void nuGfxSetCfb(void *, s32);
@@ -91,8 +87,8 @@ void Gfx_EventThread(void *arg) {
         osRecvMesg(D_8014EC80, &msg, 1);
         switch (*msg->type) {
         case 4:
-            if (D_800F1CB4 != NULL) {
-                D_800F1CB4(msg);
+            if (nuGfxSwapCfbFunc != NULL) {
+                nuGfxSwapCfbFunc(msg);
             }
             if (nuGfxDisplay & 0x80) {
                 osViBlack(0);
@@ -127,14 +123,14 @@ void Gfx_StartEventThread(void) {
         D_8014C1D0[i].msgQ = (OSMesgQueue *)D_8014EC80;
         D_8014C1D0[i].list.t.type = M_GFXTASK;
         D_8014C1D0[i].list.t.flags = 0;
-        D_8014C1D0[i].list.t.ucode_boot = (u64 *)D_800E7AA0;
-        D_8014C1D0[i].list.t.ucode_boot_size = D_800E7B70 - D_800E7AA0;
+        D_8014C1D0[i].list.t.ucode_boot = (u64 *)rspbootTextStart;
+        D_8014C1D0[i].list.t.ucode_boot_size = (u8 *)rspbootTextEnd - (u8 *)rspbootTextStart;
         D_8014C1D0[i].list.t.ucode_size = SP_UCODE_SIZE;
         D_8014C1D0[i].list.t.ucode_data_size = SP_UCODE_DATA_SIZE;
         D_8014C1D0[i].list.t.dram_stack = (u64 *)D_8014CD80;
         D_8014C1D0[i].list.t.dram_stack_size = SP_DRAM_STACK_SIZE8;
         D_8014C1D0[i].list.t.output_buff = (u64 *)D_80138E40;
-        D_8014C1D0[i].list.t.output_buff_size = (u64 *)D_80140E40; /* end of the buffer */
+        D_8014C1D0[i].list.t.output_buff_size = (u64 *)(D_80138E40 + 0x8000); /* end of the buffer */
         D_8014C1D0[i].list.t.yield_data_ptr = (u64 *)D_80143850;
         D_8014C1D0[i].list.t.yield_data_size = OS_YIELD_DATA_SIZE;
         D_8014C1D0[i].msgQ = (OSMesgQueue *)D_8014EC80;
@@ -143,9 +139,9 @@ void Gfx_StartEventThread(void) {
     D_8010A220 = &D_8014C1D0[0];
 }
 
-extern u32 D_80138D30;
-extern u32 D_800F1CB0;
-extern s32 *D_8014C6C8;
+extern u32 nuGfxCfbCounter;
+extern u32 nuGfxCfbNum;
+extern s32 *nuGfxCfb;
 
 /* Queues an RSP graphics task for dl (ucode pair ucode); flag bit 0 also flips to the next frame buffer. */
 void Gfx_SendTask(Gfx *dl, s32 size, s32 ucode, u32 flags) {
@@ -161,7 +157,7 @@ void Gfx_SendTask(Gfx *dl, s32 size, s32 ucode, u32 flags) {
     t->list.t.ucode = (u64 *)D_80141690[ucode * 2];
     t->list.t.ucode_data = (u64 *)D_80141690[ucode * 2 + 1];
     t->flags = flags & 0xFFFF;
-    t->framebuffer = (void *)D_8014C648;
+    t->framebuffer = (void *)nuGfxCfb_ptr;
     f = D_800F1CBC;
     if (f & 4) {
         D_800F1CBC = f ^ 4;
@@ -169,10 +165,10 @@ void Gfx_SendTask(Gfx *dl, s32 size, s32 ucode, u32 flags) {
     }
     D_800F1CBC = flags;
     if (flags & 1) {
-        next = (D_80138D30 + 1) % D_800F1CB0;
+        next = (nuGfxCfbCounter + 1) % nuGfxCfbNum;
         D_8010A220->msg = &D_8010A226;
-        D_80138D30 = next;
-        D_8014C648 = D_8014C6C8[next];
+        nuGfxCfbCounter = next;
+        nuGfxCfb_ptr = nuGfxCfb[next];
     } else {
         D_8010A220->msg = &D_8010A224;
     }
@@ -180,7 +176,7 @@ void Gfx_SendTask(Gfx *dl, s32 size, s32 ucode, u32 flags) {
     nuGfxTaskSpool++;
     osSetIntMask(mask);
     osWritebackDCacheAll();
-    osSendMesg(&D_8014D33C, D_8010A220, 1);
+    osSendMesg(&nusched.graphicsRequestMQ, D_8010A220, 1);
     D_8010A220 = D_8010A220->next;
 }
 
@@ -213,7 +209,7 @@ s32 Gfx_Init(void) {
     t->list.t.ucode = D_80141690[0];
     t->list.t.ucode_data = D_80141690[1];
     t->flags = 0;
-    t->framebuffer = (void *)D_8014C648;
+    t->framebuffer = (void *)nuGfxCfb_ptr;
     if (f & 4) {
         D_800F1CBC = f ^ 4;
         t->list.t.flags |= OS_TASK_DP_WAIT;
@@ -224,7 +220,7 @@ s32 Gfx_Init(void) {
     nuGfxTaskSpool++;
     osSetIntMask(mask);
     osWritebackDCacheAll();
-    osSendMesg(&D_8014D33C, D_8010A220, 1);
+    osSendMesg(&nusched.graphicsRequestMQ, D_8010A220, 1);
     D_8010A220 = D_8010A220->next;
     nuGfxTaskAllEndWait();
     return 1;

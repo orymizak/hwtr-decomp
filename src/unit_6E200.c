@@ -1,15 +1,13 @@
 #include "common.h"
 #include "ultra64.h"
 #include "PR/sched.h"
+#include "nusys.h"
 #include "include_asm.h"
 extern OSScTask gAudioTask; /* audio RSP task */
-extern u8 D_8014D304[];
 extern u8 gAudioTaskFrame;
 extern void (*gAudioTaskCallback)(s32, u8);
 s32 Snd_Init(s32);
 s32 Snd_SetTaskHooks(void *);
-extern u8 D_800E7AA0;
-extern u8 D_800E7B70;
 extern s8 gAudioTaskEnabled;
 extern u8 gAudioTaskHooks;
 extern void *D_80138AD0;
@@ -22,12 +20,12 @@ extern u8 D_80144450;
 extern OSMesgQueue D_80145528; /* scheduler events for audio */
 
 void AudioTask_Init(s32 arg0) {
-    u8 *start = &D_800E7AA0;
+    u8 *start = (u8 *)rspbootTextStart;
 
     gAudioTaskEnabled = 1;
     gAudioTask.msgQ = &D_80134780;
     gAudioTask.list.t.type = M_AUDTASK;
-    gAudioTask.list.t.ucode_boot_size = &D_800E7B70 - start;
+    gAudioTask.list.t.ucode_boot_size = (u8 *)rspbootTextEnd - start;
     gAudioTask.msg = NULL;
     gAudioTask.list.t.ucode_boot = (u64 *)start;
     gAudioTask.list.t.ucode_data_size = SP_UCODE_DATA_SIZE;
@@ -70,7 +68,7 @@ void AudioTask_Run(u32 *a) {
         gAudioTask.list.t.data_size = a[1];
         gAudioTask.list.t.ucode = (u64 *)a[2];
         gAudioTask.list.t.ucode_data = (u64 *)a[3];
-        osSendMesg((OSMesgQueue *)D_8014D304, &gAudioTask, OS_MESG_BLOCK);
+        osSendMesg(&nusched.audioRequestMQ, &gAudioTask, OS_MESG_BLOCK);
         osRecvMesg(&D_80134780, NULL, OS_MESG_BLOCK);
     }
     if (gAudioTaskCallback != 0 && gAudioTaskFrame != 0) {

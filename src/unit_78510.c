@@ -1,10 +1,8 @@
 #include "common.h"
 #include "include_asm.h"
 typedef struct { u8 jis; u8 n64; } JisT_;
-extern JisT_ D_800FB260[];
-s32 nuSiSendMesg(s32,s32);
-
-
+extern JisT_ nuContPakJisN64Table[];
+s32 nuSiSendMesg(s32, s32);
 
 void nuContQueryRead(void) {
     nuSiSendMesg(0x103, 0);
@@ -41,13 +39,13 @@ void nuContPakJisToN64(u8 *src, u8 *dest, u32 len) {
                 *dest = c - 0x61;
             }
         } else {
-            for (i = 0; D_800FB260[i].n64 != 0; i++) {
-                if (D_800FB260[i].jis == c) {
-                    *dest = D_800FB260[i].n64;
+            for (i = 0; nuContPakJisN64Table[i].n64 != 0; i++) {
+                if (nuContPakJisN64Table[i].jis == c) {
+                    *dest = nuContPakJisN64Table[i].n64;
                     break;
                 }
             }
-            if (D_800FB260[i].n64 == 0) {
+            if (nuContPakJisN64Table[i].n64 == 0) {
                 *dest = 0xF;
             }
         }
@@ -80,13 +78,13 @@ void nuContPakN64ToJis(u8 *src, u8 *dest, u32 len) {
             *dest = c + 0x3A;
             dest[1] = 0xDF;
         } else {
-            for (i = 0; D_800FB260[i].n64 != 0; i++) {
-                if (D_800FB260[i].n64 == c) {
-                    *dest = D_800FB260[i].jis;
+            for (i = 0; nuContPakJisN64Table[i].n64 != 0; i++) {
+                if (nuContPakJisN64Table[i].n64 == c) {
+                    *dest = nuContPakJisN64Table[i].jis;
                     break;
                 }
             }
-            if (D_800FB260[i].n64 == 0) {
+            if (nuContPakJisN64Table[i].n64 == 0) {
                 *dest = 0xF;
             }
         }

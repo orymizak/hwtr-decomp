@@ -13,48 +13,46 @@ typedef struct {
 } AudClient; /* size = 0x58 */
 typedef struct { void *data; u32 size; void *ucode; void *ucode_data; } AudInfoT_;
 void *SndHeap_Alloc(s32 size);
-extern AudClient *D_801279D4;
+extern AudClient *gAudClient;
 
-extern OSSched *D_801279D0;
+extern OSSched *gAudSched;
 
 void Snd_SetScheduler(OSSched *sc) {
-    D_801279D0 = sc;
+    gAudSched = sc;
 }
 
 void AudClient_Init(void) {
     AudClient *c;
 
     c = SndHeap_Alloc(sizeof(AudClient));
-    D_801279D4 = c;
+    gAudClient = c;
     osCreateMesgQueue(&c->msgQ, c->msgBuf, 4);
-    osCreateMesgQueue(&D_801279D4->taskMsgQ, D_801279D4->taskMsgBuf, 4);
-    osScAddClient(D_801279D0, &D_801279D4->client, &D_801279D4->msgQ);
+    osCreateMesgQueue(&gAudClient->taskMsgQ, gAudClient->taskMsgBuf, 4);
+    osScAddClient(gAudSched, &gAudClient->client, &gAudClient->msgQ);
 }
 
 void AudClient_WaitRetrace(void) {
     s16 *msg;
 
     do {
-        osRecvMesg(&D_801279D4->msgQ, (OSMesg *)&msg, OS_MESG_BLOCK);
-        osRecvMesg(&D_801279D4->msgQ, NULL, OS_MESG_NOBLOCK);
+        osRecvMesg(&gAudClient->msgQ, (OSMesg *)&msg, OS_MESG_BLOCK);
+        osRecvMesg(&gAudClient->msgQ, NULL, OS_MESG_NOBLOCK);
     } while (*msg != OS_SC_RETRACE_MSG);
 }
 
-extern u8 D_800E7AA0[];
-extern u8 D_800E7B70[];
 void AudClient_RunTask(AudInfoT_ *a) {
     OSScTask t;
     u8 msg[0x20];
 
     t.next = 0;
-    t.msgQ = &D_801279D4->taskMsgQ;
+    t.msgQ = &gAudClient->taskMsgQ;
     t.msg = msg;
     t.flags = OS_SC_NEEDS_RSP;
     t.list.t.data_ptr = a->data;
     t.list.t.data_size = a->size;
     t.list.t.type = M_AUDTASK;
-    t.list.t.ucode_boot = D_800E7AA0;
-    t.list.t.ucode_boot_size = D_800E7B70 - D_800E7AA0;
+    t.list.t.ucode_boot = (u64 *)rspbootTextStart;
+    t.list.t.ucode_boot_size = (u8 *)rspbootTextEnd - (u8 *)rspbootTextStart;
     t.list.t.flags = 0;
     t.list.t.ucode = a->ucode;
     t.list.t.ucode_data = a->ucode_data;
@@ -66,6 +64,6 @@ void AudClient_RunTask(AudInfoT_ *a) {
     t.list.t.output_buff_size = NULL;
     t.list.t.yield_data_ptr = NULL;
     t.list.t.yield_data_size = 0;
-    osSendMesg(osScGetCmdQ(D_801279D0), &t, OS_MESG_BLOCK);
-    osRecvMesg(&D_801279D4->taskMsgQ, NULL, OS_MESG_BLOCK);
+    osSendMesg(osScGetCmdQ(gAudSched), &t, OS_MESG_BLOCK);
+    osRecvMesg(&gAudClient->taskMsgQ, NULL, OS_MESG_BLOCK);
 }

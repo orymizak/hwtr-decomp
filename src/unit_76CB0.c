@@ -2,26 +2,25 @@
 #include "ultra64.h"
 #include "include_asm.h"
 
-
-
-extern u32 *D_8014C6C8;
-extern u32 D_800F1CB0;
-extern u32 D_80138D30;
-extern u32 D_8014C648;
+extern u32 *nuGfxCfb;
+extern u32 nuGfxCfbNum;
+extern u32 nuGfxCfbCounter;
+extern u32 nuGfxCfb_ptr;
 void nuGfxRetraceWait(s32);
 void nuScSetFrameBufferNum(u8);
+
 void nuGfxSetCfb(u32 *fb, u32 num) {
     u32 i;
 
-    D_8014C6C8 = fb;
-    D_800F1CB0 = num;
-    D_80138D30 = 0;
-    D_8014C648 = fb[0];
+    nuGfxCfb = fb;
+    nuGfxCfbNum = num;
+    nuGfxCfbCounter = 0;
+    nuGfxCfb_ptr = fb[0];
     nuGfxRetraceWait(1);
     nuScSetFrameBufferNum(num);
     if (num > 1) {
         for (i = 0; i < num - 1; i++) {
-            if (D_8014C6C8[i] != D_8014C6C8[i + 1]) {
+            if (nuGfxCfb[i] != nuGfxCfb[i + 1]) {
                 break;
             }
         }
@@ -29,9 +28,9 @@ void nuGfxSetCfb(u32 *fb, u32 num) {
             nuScSetFrameBufferNum(1);
         } else {
             for (i = 0; i < num; i++) {
-                if (osViGetCurrentFramebuffer() != D_8014C6C8[i]) {
-                    D_80138D30 = i;
-                    D_8014C648 = D_8014C6C8[i];
+                if (osViGetCurrentFramebuffer() != (void *)nuGfxCfb[i]) {
+                    nuGfxCfbCounter = i;
+                    nuGfxCfb_ptr = nuGfxCfb[i];
                     break;
                 }
             }

@@ -13,4 +13,3 @@ src/unit_6E610.c	register u8 ff asm("$5");
 src/unit_6E610.c	register s32 rate asm("$4");
 src/unit_6E610.c	register s32 v7f asm("$3");
 src/unit_6E610.c	register void *wb asm("$3");
-src/unit_72FB0.c	asm("nop");
