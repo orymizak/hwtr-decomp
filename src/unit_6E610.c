@@ -1,200 +1,115 @@
 #include "common.h"
-#include "ultra64.h"
+#include "snd.h"
 #include "include_asm.h"
-/* Voice groups for Snd_FadeOutAll (bit mask). */
-#define SND_GROUP_SFX 1 /* voices playing a bank sound effect (unk78 != NULL) */
-#define SND_GROUP_SEQ 2 /* voices owned by the music sequencer */
-#define SND_MUSIC_VOICES 4 /* voices 0-3 are reserved for music */
 
-/* Sound bank (sfx) loaded with Snd_LoadSfxBank. */
-typedef struct { u8 p0[8]; s32 unk8; u8 pC[4]; s32 unk10; s32 unk14; struct { s32 a; s32 b; } entries[1]; } SndBank;
-/* Sequence (song) played by a music voice. */
-typedef struct { u8 p0[8]; s32 unk8; u8 pC[0xC]; u8 *unk18; u8 *unk1C; s32 unk20; } SndSeq;
-/* Driver voice (0x13C): voices 0-3 play music sequences (unk74), the rest sound effects
-   from a bank (unk78). unk44 is the handle returned to the game. */
+/* Asynchronous command queued from the game thread to Snd_Update. */
 typedef struct {
-    /* 0x00 */ u32 unk0;
-    /* 0x04 */ s32 unk4;
-    /* 0x08 */ s32 unk8;
-    /* 0x0C */ s32 unkC;  /* also seen as u32 */
-    /* 0x10 */ s32 unk10;
-    /* 0x14 */ s32 unk14;
-    /* 0x18 */ s32 unk18;
-    /* 0x1C */ s32 unk1C;
-    /* 0x20 */ f32 unk20;
-    /* 0x24 */ f32 unk24;
-    /* 0x28 */ f32 unk28;
-    /* 0x2C */ f32 unk2C;
-    /* 0x30 */ f32 unk30;
-    /* 0x34 */ u8* unk34;  /* pitch curve stream */
-    /* 0x38 */ u8* unk38;  /* also seen as s32 */
-    /* 0x3C */ u32 unk3C;  /* also seen as s32 */
-    /* 0x40 */ u32 unk40;  /* also seen as s32 */
-    /* 0x44 */ s32 unk44;
-    /* 0x48 */ s32 unk48;
-    /* 0x4C */ f32 unk4C;
-    /* 0x50 */ f32 unk50;
-    /* 0x54 */ u32 unk54;  /* also seen as s32 */
-    /* 0x58 */ f32 unk58;
-    /* 0x5C */ f32 unk5C;
-    /* 0x60 */ f32 unk60;
-    /* 0x64 */ u32 unk64;  /* also seen as s32 */
-    /* 0x68 */ f32 unk68;
-    /* 0x6C */ f32 unk6C;
-    /* 0x70 */ f32 unk70;
-    /* 0x74 */ SndSeq* unk74;  /* also seen as SndSeq*, s32 */
-    /* 0x78 */ SndBank* unk78;  /* also seen as s32, void* */
-    /* 0x7C */ s32 unk7C;
-    /* 0x80 */ s32 unk80;
-    /* 0x84 */ u8* unk84;  /* also seen as s32 */
-    /* 0x88 */ u8* unk88;  /* pitch curve base */
-    /* 0x8C */ u8* unk8C;  /* volume curve base */
-    /* 0x90 */ f32 unk90;
-    /* 0x94 */ s32 unk94;
-    /* 0x98 */ s16 unk98;
-    /* 0x9A */ u16 unk9A;
-    /* 0x9C */ u16 unk9C;  /* also seen as s16 */
-    /* 0x9E */ s16 unk9E;
-    /* 0xA0 */ u16 unkA0;
-    /* 0xA2 */ u16 unkA2;
-    /* 0xA4 */ u16 unkA4;
-    /* 0xA6 */ s16 unkA6;
-    /* 0xA8 */ u16 unkA8;
-    /* 0xAA */ u16 unkAA;
-    /* 0xAC */ u16 unkAC;  /* also seen as s16 */
-    /* 0xAE */ u16 unkAE;
-    /* 0xB0 */ s16 unkB0;
-    /* 0xB2 */ u16 unkB2;  /* also seen as s16 */
-    /* 0xB4 */ u16 unkB4;  /* also seen as s16 */
-    /* 0xB6 */ u8 unkB6;
-    /* 0xB7 */ u8 unkB7;
-    /* 0xB8 */ u8 unkB8;
-    /* 0xB9 */ u8 unkB9;
-    /* 0xBA */ u8 unkBA;
-    /* 0xBB */ u8 unkBB;
-    /* 0xBC */ u8 unkBC;
-    /* 0xBD */ u8 unkBD;
-    /* 0xBE */ u8 unkBE;
-    /* 0xBF */ u8 unkBF;
-    /* 0xC0 */ u8 unkC0;
-    /* 0xC1 */ u8 unkC1;
-    /* 0xC2 */ u8 unkC2;
-    /* 0xC3 */ u8 unkC3;
-    /* 0xC4 */ u8 unkC4;
-    /* 0xC5 */ u8 unkC5;
-    /* 0xC6 */ u8 unkC6;
-    /* 0xC7 */ u8 unkC7;
-    /* 0xC8 */ u8 unkC8;
-    /* 0xC9 */ u8 unkC9;
-    /* 0xCA */ u8 unkCA;
-    /* 0xCB */ u8 unkCB;
-    /* 0xCC */ u8 unkCC;
-    /* 0xCD */ u8 unkCD;
-    /* 0xCE */ u8 unkCE;
-    /* 0xCF */ u8 unkCF;
-    /* 0xD0 */ u8 unkD0;
-    /* 0xD1 */ s8 unkD1;
-    /* 0xD2 */ u8 unkD2;
-    /* 0xD3 */ u8 unkD3;
-    /* 0xD4 */ u8 unkD4;
-    /* 0xD5 */ u8 unkD5;
-    /* 0xD6 */ u8 unkD6;
-    /* 0xD7 */ u8 unkD7;
-    /* 0xD8 */ u8 unkD8;
-    /* 0xD9 */ u8 unkD9;
-    /* 0xDA */ u8 unkDA;
-    /* 0xDB */ u8 unkDB;
-    /* 0xDC */ f32 unkDC;
-    /* 0xE0 */ u8* unkE0[4];
-    /* 0xF0 */ s32 unkF0[4];
-    /* 0x100 */ s32 unk100[4];
-    /* 0x110 */ u16 unk110[4];
-    /* 0x118 */ u16 unk118[4];
-    /* 0x120 */ u8 unk120[4];
-    /* 0x124 */ u8 unk124[4];
-    /* 0x128 */ f32 unk128[4];
-    /* 0x138 */ u8 p138[0x4];
-} SndVoice; /* size = 0x13C */
+    /* 0x00 */ u8 type; /* 0 = pause, 1 = resume, 2 = select FX preset */
+    /* 0x01 */ u8 pad[3];
+    /* 0x04 */ s32 arg;
+} SndMsg; /* size = 0x8 */
 
-    /* Sequence player handle (fields still unidentified). */
-typedef struct { u8 p0[4]; s32 unk4; u8 p8[8]; s32 unk10; } SeqPl6_;
-/* Sequence channel as seen by the command handlers (fields still unidentified). */
-typedef struct { u8 p0[0x7C]; s32 unk7C; } SeqY2_;
-extern s32 gSndFrameRate;
-extern SndVoice *gSndSfxVoices;
-extern s32 gSndNextHandle;
-void SndVoice_Reset(SndVoice *v);
-typedef struct { u8 b[8]; } AudMsgE_;
-void Snd_MemMove(void *dst, void *src, s32 n);
-s32 SndMsg_Post(AudMsgE_ *msg);
-extern s32 gSndNumVoices;
-typedef struct { s32 unk0; s32 unk4; } Entry_;
-extern s32 gSndFxPreset;
-void Snd_Resume(s32 arg);
-typedef struct { u8 type; u8 pad[3]; s32 arg; } AudMsg_;
+/* Header fields of each reverb preset table in gSndFxPresets. */
+typedef struct {
+    /* 0x00 */ s32 sections;
+    /* 0x04 */ s32 length;
+} SndFxPreset;
+
+/* Scratch allocations shared across reverb preset switches (0x18). */
+typedef struct {
+    /* 0x00 */ ALDelay *delay;
+    /* 0x04 */ s16 *base;
+    /* 0x08 */ ALResampler *resampler;
+    /* 0x0C */ RESAMPLE_STATE *resampleState;
+    /* 0x10 */ ALLowPass *lowpass;
+    /* 0x14 */ POLEF_STATE *lowpassState;
+} SndFxPool; /* size = 0x18 */
+
+typedef u8 *(*SndSeqCmdFunc)(SndVoice *, u8 *);
+
+extern s32 osTvType;
+extern N_ALSynth *n_alGlobals;
+extern N_ALSynth *gSndFxSyn;
+extern SndFxPool gSndFxPool;
+extern s32 gSndFxBigRoomParams[];
 extern s32 gSndFxPresetCount;
-extern u8 gSndFxPresets;
-s32 SndVoice_PlaySfx(SndBank *b, s32 idx, s32 a2, s32 a3, s32 prio);
-typedef struct { s32 a; s32 b; } Ent89_;
-typedef struct { s32 n; u8 p4[8]; s32 flags; s32 unk10; s32 unk14; Ent89_ e[1]; } Bank89_;
-void SndFx_Alloc();
-extern void *gSndVoices;
-extern u8 D_800FACF8;
-extern s32 n_alGlobals;
-extern void *n_syn;
-/* Local mirror of the n_audio synthesizer types (n_audio.h), used by the game's own copy of
-   n_alSynNew. Sizes: ALParam 0x1C, N_PVoice 0x8C, N_ALAuxBus 0x44, N_ALMainBus 0x14. */
-typedef struct SndParam { struct SndParam *next; u8 p4[0x18]; } SndParam;
-typedef struct { u8 node[8]; s32 vvoice; u8 pC[0x80]; } SndPVoice;
-typedef struct { u8 p0[0x14]; s32 sourceCount; s32 maxSources; SndPVoice **sources; s32 fx; s32 unk24[8]; } SndAuxBus;
-typedef struct { u8 p0[4]; void *pull; } SndMainBus;
-typedef struct { s32 next; s32 prev; } SndLink;
-typedef struct {
-    /* 0x00 */ s32 head;
-    /* 0x04 */ SndLink pFreeList;
-    /* 0x0C */ SndLink pAllocList;
-    /* 0x14 */ SndLink pLameList;
-    /* 0x1C */ s32 paramSamples;
-    /* 0x20 */ s32 curSamples;
-    /* 0x24 */ s32 dma;
-    /* 0x28 */ void *heap;
-    /* 0x2C */ SndParam *paramList;
-    /* 0x30 */ SndMainBus *mainBus;
-    /* 0x34 */ SndAuxBus *auxBus;
-    /* 0x38 */ s32 numPVoices;
-    /* 0x3C */ u8 p3C[4];
-    /* 0x40 */ s32 outputRate;
-    /* 0x44 */ s32 maxOutSamples;
-    /* 0x48 */ s32 outBuf;
-    /* 0x4C */ s32 maxAuxBusses;
-} SndSynth; /* N_ALSynth */
-/* ALSynConfig */
-typedef struct { u8 p0[4]; s32 maxPVoices; s32 maxUpdates; u8 pC[4]; s32 dmaproc; void *heap; s32 outputRate; u8 fxType; u8 p1D[3]; void *params; } SndSynConfig;
-void SndSyn_New(SndSynConfig *c);
-extern s32 D_8014C6D0;
-extern s32 gSndSeqFxControl;
-void SndWave_Relocate();
-extern s32 gSndDefWaveBank;
+extern SndFxPreset *gSndFxPresets[];
+extern SndSeqCmdFunc gSndSeqCmds[];
 
-extern s16 D_8012794C;
-extern s16 D_8012794E;
-s32 SndSong_Start();
-extern void *gSndCurWaveBank;
-extern s32 gSndSfxBank;
-extern s32 gSndSfxBankOnce;
-extern s32 gSndTaskHooks;
-extern s32 gSndMarkerCallback;
-s32 SndHeap_Alloc(s32);
+extern ALPlayer gSndPlayer;
+extern s32 gSndNumVoices;
+extern N_ALVoice *gSndPVoices;
+extern SndVoice *gSndVoices;
+extern SndVoice *gSndSfxVoices;
+extern s32 gSndFrameRate;
+extern s32 gSndTickUsec;
+extern s16 gSndMasterSfxVol;
+extern s16 gSndMasterSongVol;
+extern s32 gSndNextHandle;
+extern s32 gSndRandSeed;
+extern SndWaveBank *gSndCurWaveBank;
+extern SndWaveBank *gSndDefWaveBank;
+extern s32 gSndSeqFxControl;
+extern s32 gSndFxPreset;
+extern SndBank *gSndSfxBank;
+extern SndBank *gSndSfxBankOnce;
+extern void (*gSndMarkerCallback)(s32, u8);
 extern s32 gSndMsgRead;
 extern s32 gSndMsgWrite;
 extern s32 gSndMsgCount;
-extern s32 gSndMsgQueue;
-s32 n_alSynStartVoice(s32, s32);
-s32 n_alSynStopVoice(s32);
-extern s32 gSndPVoices;
-extern s32 gSndTickUsec;
-extern s32 gSndRandSeed;
-extern f64 D_801016A0;
+extern SndMsg *gSndMsgQueue;
+extern void *gSndTaskHooks;
+extern void *gSndDiskRomHandle;
+extern u32 gSndControlFlag;
+
+/* External sound manager / heap / libultra helpers */
+void SndHeap_Init(u8 *heap, s32 len);
+void *SndHeap_Alloc(s32 size);
+void SndHeap_GetUsed(void);
+void Snd_SetScheduler(void *sched);
+void Snd_CreateManager(SndConfig *c, s32 rate, s32 fx);
+void Snd_MemMove(void *dst, void *src, s32 n);
+void osWritebackDCacheAll(void);
+f32 sinf(f32 x);
+
+/* Forward declarations */
+void Snd_SetMasterVolume(s32 flags, s16 vol);
+void Snd_LoadWaveBank(SndWaveBank *wb, s32 table);
+void Snd_LoadSfxBank(u8 *base);
+void Snd_Resume(s32 handle);
+void SndMsg_InitQueue(s32 n);
+s32 SndMsg_Post(SndMsg *msg);
+s32 Snd_Update(void);
+void SndVoice_ProcessEvents(SndVoice *s, s32 idx);
+void SndVoice_KeyOn(SndVoice *c, s32 i);
+void SndVoice_UpdateVolPan(SndVoice *v, s32 i);
+void SndVoice_UpdatePitch(SndVoice *v, s32 i, f32 bend);
+void SndEnv_Start(SndVoice *s);
+void SndEnv_Update(SndVoice *s);
+void SndAutoPan_Reset(SndVoice *c);
+void SndAutoPan_Update(SndVoice *s);
+f32 SndTrill_Update(SndVoice *c);
+f32 SndVibrato_Update(SndVoice *c);
+void SndVolCurve_Update(SndVoice *s);
+void SndPitchCurve_Update(SndVoice *s);
+f32 Snd_Exp2(f32 x);
+void SndWave_Relocate(u8 *base, s32 table);
+s32 Snd_Random(s32 range);
+void SndVoice_Reset(SndVoice *voice);
+s32 SndVoice_Alloc(SndSeq *seq, s32 idx);
+void Snd_RelocatePtrs(void *ptr, void *base, s32 count);
+s32 SndVoice_Setup(SndVoice *v, SndBank *b, s32 idx, s32 vol, s32 pan, s32 prio);
+s32 SndVoice_PlaySfx(SndBank *b, s32 idx, s32 vol, s32 pan, s32 prio);
+s32 SndSong_Start(SndSeq *song);
+void SndVoice_SetFlags(s32 id, s32 mask, s32 bits);
+void SndSyn_New(ALSynConfig *c);
+ALFx *SndFx_Create(s16 bus, ALSynConfig *c, ALHeap *hp);
+void SndFx_Alloc(ALFx **rp, ALSynConfig *c, ALHeap *hp);
+void SndFx_SetParams(s32 *param);
+void SndFx_UseCustomConfig(ALSynConfig *c);
+s32 SndFx_MaxSections(void);
+s32 SndFx_MaxLength(void);
+s32 SndFx_SelectPreset(s32 preset);
 
 /* Sets ADSR envelope preset parameters */
 u8 *SndCmd_SetEnvelopePreset(SndVoice *s, u8 *p) {
@@ -210,130 +125,107 @@ u8 *SndCmd_SetEnvelopePreset(SndVoice *s, u8 *p) {
         n |= (r = *p++);
     }
     r = n * 7;
-    if ((n = *(u8 *)(r + (s32)s->unk74->unk18)) != 0) {
-        e = (u8 *)(r + (s32)s->unk74->unk18);
+    if ((n = *(u8 *)(r + (s32)s->song->envelopes)) != 0) {
+        e = (u8 *)(r + (s32)s->song->envelopes);
     } else {
-        e = (u8 *)(r + (s32)s->unk74->unk18);
+        e = (u8 *)(r + (s32)s->song->envelopes);
         n = 1;
     }
-    s->unkBF = n;
-    s->unk64 = 1024 / n;
-    s->unkC0 = e[1];
+    s->envSpeed = n;
+    s->envSpeedCalc = 1024 / n;
+    s->envInitVol = e[1];
     n = e[2];
-    s->unkC6 = n;
+    s->envAttackSpeed = n;
     c = e[3];
-    s->unk58 = (1.0 / (f32)n) * (f32)(c - s->unkC0);
-    s->unkC1 = c;
+    s->envAttackCalc = (1.0 / (f32)n) * (f32)(c - s->envInitVol);
+    s->envMaxVol = c;
     n = e[4];
-    s->unkC7 = n;
+    s->envDecaySpeed = n;
     c = e[5];
-    s->unk5C = (1.0 / (f32)n) * (f32)(c - s->unkC1);
-    s->unkC2 = c;
+    s->envDecayCalc = (1.0 / (f32)n) * (f32)(c - s->envMaxVol);
+    s->envSustainVol = c;
     n = e[6];
-    s->unkC8 = n;
-    s->unk60 = 1.0 / (f32)n;
+    s->envReleaseSpeed = n;
+    s->envReleaseCalc = 1.0 / (f32)n;
     return p;
 }
 
-typedef struct { s32 unk0; s32 unk4; s32 unk8; s32 unkC; s32 unk10; s32 unk14; s32 unk18; s32 unk1C; s32 unk20; s32 unk24; u8 p28[0x18]; s32 unk40; } AudCfgB_;
-typedef struct { u16 a; u16 b; u8 c; } AudMsgB_;
-typedef struct { s32 unk0; u8 p4[0x40]; s32 unk44; } Seq12_;
-extern s32 osTvType;
-extern s32 gSndDiskRomHandle;
-extern s32 gSndControlFlag;
-extern s32 D_80127920;
-extern s32 *D_80127924;
-extern void *D_80127928;
-void SndHeap_Init(s32, s32);
-void Snd_SetScheduler(s32);
-void SndMsg_InitQueue(s32 arg0);
-void Snd_LoadWaveBank(s32 arg0);
-void Snd_LoadSfxBank(u8 *base);
-void Snd_CreateManager(void *, s32, s32);
-void Snd_SetMasterVolume(s32 arg0, s16 arg1);
-void n_alSynAddPlayer(void *);
-void n_alSynAllocVoice(s32, void *);
-void SndHeap_GetUsed(void);
-s32 Snd_Update(void);
-
-/* Starts the sound driver: voices (4 music + c->unk4 sfx), message queue, banks and the
+/* Starts the sound driver: voices (4 music + c->channels sfx), message queue, banks and the
  * synthesizer player; ticks at the TV frame rate. */
-void Snd_Init(AudCfgB_ *c) {
+void Snd_Init(SndConfig *c) {
     s32 i;
-    AudMsgB_ msg;
-    s32 *q;
+    ALVoiceConfig vc;
+    ALPlayer *q;
 
-    gSndDiskRomHandle = c->unk40;
-    gSndControlFlag = c->unk0;
-    gSndNumVoices = c->unk4 + SND_MUSIC_VOICES;
+    gSndDiskRomHandle = c->diskromHandle;
+    gSndControlFlag = c->controlFlag;
+    gSndNumVoices = c->channels + SND_MUSIC_VOICES;
     if (osTvType == OS_TV_PAL) {
         gSndFrameRate = 50;
     } else {
         gSndFrameRate = 60;
     }
     gSndTickUsec = 1000000 / gSndFrameRate; /* microseconds per audio tick */
-    SndHeap_Init(c->unk10, c->unk14);
-    Snd_SetScheduler(c->unk8);
-    gSndPVoices = SndHeap_Alloc((gSndNumVoices - SND_MUSIC_VOICES) * 0x1C);
-    gSndVoices = (void *)SndHeap_Alloc(gSndNumVoices * sizeof(SndVoice));
-    gSndSfxVoices = (SndVoice *)&((SndVoice *)gSndVoices)[SND_MUSIC_VOICES];
-    SndMsg_InitQueue(c->unk24);
-    gSndCurWaveBank = 0;
-    gSndDefWaveBank = 0;
-    if (c->unk18 != 0 && c->unk1C != 0) {
-        ((void (*)(s32, s32))Snd_LoadWaveBank)(c->unk18, c->unk1C);
+    SndHeap_Init(c->heap, c->heapLength);
+    Snd_SetScheduler(c->sched);
+    gSndPVoices = (N_ALVoice *)SndHeap_Alloc((gSndNumVoices - SND_MUSIC_VOICES) * sizeof(N_ALVoice));
+    gSndVoices = (SndVoice *)SndHeap_Alloc(gSndNumVoices * sizeof(SndVoice));
+    gSndSfxVoices = &gSndVoices[SND_MUSIC_VOICES];
+    SndMsg_InitQueue(c->fifoLength);
+    gSndCurWaveBank = NULL;
+    gSndDefWaveBank = NULL;
+    if (c->ptr != NULL && c->wbk != NULL) {
+        Snd_LoadWaveBank((SndWaveBank *)c->ptr, (s32)c->wbk);
     }
-    gSndSfxBankOnce = 0;
-    gSndSfxBank = 0;
-    if (c->unk20 != 0) {
-        Snd_LoadSfxBank((u8 *)c->unk20);
+    gSndSfxBankOnce = NULL;
+    gSndSfxBank = NULL;
+    if (c->defaultFxbank != NULL) {
+        Snd_LoadSfxBank((u8 *)c->defaultFxbank);
     }
-    gSndMarkerCallback = 0;
+    gSndMarkerCallback = NULL;
     gSndFxPreset = 2;
     Snd_CreateManager(c, gSndFrameRate, 2);
-    Snd_SetMasterVolume(3, 0x7FFF);
+    Snd_SetMasterVolume(SND_GROUP_SFX | SND_GROUP_SEQ, 0x7FFF);
     gSndNextHandle = 1;
     gSndRandSeed = 0x12345678;
-    q = &D_80127920;
-    *q = 0;
-    D_80127928 = Snd_Update;
-    D_80127924 = q;
+    q = &gSndPlayer;
+    q->next = NULL;
+    gSndPlayer.handler = (ALVoiceHandler)Snd_Update;
+    gSndPlayer.clientData = q;
     n_alSynAddPlayer(q);
     for (i = 0; i < gSndNumVoices; i++) {
-        ((SndVoice *)gSndVoices)[i].unkC9 = 0;
-        SndVoice_Reset((SndVoice *)&((SndVoice *)gSndVoices)[i]);
-        msg.c = 0;
-        msg.a = c->unkC;
-        msg.b = 0;
-        if (i >= 4) {
-            n_alSynAllocVoice(gSndPVoices + (i - 4) * 0x1C, &msg);
+        gSndVoices[i].playing = 0;
+        SndVoice_Reset(&gSndVoices[i]);
+        vc.unityPitch = 0;
+        vc.priority = c->threadPriority;
+        vc.fxBus = 0;
+        if (i >= SND_MUSIC_VOICES) {
+            n_alSynAllocVoice(&gSndPVoices[i - SND_MUSIC_VOICES], &vc);
         }
     }
     SndHeap_GetUsed();
 }
 
-void Snd_SetMasterVolume(s32 arg0, s16 arg1) {
-    if (arg0 & 1) {
-        D_8012794C = arg1;
+void Snd_SetMasterVolume(s32 flags, s16 vol) {
+    if (flags & SND_GROUP_SFX) {
+        gSndMasterSfxVol = vol;
     }
-    if (arg0 & 2) {
-        D_8012794E = arg1;
+    if (flags & SND_GROUP_SEQ) {
+        gSndMasterSongVol = vol;
     }
 }
 
-s32 Snd_PlaySong(void) {
+s32 Snd_PlaySong(SndSeq *song) {
     s32 h;
 
-    h = SndSong_Start();
+    h = SndSong_Start(song);
     Snd_Resume(h);
     return h;
 }
 
-extern s32 (*gSndSeqCmds[])(SndVoice *, u8 *);
-
 /* Starts a song and fast-forwards each of its voices to the marker event (0xAB id), running the
  * commands and adding up note times on the way; the following note's time is left pending. */
-s32 Snd_PlaySongAtMarker(s32 song, s32 marker) {
+s32 Snd_PlaySongAtMarker(SndSeq *song, s32 marker) {
     s32 h;
     SndVoice *v;
     s32 i;
@@ -346,53 +238,53 @@ s32 Snd_PlaySongAtMarker(s32 song, s32 marker) {
     h = SndSong_Start(song);
     v = gSndVoices;
     for (i = 0; i < gSndNumVoices; i++, v++) {
-        if (v->unk44 == h && (s32)v->unk74 == song && v->unk4 != 0) {
-            /* TODO(match-debt): goto loop; as a do-while, gcc reorders the command branch and hoists gSndSeqCmds. */
+        if (v->handle == h && v->song == song && v->pdata != NULL) {
+            /* TODO(match-debt): goto loop; as a while/do-while, gcc reorders the command branch and hoists gSndSeqCmds. */
         next:
-            p = (u8 *)v->unk4;
+            p = v->pdata;
             c = *p;
             if (c >= 0x80) {
                 if (c == 0xAB && p[1] == marker) {
                     goto found;
                 }
-                v->unk4 = gSndSeqCmds[c & 0x7F](v, p + 1);
+                v->pdata = gSndSeqCmds[c & 0x7F](v, p + 1);
             } else {
-                v->unk4 = (s32)(p + 1);
-                if (v->unkD2) {
-                    v->unk4 = (s32)(p + 2);
+                v->pdata = p + 1;
+                if (v->velocityOn) {
+                    v->pdata = p + 2;
                     b = p[1];
-                    v->unkBB = b;
+                    v->velocity = b;
                     if (b >= 0x80) {
-                        v->unkBB = b & 0x7F;
-                        v->unkD2 = 0;
-                        v->unkD3 = v->unkBB;
+                        v->velocity = b & 0x7F;
+                        v->velocityOn = 0;
+                        v->defaultVelocity = v->velocity;
                     }
                 } else {
-                    v->unkBB = v->unkD3;
+                    v->velocity = v->defaultVelocity;
                 }
-                if (v->unkAC == 0 || v->unkB7 != 0) {
-                    v->unkB7 = 0;
-                    q = (u8 *)v->unk4;
-                    v->unk4 = (s32)(q + 1);
+                if (v->fixedLength == 0 || v->ignore != 0) {
+                    v->ignore = 0;
+                    q = v->pdata;
+                    v->pdata = q + 1;
                     c = *q;
                     if (c < 0x80) {
-                        v->unk9A = c;
+                        v->length = c;
                     } else {
-                        v->unk4 = (s32)(q + 2);
-                        v->unk9A = ((c & 0x7F) << 8) + q[1];
+                        v->pdata = q + 2;
+                        v->length = ((c & 0x7F) << 8) + q[1];
                     }
                 } else {
-                    v->unk9A = v->unkAC;
+                    v->length = v->fixedLength;
                 }
-                v->unkC += v->unk9A << 8;
+                v->channelFrame += v->length << 8;
             }
-        if (v->unk4 != 0) {
-            goto next;
-        }
+            if (v->pdata != NULL) {
+                goto next;
+            }
         found:
-            v->unk3C = v->unkC;
-            if (v->unk4 != 0) {
-                q = (u8 *)v->unk4;
+            v->noteEndFrame = v->channelFrame;
+            if (v->pdata != NULL) {
+                q = v->pdata;
                 n = q[2];
                 p = q + 3;
                 if (n >= 0x80) {
@@ -401,16 +293,16 @@ s32 Snd_PlaySongAtMarker(s32 song, s32 marker) {
                     n |= q[3];
                     p = q + 4;
                 }
-                v->unkAA = 0;
-                v->unk9A = n;
-                v->unk4 = (s32)p;
-                v->unkC -= n << 8;
+                v->count = 0;
+                v->length = n;
+                v->pdata = p;
+                v->channelFrame -= n << 8;
             }
-            v->unk40 = v->unkC;
-            if (v->unk38 != 0) {
+            v->noteStartFrame = v->channelFrame;
+            if (v->pvolume != NULL) {
                 SndVolCurve_Update(v);
             }
-            if (v->unk34 != 0) {
+            if (v->ppitchbend != NULL) {
                 SndPitchCurve_Update(v);
             }
         }
@@ -420,62 +312,60 @@ s32 Snd_PlaySongAtMarker(s32 song, s32 marker) {
 }
 
 s32 Snd_PlaySfxDefault(s32 id) {
-    s32 bank;
+    SndBank *bank;
     s32 h;
 
     bank = gSndSfxBankOnce;
-    if (bank == 0) {
+    if (bank == NULL) {
         bank = gSndSfxBank;
-        if (bank == 0) {
-            gSndCurWaveBank = 0;
+        if (bank == NULL) {
+            gSndCurWaveBank = NULL;
             return 0;
         }
     } else {
-        gSndSfxBankOnce = 0;
+        gSndSfxBankOnce = NULL;
     }
-    if (gSndCurWaveBank == 0) {
-        gSndCurWaveBank = (void *)((SeqPl6_ *)bank)->unk10;
+    if (gSndCurWaveBank == NULL) {
+        gSndCurWaveBank = (SndWaveBank *)bank->waveBank;
     }
-    h = SndVoice_PlaySfx((SndBank *)bank, id, 0x80, 0x80, -1);
-    gSndCurWaveBank = 0;
+    h = SndVoice_PlaySfx(bank, id, 0x80, 0x80, -1);
+    gSndCurWaveBank = NULL;
     return h;
 }
 
-s32 SndVoice_Setup(SndVoice *v, SndBank *b, s32 idx, s32 a3, s32 a4, s32 a5);
-
-s32 Snd_StartSound(s32 id, s32 a1, s32 a2, s32 retrig, s32 prio) {
-    s32 bank;
+s32 Snd_StartSound(s32 id, s32 vol, s32 pan, s32 retrig, s32 prio) {
+    SndBank *bank;
     s32 i;
     SndVoice *v;
     s32 h;
 
-    if (gSndSfxBankOnce != 0) {
+    if (gSndSfxBankOnce != NULL) {
         bank = gSndSfxBankOnce;
-        gSndSfxBankOnce = 0;
+        gSndSfxBankOnce = NULL;
     } else {
         bank = gSndSfxBank;
-        if (bank == 0) {
-            gSndCurWaveBank = 0;
+        if (bank == NULL) {
+            gSndCurWaveBank = NULL;
             return 0;
         }
     }
-    if (gSndCurWaveBank == 0) {
-        gSndCurWaveBank = (void *)((SndBank *)bank)->unk10;
+    if (gSndCurWaveBank == NULL) {
+        gSndCurWaveBank = (SndWaveBank *)bank->waveBank;
     }
     if (retrig != 0) {
-        for (i = 4, v = gSndSfxVoices; i < gSndNumVoices; i++, v++) {
-            if ((u16)v->unkA6 == id && v->unk78 == (SndBank *)bank) {
+        for (i = SND_MUSIC_VOICES, v = gSndSfxVoices; i < gSndNumVoices; i++, v++) {
+            if ((u16)v->fxNumber == id && v->sfxBank == bank) {
                 if (prio == -1) {
-                    prio = ((SndBank *)bank)->entries[id].b;
+                    prio = bank->entries[id].priority;
                 }
-                h = SndVoice_Setup(v, (SndBank *)bank, id, a1, a2, prio);
-                gSndCurWaveBank = 0;
+                h = SndVoice_Setup(v, bank, id, vol, pan, prio);
+                gSndCurWaveBank = NULL;
                 return h;
             }
         }
     }
-    h = SndVoice_PlaySfx((SndBank *)bank, id, a1, a2, prio);
-    gSndCurWaveBank = 0;
+    h = SndVoice_PlaySfx(bank, id, vol, pan, prio);
+    gSndCurWaveBank = NULL;
     return h;
 }
 
@@ -489,24 +379,24 @@ void Snd_FadeOutAll(s32 flags, s32 val) {
     if (val == 0) {
         rate = 1;
     }
-    v = *(SndVoice **)&gSndVoices;
+    v = gSndVoices;
     for (i = 0; i < gSndNumVoices; i++, v++) {
-        if (!((v->unk78 != NULL) ? (flags & SND_GROUP_SFX) : (flags & SND_GROUP_SEQ))) {
+        if (!((v->sfxBank != NULL) ? (flags & SND_GROUP_SFX) : (flags & SND_GROUP_SEQ))) {
             continue;
         }
-        if (v->unk4 == 0) {
+        if (v->pdata == NULL) {
             continue;
         }
-        if (v->unk10 != -1) {
+        if (v->stopping != -1) {
             continue;
         }
-        if (v->unk0 & 1) {
-            v->unk1C = 1;
-            v->unk10 = 0;
-            v->unk0 &= ~1;
+        if (v->flags & 1) {
+            v->stoppingSpeed = 1;
+            v->stopping = 0;
+            v->flags &= ~1;
         } else {
-            v->unk1C = rate;
-            v->unk10 = val;
+            v->stoppingSpeed = rate;
+            v->stopping = val;
         }
     }
 }
@@ -517,12 +407,12 @@ s32 Snd_CountActive(s32 flags) {
     SndVoice *v;
 
     n = 0;
-    v = *(SndVoice **)&gSndVoices;
+    v = gSndVoices;
     for (i = 0; i < gSndNumVoices; i++, v++) {
-        if (v->unk4 == 0) {
+        if (v->pdata == NULL) {
             continue;
         }
-        if ((v->unk78 != 0) ? (flags & 1) : (flags & 2)) {
+        if ((v->sfxBank != NULL) ? (flags & SND_GROUP_SFX) : (flags & SND_GROUP_SEQ)) {
             n++;
         }
     }
@@ -543,16 +433,16 @@ s32 Snd_Stop(s32 id, s32 val) {
         rate = 1;
     }
     i = 0;
-    v = *(SndVoice **)&gSndVoices;
+    v = gSndVoices;
     for (n = 0; i < gSndNumVoices; i++, v++) {
-        if (v->unk44 == id && v->unk10 == -1) {
-            if (v->unk0 & 1) {
-                v->unk1C = 1;
-                v->unk10 = 0;
-                v->unk0 &= ~1;
+        if (v->handle == id && v->stopping == -1) {
+            if (v->flags & 1) {
+                v->stoppingSpeed = 1;
+                v->stopping = 0;
+                v->flags &= ~1;
             } else {
-                v->unk1C = rate;
-                v->unk10 = val;
+                v->stoppingSpeed = rate;
+                v->stopping = val;
             }
             n++;
         }
@@ -569,9 +459,9 @@ s32 Snd_IsPlaying(s32 id) {
         return 0;
     }
     i = 0;
-    v = *(SndVoice **)&gSndVoices;
+    v = gSndVoices;
     for (n = 0; i < gSndNumVoices; i++, v++) {
-        n += (v->unk44 == id);
+        n += (v->handle == id);
     }
     return n;
 }
@@ -585,10 +475,10 @@ s32 Snd_SetVolume(s32 id, s16 val) {
         return 0;
     }
     i = 0;
-    v = (*(SndVoice * *)&gSndVoices);
+    v = gSndVoices;
     for (n = 0; i < gSndNumVoices; i++, v++) {
-        if (v->unk44 == id) {
-            v->unk9E = val;
+        if (v->handle == id) {
+            v->volscale = val;
             n++;
         }
     }
@@ -604,17 +494,16 @@ s32 Snd_SetPan(s32 id, s16 val) {
         return 0;
     }
     i = 0;
-    v = (*(SndVoice * *)&gSndVoices);
+    v = gSndVoices;
     for (n = 0; i < gSndNumVoices; i++, v++) {
-        if (v->unk44 == id) {
+        if (v->handle == id) {
             n++;
-            v->unkB0 = val;
-            v->unkBE = 0xFF;
+            v->panscale = val;
+            v->oldPan = 0xFF;
         }
     }
     return n;
 }
-
 
 s32 Snd_SetPitch(s32 id, f32 val) {
     s32 i;
@@ -625,16 +514,15 @@ s32 Snd_SetPitch(s32 id, f32 val) {
         return 0;
     }
     i = 0;
-    v = (*(SndVoice * *)&gSndVoices);
+    v = gSndVoices;
     for (n = 0; i < gSndNumVoices; i++, v++) {
-        if (v->unk44 == id) {
-            v->unk30 = val + v->unk90;
+        if (v->handle == id) {
+            v->freqOffset = val + v->distort;
             n++;
         }
     }
     return n;
 }
-
 
 s32 Snd_SetTempoScale(s32 id, s32 val) {
     s32 i;
@@ -650,17 +538,16 @@ s32 Snd_SetTempoScale(s32 id, s32 val) {
         val = 256;
     }
     i = 0;
-    v = (*(SndVoice * *)&gSndVoices);
+    v = gSndVoices;
     for (n = 0; i < gSndNumVoices; i++, v++) {
-        if (v->unk44 == id) {
+        if (v->handle == id) {
             n++;
-            v->unk98 = val;
-            v->unk9C = (v->unkA8 * val) >> 7;
+            v->temposcale = val;
+            v->channelTempo = (v->channelTempoSave * val) >> 7;
         }
     }
     return n;
 }
-
 
 s32 Snd_SetFxMix(s32 id, s32 val) {
     s32 i;
@@ -676,94 +563,92 @@ s32 Snd_SetFxMix(s32 id, s32 val) {
         val = 127;
     }
     i = 0;
-    v = (*(SndVoice * *)&gSndVoices);
+    v = gSndVoices;
     for (n = 0; i < gSndNumVoices; i++, v++) {
-        if (v->unk44 == id) {
+        if (v->handle == id) {
             n++;
-            v->unkCB = val;
-            v->unkCC = 0xFF;
+            v->reverbBase = val;
+            v->oldReverb = 0xFF;
         }
     }
     return n;
 }
 
-
-void Snd_LoadWaveBank(s32 arg0) {
-    SndWave_Relocate();
-    if (gSndDefWaveBank == 0) {
-        gSndDefWaveBank = arg0;
+void Snd_LoadWaveBank(SndWaveBank *wb, s32 table) {
+    SndWave_Relocate((u8 *)wb, table);
+    if (gSndDefWaveBank == NULL) {
+        gSndDefWaveBank = wb;
     }
 }
 
-void *Snd_UseWaveBank(SeqPl6_ *pl) {
-    if (pl != NULL && pl->unk10 < 0) {
-        gSndCurWaveBank = pl;
+SndWaveBank *Snd_UseWaveBank(SndWaveBank *wb) {
+    if (wb != NULL && (s32)wb->flags < 0) {
+        gSndCurWaveBank = wb;
     }
     return gSndCurWaveBank;
 }
 
-void Snd_SetDefaultWaveBank(SeqPl6_ *pl) {
-    if (pl != NULL && pl->unk10 < 0) {
-        gSndDefWaveBank = (s32)pl;
+void Snd_SetDefaultWaveBank(SndWaveBank *wb) {
+    if (wb != NULL && (s32)wb->flags < 0) {
+        gSndDefWaveBank = wb;
     }
 }
 
-s32 Snd_GetDefaultWaveBank(void) {
+SndWaveBank *Snd_GetDefaultWaveBank(void) {
     return gSndDefWaveBank;
 }
 
-s32 Snd_GetTag(s32 id) {
+SndWaveBank *Snd_GetTag(s32 id) {
     s32 i;
     SndVoice *v;
 
     if (id == 0) {
-        return 0;
+        return NULL;
     }
-    v = (*(SndVoice * *)&gSndVoices);
+    v = gSndVoices;
     for (i = 0; i < gSndNumVoices; i++, v++) {
-        if (v->unk44 == id) {
-            return v->unk7C;
+        if (v->handle == id) {
+            return v->waveBank;
         }
     }
-    return 0;
+    return NULL;
 }
 
-
 void Snd_Pause(s32 arg) {
-    AudMsg_ msg;
+    SndMsg msg;
+
     msg.type = 0;
     msg.arg = arg;
     SndMsg_Post(&msg);
 }
 
-
 void Snd_Resume(s32 arg) {
-    AudMsg_ msg;
+    SndMsg msg;
+
     msg.type = 1;
     msg.arg = arg;
     SndMsg_Post(&msg);
 }
 
-
 void Snd_SelectFx(s32 arg) {
-    AudMsg_ msg;
+    SndMsg msg;
+
     msg.type = 2;
     msg.arg = arg;
     gSndFxPreset = arg;
     SndMsg_Post(&msg);
 }
 
-
 s32 Snd_SetSeqFxControl(s32 a) {
-    struct { u8 type; u8 p[3]; s32 val; } m;
+    SndMsg msg;
     s32 r;
 
     r = 1;
     if (a == 0) {
-        m.type = 2;
-        m.val = gSndFxPreset;
-        gSndFxPreset = m.val;
-        r = SndMsg_Post((AudMsgE_ *)&m);
+        msg.type = 2;
+        msg.arg = gSndFxPreset;
+        gSndFxPreset = msg.arg;
+        r = SndMsg_Post(&msg);
     }
     if (r != 0) {
         gSndSeqFxControl = a;
@@ -773,93 +658,91 @@ s32 Snd_SetSeqFxControl(s32 a) {
 
 void Snd_LoadSfxBank(u8 *base) {
     s32 i;
-    Bank89_ *b;
+    SndBank *b;
 
-    b = (Bank89_ *)base;
+    b = (SndBank *)base;
     if (b->flags & 1) {
         return;
     }
-    if (gSndSfxBank == 0) {
-        gSndSfxBank = (s32)base;
+    if (gSndSfxBank == NULL) {
+        gSndSfxBank = b;
     }
     b->flags = 1;
-    b->unk10 = 0;
-    b->unk14 = (s32)base + b->unk14;
-    for (i = 0; i < b->n; i++) {
-        b->e[i].a = (s32)base + b->e[i].a;
+    b->waveBank = NULL;
+    b->waveTable = (u16 *)(base + (s32)b->waveTable);
+    for (i = 0; i < b->numEntries; i++) {
+        b->entries[i].data = base + (s32)b->entries[i].data;
     }
 }
 
-
-s32 func_800CE920(SeqPl6_ *pl) {
-    return pl->unk4;
+s32 SndBank_GetCount(SndBank *bank) {
+    return bank->numEffects;
 }
 
-void Snd_SetSfxBank(s32 arg0) {
-    gSndSfxBank = arg0;
+void Snd_SetSfxBank(SndBank *bank) {
+    gSndSfxBank = bank;
 }
 
-void Snd_SetSfxBankOnce(s32 arg0) {
-    gSndSfxBankOnce = arg0;
+void Snd_SetSfxBankOnce(SndBank *bank) {
+    gSndSfxBankOnce = bank;
 }
 
-s32 Snd_GetSfxBank(void) {
+SndBank *Snd_GetSfxBank(void) {
     return gSndSfxBank;
 }
 
-void SndBank_SetWaveBank(SeqPl6_ *pl, s32 v) {
-    pl->unk10 = v;
+void SndBank_SetWaveBank(SndBank *bank, void *wb) {
+    bank->waveBank = wb;
 }
 
-s32 SndBank_GetWaveBank(SeqPl6_ *pl) {
-    return pl->unk10;
+void *SndBank_GetWaveBank(SndBank *bank) {
+    return bank->waveBank;
 }
 
-void Snd_SetTaskHooks(s32 arg0) {
-    gSndTaskHooks = arg0;
+void Snd_SetTaskHooks(void *hooks) {
+    gSndTaskHooks = hooks;
 }
 
-s32 func_800CE968(s32 id) {
+s32 Snd_GetWaveCount(s32 id) {
     s32 i;
     SndVoice *v;
 
     if (id == 0) {
         return 0;
     }
-    v = (*(SndVoice **)&gSndVoices);
+    v = gSndVoices;
     for (i = 0; i < gSndNumVoices; i++, v++) {
-        if (v->unk44 == id) {
-            if (v->unk74 != 0) {
-                return v->unk74->unk8;
+        if (v->handle == id) {
+            if (v->song != NULL) {
+                return v->song->numWaves;
             }
-            return v->unk78->unk8;
+            return v->sfxBank->numWaves;
         }
     }
     return 0;
 }
 
-s32 func_800CE9CC(s32 id) {
+u16 *Snd_GetWaveTable(s32 id) {
     s32 i;
     SndVoice *v;
 
     if (id == 0) {
-        return 0;
+        return NULL;
     }
-    v = (*(SndVoice * *)&gSndVoices);
+    v = gSndVoices;
     for (i = 0; i < gSndNumVoices; i++, v++) {
-        if (v->unk44 == id) {
-            if (v->unk74 != 0) {
-                return v->unk74->unk20;
+        if (v->handle == id) {
+            if (v->song != NULL) {
+                return v->song->waveTable;
             }
-            return v->unk78->unk14;
+            return v->sfxBank->waveTable;
         }
     }
-    return 0;
+    return NULL;
 }
 
-
-void Snd_SetMarkerCallback(s32 arg0) {
-    gSndMarkerCallback = arg0;
+void Snd_SetMarkerCallback(void (*cb)(s32, u8)) {
+    gSndMarkerCallback = cb;
 }
 
 void SndMsg_InitQueue(s32 n) {
@@ -868,13 +751,13 @@ void SndMsg_InitQueue(s32 n) {
     } else if (n > 0x400) {
         n = 0x400;
     }
-    gSndMsgQueue = SndHeap_Alloc(n * 8);
+    gSndMsgQueue = (SndMsg *)SndHeap_Alloc(n * sizeof(SndMsg));
     gSndMsgCount = n;
     gSndMsgWrite = 0;
     gSndMsgRead = 0;
 }
 
-void SndMsg_Dispatch(AudMsg_ *msg) {
+void SndMsg_Dispatch(SndMsg *msg) {
     switch (msg->type) {
     case 0:
         SndVoice_SetFlags(msg->arg, -2, 1);
@@ -888,431 +771,405 @@ void SndMsg_Dispatch(AudMsg_ *msg) {
     }
 }
 
-s32 SndMsg_Post(AudMsgE_ *msg) {
+s32 SndMsg_Post(SndMsg *msg) {
     s32 next = (gSndMsgWrite + 1) % gSndMsgCount;
 
     if (next == gSndMsgRead) {
         return 0;
     }
-    Snd_MemMove(&(*(AudMsgE_ * *)&gSndMsgQueue)[gSndMsgWrite], msg, 8);
+    Snd_MemMove(&gSndMsgQueue[gSndMsgWrite], msg, sizeof(SndMsg));
     gSndMsgWrite = next;
     return 1;
 }
 
-
-void SndVoice_ProcessEvents(SndVoice *arg0, s32 arg1);
-void SndPitchCurve_Update(void *arg0);
-void SndEnv_Update(SndVoice *s);
-void SndAutoPan_Update(SndVoice *s);
-f32 SndVibrato_Update(SndVoice *c);
-f32 SndTrill_Update(SndVoice *c);
-void SndVolCurve_Update(SndVoice *s);
-void SndVoice_UpdatePitch(void *arg0, s32 arg1, f32 arg2);
-void SndVoice_UpdateVolPan(void *arg0, s32 arg1);
 s32 Snd_Update(void) {
     s32 i;
     SndVoice *v;
     f32 f;
 
     while (gSndMsgRead != gSndMsgWrite) {
-        SndMsg_Dispatch((void *)(gSndMsgQueue + gSndMsgRead * 8));
+        SndMsg_Dispatch(&gSndMsgQueue[gSndMsgRead]);
         gSndMsgRead++;
         if (gSndMsgRead == gSndMsgCount) {
             gSndMsgRead = 0;
         }
     }
-    for (i = -4, v = (SndVoice *)gSndVoices; i < gSndNumVoices - 4; i++, v++) {
-        if (v->unk4 == 0) {
+    for (i = -SND_MUSIC_VOICES, v = gSndVoices; i < gSndNumVoices - SND_MUSIC_VOICES; i++, v++) {
+        if (v->pdata == NULL) {
             continue;
         }
-        if (v->unk0 & 1) {
+        if (v->flags & 1) {
             continue;
         }
-        if (v->unk8 != 0) {
+        if (v->pendingWave != NULL) {
             SndVoice_KeyOn(v, i);
         }
-        v->unkC += v->unk9C;
-        if (v->unk9A != 0x7FFF) {
-            while ((s32)(v->unk3C - v->unkC) < 0) {
-                if (v->unk4 == 0) {
+        v->channelFrame += v->channelTempo;
+        if (v->length != 0x7FFF) {
+            while ((s32)(v->noteEndFrame - v->channelFrame) < 0) {
+                if (v->pdata == NULL) {
                     break;
                 }
                 SndVoice_ProcessEvents(v, i);
             }
-            if (v->unk4 == 0) {
+            if (v->pdata == NULL) {
                 continue;
             }
         }
-        if (v->unk38 != 0 && (s32)(v->unk14 - v->unkC) < 0) {
-            SndVolCurve_Update((SndVoice *)v);
+        if (v->pvolume != NULL && (s32)(v->volumeFrame - v->channelFrame) < 0) {
+            SndVolCurve_Update(v);
         }
-        if (v->unk34 != 0 && (s32)(v->unk18 - v->unkC) < 0) {
+        if (v->ppitchbend != NULL && (s32)(v->pitchbendFrame - v->channelFrame) < 0) {
             SndPitchCurve_Update(v);
         }
-        if (v->unk10 != -1 && --v->unk10 == -1) {
-            v->unk38 = 0;
-            v->unk34 = 0;
-            v->unk74 = 0;
-            v->unk78 = 0;
-            v->unk44 = 0;
-            v->unk8 = 0;
-            v->unk4 = 0;
-            if (v->unkC9 != 0) {
-                v->unkC9 = 0;
-                n_alSynStopVoice(gSndPVoices + i * 0x1C);
+        if (v->stopping != -1 && --v->stopping == -1) {
+            v->pvolume = NULL;
+            v->ppitchbend = NULL;
+            v->song = NULL;
+            v->sfxBank = NULL;
+            v->handle = 0;
+            v->pendingWave = NULL;
+            v->pdata = NULL;
+            if (v->playing != 0) {
+                v->playing = 0;
+                n_alSynStopVoice(&gSndPVoices[i]);
             }
         }
-        if (v->unkC9 != 0) {
-            if (v->unkC3 != 0) {
-                SndEnv_Update((SndVoice *)v);
+        if (v->playing != 0) {
+            if (v->envPhase != 0) {
+                SndEnv_Update(v);
             }
-            if (v->unkD4 != 0 && (s32)(v->unk94 - v->unkC) < 0) {
-                SndAutoPan_Update((SndVoice *)v);
+            if (v->sweepSpeed != 0 && (s32)(v->sweepFrame - v->channelFrame) < 0) {
+                SndAutoPan_Update(v);
             }
-            f = v->unk30;
-            if (v->unkD5 != 0) {
-                f += SndVibrato_Update((SndVoice *)v);
+            f = v->freqOffset;
+            if (v->vibSpeed != 0) {
+                f += SndVibrato_Update(v);
             }
-            if (v->unkCE != 0) {
-                f += SndTrill_Update((SndVoice *)v);
+            if (v->wobbleOnSpeed != 0) {
+                f += SndTrill_Update(v);
             }
-            if (v->unk8 == 0) {
+            if (v->pendingWave == NULL) {
                 SndVoice_UpdatePitch(v, i, f);
                 SndVoice_UpdateVolPan(v, i);
             }
         }
-        v->unkAA = (v->unkC - v->unk40) >> 8;
+        v->count = (v->channelFrame - v->noteStartFrame) >> 8;
     }
     return gSndTickUsec;
 }
-
-
-typedef struct { u8 p0[0x28]; f32 *unk28; s32 *unk2C; } SndWavePE_;
-void SndEnv_Start(SndVoice *);
-void SndAutoPan_Reset(SndVoice *);
-void SndVoice_KeyOn(SndVoice *, s32);
-void n_alSynSetVol(s32, s16, s32);
-void n_alSynSetFXMix(s32, u8);
 
 void SndVoice_ProcessEvents(SndVoice *s, s32 idx) {
     u8 *p;
     u8 c;
     u32 note;
-    SndWavePE_ *wave;
+    SndWaveBank *wave;
     u32 inst;
 
-    p = (u8 *)s->unk4;
+    p = s->pdata;
     if (p != NULL) {
     cmd_loop:
         c = *p;
         if (c >= 0x80) {
-            p = (u8 *)gSndSeqCmds[c & 0x7F](s, p + 1);
+            p = gSndSeqCmds[c & 0x7F](s, p + 1);
             if (p != NULL) {
                 goto cmd_loop;
             }
         }
     }
-    s->unk4 = (s32)p;
+    s->pdata = p;
     if (p != NULL) {
-        s->unk4C = s->unk50;
-        note = *((u8 *)s->unk4)++;
-        if (s->unkD2 != 0) {
-            u8 vel = *((u8 *)s->unk4)++;
+        s->lastNote = s->portBase;
+        note = *s->pdata++;
+        if (s->velocityOn != 0) {
+            u8 vel = *s->pdata++;
             if (vel >= 0x80) {
                 vel &= 0x7F;
-                s->unkD2 = 0;
-                s->unkD3 = vel;
+                s->velocityOn = 0;
+                s->defaultVelocity = vel;
             }
             if (note != 0x60) {
-                s->unkBB = vel;
+                s->velocity = vel;
             }
         } else {
-            s->unkBB = s->unkD3;
+            s->velocity = s->defaultVelocity;
         }
 
-        if (s->unkAC != 0) {
-            if (s->unkB7 == 0) {
-                s->unk9A = s->unkAC;
+        if (s->fixedLength != 0) {
+            if (s->ignore == 0) {
+                s->length = s->fixedLength;
             } else {
-                s->unkB7 = 0;
-                c = *((u8 *)s->unk4)++;
+                s->ignore = 0;
+                c = *s->pdata++;
                 if (c < 0x80) {
-                    s->unk9A = c;
+                    s->length = c;
                 } else {
-                    s->unk9A = ((c & 0x7F) << 8) + *((u8 *)s->unk4)++;
+                    s->length = ((c & 0x7F) << 8) + *s->pdata++;
                 }
             }
         } else {
-            c = *((u8 *)s->unk4)++;
+            c = *s->pdata++;
             if (c < 0x80) {
-                s->unk9A = c;
+                s->length = c;
             } else {
-                s->unk9A = ((c & 0x7F) << 8) + *((u8 *)s->unk4)++;
+                s->length = ((c & 0x7F) << 8) + *s->pdata++;
             }
         }
 
-        s->unk40 = s->unk3C;
-        s->unk3C += s->unk9A << 8;
-        s->unkAA = 0;
-        s->unkD1 = 0;
-        s->unkD0 = s->unkCF;
+        s->noteStartFrame = s->noteEndFrame;
+        s->noteEndFrame += s->length << 8;
+        s->count = 0;
+        s->wobbleCurrent = 0;
+        s->wobbleCount = s->wobbleOffSpeed;
 
-        if (s->unk74 != NULL && s->unk84 == NULL && ((u16 *)s->unk74->unk20)[s->unkAE] == 0xFFFF) {
+        if (s->song != NULL && s->pdrums == NULL && s->song->waveTable[s->wave] == 0xFFFF) {
             note = 0x60;
         }
         if (note != 0x60) {
-            wave = (SndWavePE_ *)s->unk7C;
-            if (s->unk84 != NULL) {
+            wave = s->waveBank;
+            if (s->pdrums != NULL) {
                 s32 off = note * 6;
                 s32 n;
                 u8 *e;
                 u8 v;
 
-                s->unkAE = *(u16 *)(off + (s32)s->unk84);
-                s->unkBD = ((u8 *)(off + (s32)s->unk84))[4] >> 1;
-                if ((n = *(s->unk74->unk18 + *(u16 *)(off + (s32)s->unk84 + 2) * 7)) != 0) {
-                    e = s->unk74->unk18 + *(u16 *)(off + (s32)s->unk84 + 2) * 7;
+                s->wave = *(u16 *)(off + (s32)s->pdrums);
+                s->pan = ((u8 *)(off + (s32)s->pdrums))[4] >> 1;
+                if ((n = *(s->song->envelopes + *(u16 *)(off + (s32)s->pdrums + 2) * 7)) != 0) {
+                    e = s->song->envelopes + *(u16 *)(off + (s32)s->pdrums + 2) * 7;
                 } else {
-                    e = s->unk74->unk18 + *(u16 *)(off + (s32)s->unk84 + 2) * 7;
+                    e = s->song->envelopes + *(u16 *)(off + (s32)s->pdrums + 2) * 7;
                     n = 1;
                 }
-                s->unkBF = n;
-                s->unk64 = 1024 / n;
-                s->unkC0 = e[1];
+                s->envSpeed = n;
+                s->envSpeedCalc = 1024 / n;
+                s->envInitVol = e[1];
                 n = e[2];
-                s->unkC6 = n;
+                s->envAttackSpeed = n;
                 v = e[3];
-                s->unk58 = (1.0 / (f32)n) * (f32)(v - s->unkC0);
-                s->unkC1 = v;
+                s->envAttackCalc = (1.0 / (f32)n) * (f32)(v - s->envInitVol);
+                s->envMaxVol = v;
                 n = e[4];
-                s->unkC7 = n;
+                s->envDecaySpeed = n;
                 v = e[5];
-                s->unk5C = (1.0 / (f32)n) * (f32)(v - s->unkC1);
-                s->unkC2 = v;
+                s->envDecayCalc = (1.0 / (f32)n) * (f32)(v - s->envMaxVol);
+                s->envSustainVol = v;
                 n = e[6];
-                s->unkC8 = n;
-                s->unk60 = 1.0 / (f32)n;
-                note = ((u8 *)(off + (s32)s->unk84))[5];
+                s->envReleaseSpeed = n;
+                s->envReleaseCalc = 1.0 / (f32)n;
+                note = ((u8 *)(off + (s32)s->pdrums))[5];
             }
 
-            if (s->unkD6 == 0) {
+            if (s->envTriggerOff == 0) {
                 SndEnv_Start(s);
             }
-            if (s->unkD4 != 0) {
+            if (s->sweepSpeed != 0) {
                 SndAutoPan_Reset(s);
             }
 
-            inst = s->unkAE;
-            if (s->unk74 != NULL) {
-                inst = ((u16 *)s->unk74->unk20)[inst];
+            inst = s->wave;
+            if (s->song != NULL) {
+                inst = s->song->waveTable[inst];
             } else {
-                inst = ((u16 *)s->unk78->unk14)[inst];
+                inst = s->sfxBank->waveTable[inst];
             }
 
-            if (s->unkD7 == 0) {
-                s->unk8 = wave->unk2C[inst];
-                if (s->unkC9 != 0 && s->unkA0 != 0) {
-                    s->unkA0 = 0;
-                    n_alSynSetVol(gSndPVoices + idx * 0x1C, 0, gSndTickUsec);
+            if (s->triggerOff == 0) {
+                s->pendingWave = wave->waves[inst];
+                if (s->playing != 0 && s->oldVolume != 0) {
+                    s->oldVolume = 0;
+                    n_alSynSetVol(&gSndPVoices[idx], 0, gSndTickUsec);
                 } else {
                     SndVoice_KeyOn(s, idx);
                 }
             }
 
-            s->unk2C = (f32)(s32)note + wave->unk28[inst];
-            c = s->unkB9 * (1 - s->unkBA);
+            s->baseNote = (f32)(s32)note + wave->pitch[inst];
+            c = s->transpose * (1 - s->ignoreTranspose);
             if (c & 0x80) {
-                s->unk2C += (f32)((s32)c - 0x100);
+                s->baseNote += (f32)((s32)c - 0x100);
             } else {
-                s->unk2C += (f32)(s32)c;
+                s->baseNote += (f32)(s32)c;
             }
 
-            c = s->unkCA;
-            if (c != s->unkCC) {
-                s->unkCC = c;
-                n_alSynSetFXMix(gSndPVoices + idx * 0x1C, (s->unkCB + (((0x80 - s->unkCB) * c) >> 7)) & 0xFF);
+            c = s->reverb;
+            if (c != s->oldReverb) {
+                s->oldReverb = c;
+                n_alSynSetFXMix(&gSndPVoices[idx], (s->reverbBase + (((0x80 - s->reverbBase) * c) >> 7)) & 0xFF);
             }
         } else {
-            if (s->unkC3 < 4) {
-                s->unkC3 = 4;
-                s->unkC5 = 1;
-                s->unk54 = s->unkC;
-                s->unkCD = s->unkC4;
+            if (s->envPhase < 4) {
+                s->envPhase = 4;
+                s->envCount = 1;
+                s->releaseFrame = s->channelFrame;
+                s->releaseStartVol = s->envCurrentVol;
             }
         }
     } else {
-        if (s->unkC9 != 0) {
-            s->unkC9 = 0;
-            n_alSynSetVol(gSndPVoices + idx * 0x1C, 0, gSndTickUsec);
-            n_alSynStopVoice(gSndPVoices + idx * 0x1C);
+        if (s->playing != 0) {
+            s->playing = 0;
+            n_alSynSetVol(&gSndPVoices[idx], 0, gSndTickUsec);
+            n_alSynStopVoice(&gSndPVoices[idx]);
         }
     }
 }
 
 void SndVoice_KeyOn(SndVoice *c, s32 i) {
-    if (c->unkC9 != 0) {
-        n_alSynStopVoice(gSndPVoices + i * 0x1C);
+    if (c->playing != 0) {
+        n_alSynStopVoice(&gSndPVoices[i]);
     }
-    c->unkC9 = 1;
-    n_alSynStartVoice(gSndPVoices + i * 0x1C, c->unk8);
-    c->unk8 = 0;
+    c->playing = 1;
+    n_alSynStartVoice(&gSndPVoices[i], c->pendingWave);
+    c->pendingWave = NULL;
 }
 
-void n_alSynSetVol(s32, s16, s32);
-void n_alSynSetPan(s32, u8);
-void SndVoice_UpdateVolPan(void *vp, s32 i) {
-    SndVoice *v = vp;
+void SndVoice_UpdateVolPan(SndVoice *v, s32 i) {
     u32 vol;
 
-    vol = (u32)(v->unkBC * v->unkC4 * v->unkBB * v->unk9E) >> 13;
+    vol = (u32)(v->volume * v->envCurrentVol * v->velocity * v->volscale) >> 13;
     if (vol > 0x7FFF) {
         vol = 0x7FFF;
     }
-    vol *= (u16)(v->unk78 != NULL ? D_8012794C : D_8012794E);
+    vol *= (u16)(v->sfxBank != NULL ? gSndMasterSfxVol : gSndMasterSongVol);
     vol >>= 15;
-    if (v->unk10 != -1) {
-        vol = vol * v->unk10 / (u32)v->unk1C;
+    if (v->stopping != -1) {
+        vol = vol * v->stopping / (u32)v->stoppingSpeed;
     }
-    if (vol != v->unkA0) {
-        v->unkA0 = vol;
-        n_alSynSetVol(gSndPVoices + i * 0x1C, vol, gSndTickUsec);
+    if (vol != v->oldVolume) {
+        v->oldVolume = vol;
+        n_alSynSetVol(&gSndPVoices[i], vol, gSndTickUsec);
     }
-    vol = (v->unkBD * v->unkB0 >> 7) & 0x7F;
-    if (vol != v->unkBE) {
-        v->unkBE = vol;
-        n_alSynSetPan(gSndPVoices + i * 0x1C, vol);
+    vol = (v->pan * v->panscale >> 7) & 0x7F;
+    if (vol != v->oldPan) {
+        v->oldPan = vol;
+        n_alSynSetPan(&gSndPVoices[i], vol);
     }
 }
 
-f32 Snd_Exp2(f32 x);
-void n_alSynSetPitch(s32, f32);
-void SndVoice_UpdatePitch(void *vp, s32 i, f32 bend) {
-    SndVoice *v = vp;
-    f32 pitch = v->unk2C;
-    u8 n = v->unkB8;
+void SndVoice_UpdatePitch(SndVoice *v, s32 i, f32 bend) {
+    f32 pitch = v->baseNote;
+    u8 n = v->port;
 
     if (n != 0) {
-        if (n >= v->unkAA) {
-            pitch = v->unk4C + (pitch - v->unk4C) / n * v->unkAA;
+        if (n >= v->count) {
+            pitch = v->lastNote + (pitch - v->lastNote) / n * v->count;
         }
-        v->unk50 = pitch;
+        v->portBase = pitch;
     }
-    pitch += bend + v->unk24;
-    if (pitch != v->unk28) {
-        v->unk28 = pitch;
+    pitch += bend + v->pitchbend;
+    if (pitch != v->oldFrequency) {
+        v->oldFrequency = pitch;
         pitch = Snd_Exp2(pitch * (1.0 / 12.0));
         if (pitch > 2.0) {
             pitch = 2.0f;
-            v->unkBB = 0;
+            v->velocity = 0;
         }
-        n_alSynSetPitch((gSndPVoices + i * 0x1C), pitch);
+        n_alSynSetPitch(&gSndPVoices[i], pitch);
     }
 }
 
 void SndEnv_Start(SndVoice *s) {
-    if (s->unk9A != 0x7FFF) {
-        if (s->unkB2 != 0) {
-            s->unk54 = s->unk40 + (s->unkB2 << 8);
+    if (s->length != 0x7FFF) {
+        if (s->cutoff != 0) {
+            s->releaseFrame = s->noteStartFrame + (s->cutoff << 8);
         } else {
-            s->unk54 = s->unk3C - (s->unkB4 << 8);
+            s->releaseFrame = s->noteEndFrame - (s->endit << 8);
         }
     } else {
-        s->unk54 = s->unk40 + 0x7FFFFFFF;
+        s->releaseFrame = s->noteStartFrame + 0x7FFFFFFF;
     }
-    s->unkC3 = 1;
-    s->unkC4 = s->unkC0;
-    s->unkC5 = s->unkBF;
+    s->envPhase = 1;
+    s->envCurrentVol = s->envInitVol;
+    s->envCount = s->envSpeed;
 }
-
 
 void SndEnv_Update(SndVoice *s) {
     s32 t;
 
-    if ((s32)(s->unk54 - s->unkC) < 0 && s->unkC3 < 4) {
-        s->unkC3 = 4;
-        s->unkC5 = 1;
-        s->unkCD = s->unkC4;
+    if ((s32)(s->releaseFrame - s->channelFrame) < 0 && s->envPhase < 4) {
+        s->envPhase = 4;
+        s->envCount = 1;
+        s->releaseStartVol = s->envCurrentVol;
     }
-    s->unkC5 = s->unkBF;
-    switch (s->unkC3) {
+    s->envCount = s->envSpeed;
+    switch (s->envPhase) {
     case 1:
-        t = (((s->unkC - s->unk40) >> 8) * s->unk64) >> 10;
-        if (t < s->unkC6) {
-            s->unkC4 = s->unkC0 + (s32)(s->unk58 * t);
+        t = (((s->channelFrame - s->noteStartFrame) >> 8) * s->envSpeedCalc) >> 10;
+        if (t < s->envAttackSpeed) {
+            s->envCurrentVol = s->envInitVol + (s32)(s->envAttackCalc * t);
         } else {
-            s->unkC3++;
-            s->unkC4 = s->unkC1;
+            s->envPhase++;
+            s->envCurrentVol = s->envMaxVol;
         }
         break;
     case 2:
-        t = ((((s->unkC - s->unk40) >> 8) - s->unkC6) * s->unk64) >> 10;
-        if (t < s->unkC7) {
-            s->unkC4 = s->unkC1 + (s32)(s->unk5C * t);
+        t = ((((s->channelFrame - s->noteStartFrame) >> 8) - s->envAttackSpeed) * s->envSpeedCalc) >> 10;
+        if (t < s->envDecaySpeed) {
+            s->envCurrentVol = s->envMaxVol + (s32)(s->envDecayCalc * t);
         } else {
-            s->unkC3++;
-            s->unkC4 = s->unkC2;
+            s->envPhase++;
+            s->envCurrentVol = s->envSustainVol;
         }
         break;
     case 3:
         break;
     case 4:
-        t = (((s->unkC - s->unk54) >> 8) * s->unk64) >> 10;
-        if (t < s->unkC8) {
-            s->unkC4 = s->unkCD - (s32)(s->unk60 * t * s->unkCD);
+        t = (((s->channelFrame - s->releaseFrame) >> 8) * s->envSpeedCalc) >> 10;
+        if (t < s->envReleaseSpeed) {
+            s->envCurrentVol = s->releaseStartVol - (s32)(s->envReleaseCalc * t * s->releaseStartVol);
         } else {
-            s->unkC3++;
-            s->unkC4 = 0;
+            s->envPhase++;
+            s->envCurrentVol = 0;
         }
         break;
     }
 }
 
 void SndAutoPan_Reset(SndVoice *c) {
-    c->unkD9 = 0;
-    c->unk94 = c->unk40;
-    c->unkDA = c->unkBD & 0x40;
+    c->sweepTimer = 0;
+    c->sweepFrame = c->noteStartFrame;
+    c->sweepDir = c->pan & 0x40;
 }
 
 void SndAutoPan_Update(SndVoice *s) {
     u32 t;
 
     do {
-        s->unk94 += 0x100;
-        t = s->unkD9 + s->unkD4;
+        s->sweepFrame += 0x100;
+        t = s->sweepTimer + s->sweepSpeed;
         if (t < 0x40) {
-            s->unkD9 = t;
+            s->sweepTimer = t;
         } else {
-            s->unkD9 = t & 0x3F;
+            s->sweepTimer = t & 0x3F;
             t >>= 6;
-            if (s->unkDA == 0) {
-                s->unkBD += t;
-                if (s->unkBD >= 0x80) {
-                    s->unkBD = 0x7F;
-                    s->unkDA = 1;
+            if (s->sweepDir == 0) {
+                s->pan += t;
+                if (s->pan >= 0x80) {
+                    s->pan = 0x7F;
+                    s->sweepDir = 1;
                 }
             } else {
-                s->unkBD -= t;
-                if (s->unkBD >= 0x80 || s->unkBD == 0) {
-                    s->unkBD = 0;
-                    s->unkDA = 0;
+                s->pan -= t;
+                if (s->pan >= 0x80 || s->pan == 0) {
+                    s->pan = 0;
+                    s->sweepDir = 0;
                 }
             }
         }
-    } while (s->unk94 - s->unkC < 0);
+    } while ((s32)(s->sweepFrame - s->channelFrame) < 0);
 }
 
-
 f32 SndTrill_Update(SndVoice *c) {
-    if (--c->unkD0 == 0) {
-        if (c->unkD1 == 0) {
-            c->unkD1 = c->unkD8;
-            c->unkD0 = c->unkCE;
+    if (--c->wobbleCount == 0) {
+        if (c->wobbleCurrent == 0) {
+            c->wobbleCurrent = c->wobbleAmount;
+            c->wobbleCount = c->wobbleOnSpeed;
         } else {
-            c->unkD1 = 0;
-            c->unkD0 = c->unkCF;
+            c->wobbleCurrent = 0;
+            c->wobbleCount = c->wobbleOffSpeed;
         }
     }
-    return c->unkD1;
+    return c->wobbleCurrent;
 }
 
     /* TODO (Clean version / Bug check): [evaluated 2026-11-18: an explicit return changes the ROM]
@@ -1322,13 +1179,13 @@ f32 SndTrill_Update(SndVoice *c) {
         return c->unk68 = sinf(t * c->unkDC) * c->unk20;
     */
 f32 SndVibrato_Update(SndVoice *c) {
-    s32 t = c->unkAA - c->unkB6;
+    s32 t = c->count - c->vibDelay;
 
     if (t <= 0) {
         return 0.0f;
     }
     /* Original bug: no return here; the value is left in $f0 by the store below. */
-    c->unk68 = sinf(t * c->unkDC) * c->unk20;
+    c->vibrato = sinf(t * c->vibPrecalc) * c->vibAmount;
 }
 
 void SndVolCurve_Update(SndVoice *s) {
@@ -1336,59 +1193,58 @@ void SndVolCurve_Update(SndVoice *s) {
     u16 v;
 
     do {
-        s->unk14 += 0x100;
-        if (--s->unkA2 == 0) {
-            b = *s->unk38++;
+        s->volumeFrame += 0x100;
+        if (--s->contVolRepeatCount == 0) {
+            b = *s->pvolume++;
             if (b >= 0x80) {
-                s->unkBC = b & 0x7F;
-                b = *s->unk38++;
+                s->volume = b & 0x7F;
+                b = *s->pvolume++;
                 if (b >= 0x80) {
                     v = (b & 0x7F) << 8;
-                    s->unkA2 = v;
+                    s->contVolRepeatCount = v;
                     v += 2;
-                    s->unkA2 = *s->unk38++ + v;
+                    s->contVolRepeatCount = *s->pvolume++ + v;
                 } else {
-                    s->unkA2 = b + 2;
+                    s->contVolRepeatCount = b + 2;
                 }
             } else {
-                s->unkBC = b;
-                s->unkA2 = 1;
+                s->volume = b;
+                s->contVolRepeatCount = 1;
             }
         }
-    } while (s->unk14 - s->unkC < 0);
+    } while ((s32)(s->volumeFrame - s->channelFrame) < 0);
 }
 
-void SndPitchCurve_Update(void *arg) {
-    SndVoice *s = arg;
+void SndPitchCurve_Update(SndVoice *s) {
     u8 b;
     u16 v;
     f32 f;
 
     do {
-        s->unk18 += 0x100;
-        if (--s->unkA4 == 0) {
-            b = *s->unk34++;
+        s->pitchbendFrame += 0x100;
+        if (--s->contPbRepeatCount == 0) {
+            b = *s->ppitchbend++;
             if (b >= 0x80) {
                 f = (f32)(b & 0x7F) - 64.0;
-                s->unk70 = f;
-                s->unk24 = f * s->unk6C;
-                b = *s->unk34++;
+                s->pitchbendPrecalc = f;
+                s->pitchbend = f * s->bendrange;
+                b = *s->ppitchbend++;
                 if (b >= 0x80) {
                     v = (b & 0x7F) << 8;
-                    s->unkA4 = v;
+                    s->contPbRepeatCount = v;
                     v += 2;
-                    s->unkA4 = *s->unk34++ + v;
+                    s->contPbRepeatCount = *s->ppitchbend++ + v;
                 } else {
-                    s->unkA4 = b + 2;
+                    s->contPbRepeatCount = b + 2;
                 }
             } else {
                 f = (f32)b - 64.0;
-                s->unkA4 = 1;
-                s->unk70 = f;
-                s->unk24 = f * s->unk6C;
+                s->contPbRepeatCount = 1;
+                s->pitchbendPrecalc = f;
+                s->pitchbend = f * s->bendrange;
             }
         }
-    } while (s->unk18 - s->unkC < 0);
+    } while ((s32)(s->pitchbendFrame - s->channelFrame) < 0);
 }
 
     /* TODO (Clean version): [evaluated 2026-11-18: kept as documentation; the code is the
@@ -1427,15 +1283,11 @@ f32 Snd_Exp2(f32 x) {
     }
 }
 
-void Snd_RelocatePtrs(void *arg0, s32 arg1, s32 arg2);
-void osWritebackDCacheAll(void);
-typedef struct { u32 base; u8 pad4[4]; u8 b8; u8 b9; u8 padA[2]; s32 pC; s32 p10; } SndWave_;
-typedef struct { u8 pad0[0x10]; u32 flags; u8 pad14[0xC]; s32 count; u8 *tune; f32 *pitch; SndWave_ **waves; } SndWaveBank_;
 #define SND_S8(x) (((x) & 0x80) ? ((x) & 0xFF) - 0x100 : ((x) & 0xFF))
 
 /* Relocates a wave bank once: pitch and tune tables to floats, wave pointers to the ROM table and the bank. */
 void SndWave_Relocate(u8 *base, s32 table) {
-    SndWaveBank_ *b = (SndWaveBank_ *)base;
+    SndWaveBank *b = (SndWaveBank *)base;
     s32 i;
     u8 *p;
     s32 v;
@@ -1445,8 +1297,8 @@ void SndWave_Relocate(u8 *base, s32 table) {
 
     if (!(b->flags & 0x80000000)) {
         b->flags |= 0x80000000;
-        Snd_RelocatePtrs(&b->tune, (s32)b, 3);
-        Snd_RelocatePtrs(b->waves, (s32)b, b->count);
+        Snd_RelocatePtrs(&b->tune, b, 3);
+        Snd_RelocatePtrs(b->waves, b, b->count);
         for (i = 0; i < b->count; i++) {
             p = (u8 *)&b->pitch[i];
             v = SND_S8(*p);
@@ -1455,18 +1307,20 @@ void SndWave_Relocate(u8 *base, s32 table) {
             t = b->tune[i] - 0x30;
             f = SND_S8(t);
             *(f32 *)p += f;
-            if (b->waves[i]->b9 == 0) {
-                a = b->waves[i]->base;
+            if (b->waves[i]->flags == 0) {
+                a = (u32)b->waves[i]->base;
                 if ((a & 0xFF000000) != 0xFF000000) {
                     a += table;
-                    b->waves[i]->base = a;
+                    b->waves[i]->base = (u8 *)a;
                 }
-                b->waves[i]->b9 = 1;
-                if (b->waves[i]->pC != 0) {
-                    b->waves[i]->pC += (s32)base;
+                b->waves[i]->flags = 1;
+                if (b->waves[i]->waveInfo.adpcmWave.loop != NULL) {
+                    b->waves[i]->waveInfo.adpcmWave.loop =
+                        (ALADPCMloop *)((s32)b->waves[i]->waveInfo.adpcmWave.loop + (s32)base);
                 }
-                if (b->waves[i]->b8 == 0) {
-                    b->waves[i]->p10 += (s32)base;
+                if (b->waves[i]->type == AL_ADPCM_WAVE) {
+                    b->waves[i]->waveInfo.adpcmWave.book =
+                        (ALADPCMBook *)((s32)b->waves[i]->waveInfo.adpcmWave.book + (s32)base);
                 }
             }
         }
@@ -1509,58 +1363,45 @@ s32 Snd_Random(s32 range) {
     return (f32)range * ((f32)gSndRandSeed / 65536.0f / 65536.0f);
 }
 
-/* TODO(match-debt): register pins reproduce GCC 2.7.2's allocation (a2 = voice, a0 reused for the
- * byte cursor and the rate, v1 for 0x7F and the wave bank); unpinned versions differ by 33+ words. */
-void SndVoice_Reset(SndVoice *voice) {
-    register SndVoice *v asm("$6") = voice;
-    register u8 *p asm("$4") = (u8 *)voice;
-    register s32 i asm("$3") = 0;
-    register u8 c9 asm("$7") = v->unkC9;
-    register u8 ff asm("$5");
-    register s32 rate asm("$4");
-    register s32 v7f asm("$3");
-    register void *wb asm("$3");
+void SndVoice_Reset(SndVoice *v) {
+    u8 *p;
+    u32 i;
+    u8 playing;
 
-    v->unk4 = 0;
-    do {
+    v->pdata = NULL;
+    playing = v->playing;
+    p = (u8 *)v;
+    for (i = 0; i < sizeof(SndVoice); i++) {
         *p++ = 0;
-    } while (++i < sizeof(SndVoice));
-
-    ff = 0xFF;
-    v->unkCC = ff;
-    v->unkBE = ff;
-    rate = 0x6000 / gSndFrameRate;
-    v7f = 0x7F;
-    v->unkD3 = v7f;
-    v->unkBC = v7f;
-    v->unkC1 = v7f;
-    v->unkC7 = ff;
-    v->unkC2 = v7f;
-    v->unkBD = 0x40;
-    v->unkBF = 1;
-    v->unkC6 = 1;
-    v->unkC8 = 0xF;
-    wb = gSndCurWaveBank;
-    v->unkA0 = -1;
-    v->unk9A = 1;
-    v->unkA2 = 1;
-    v->unkA4 = 1;
-    v->unk10 = -1;
-    v->unk9E = 0x80;
-    v->unkB0 = 0x80;
-    v->unk98 = 0x80;
-    v->unk28 = 99.9f;
-    v->unk6C = 0.03125f;
-    v->unk58 = 1.0f;
-    v->unk5C = 1.0f / 255.0f;
-    v->unk60 = 1.0f / 15.0f;
-    v->unkA8 = rate;
-    v->unk9C = rate;
-    if (wb == NULL) {
-        wb = (void *)gSndDefWaveBank;
     }
-    v->unk7C = (s32)wb;
-    v->unkC9 = c9;
+
+    v->oldVolume = 0xFFFF;
+    v->oldReverb = 0xFF;
+    v->oldPan = 0xFF;
+    v->oldFrequency = 99.9f;
+    v->length = 1;
+    v->contVolRepeatCount = 1;
+    v->contPbRepeatCount = 1;
+    v->stopping = -1;
+    v->volscale = 0x80;
+    v->panscale = 0x80;
+    v->temposcale = 0x80;
+    v->channelTempo = v->channelTempoSave = (96 * 256) / gSndFrameRate;
+    v->defaultVelocity = 0x7F;
+    v->volume = 0x7F;
+    v->pan = 0x40;
+    v->bendrange = 2.0f / 64.0f;
+    v->envSpeed = 1;
+    v->envAttackSpeed = 1;
+    v->envAttackCalc = 1.0f;
+    v->envMaxVol = 0x7F;
+    v->envDecaySpeed = 0xFF;
+    v->envDecayCalc = 1.0f / 255.0f;
+    v->envSustainVol = 0x7F;
+    v->envReleaseSpeed = 0xF;
+    v->envReleaseCalc = 1.0f / 15.0f;
+    v->waveBank = gSndCurWaveBank != NULL ? gSndCurWaveBank : gSndDefWaveBank;
+    v->playing = playing;
 }
 
 /* Picks a voice for a sound of sequence seq (slot idx; idx < 0 may use the music voices): a free voice,
@@ -1573,20 +1414,20 @@ s32 SndVoice_Alloc(SndSeq *seq, s32 idx) {
     s32 pick;
 
     if (idx < 0) {
-        for (i = 0, v = (SndVoice *)gSndVoices; i < SND_MUSIC_VOICES; i++, v++) {
-            if (v->unk4 == 0) {
+        for (i = 0, v = gSndVoices; i < SND_MUSIC_VOICES; i++, v++) {
+            if (v->pdata == NULL) {
                 return i;
             }
         }
     }
     for (i = SND_MUSIC_VOICES, v = gSndSfxVoices; i < gSndNumVoices; i++, v++) {
-        if (v->unk4 == 0) {
+        if (v->pdata == NULL) {
             return i;
         }
     }
     for (i = SND_MUSIC_VOICES, v = gSndSfxVoices, best = 0x7FFFFFFF, pick = SND_MUSIC_VOICES - 1; i < gSndNumVoices; i++, v++) {
-        if (v->unk78 != 0 && v->unk48 <= best) {
-            best = v->unk48;
+        if (v->sfxBank != NULL && v->priority <= best) {
+            best = v->priority;
             pick = i;
         }
     }
@@ -1595,182 +1436,155 @@ s32 SndVoice_Alloc(SndSeq *seq, s32 idx) {
     }
     /* Bug: v is never advanced, so this tests the first sfx voice gSndNumVoices - 4 times. */
     for (i = SND_MUSIC_VOICES, v = gSndSfxVoices; i < gSndNumVoices; i++) {
-        if (v->unk78 == 0 && v->unk74 != seq) {
+        if (v->sfxBank == NULL && v->song != seq) {
             return i;
         }
     }
     for (i = SND_MUSIC_VOICES, v = gSndSfxVoices; i < gSndNumVoices; i++, v++) {
-        if (v->unk74 == seq && (*(s32 **)seq->pC)[idx] == v->unk80) {
+        if (v->song == seq && seq->tracks[idx] == v->pbase) {
             return i;
         }
     }
     return idx % (gSndNumVoices - SND_MUSIC_VOICES) + SND_MUSIC_VOICES;
 }
 
-void Snd_RelocatePtrs(void *arg0, s32 arg1, s32 arg2) {
-    s32 *p = arg0;
+inline void Snd_RelocatePtrs(void *ptr, void *base, s32 count) {
+    u32 *dest = ptr;
+    u32 add = (u32)base;
     s32 i;
 
-    for (i = 0; i < arg2; i++, p++) {
-        if (*p != 0) {
-            *p += arg1;
+    for (i = 0; i < count; i++) {
+        if (dest[i] != 0) {
+            dest[i] += add;
         }
     }
 }
 
-inline s32 SndVoice_Setup(SndVoice *v, SndBank *b, s32 idx, s32 a3, s32 a4, s32 a5) {
+inline s32 SndVoice_Setup(SndVoice *v, SndBank *b, s32 idx, s32 vol, s32 pan, s32 prio) {
     SndVoice_Reset(v);
-    v->unkA6 = idx;
-    v->unk78 = b;
-    v->unk9E = a3;
-    v->unkB0 = a4;
-    v->unk44 = gSndNextHandle;
-    v->unk48 = a5;
+    v->fxNumber = idx;
+    v->sfxBank = b;
+    v->volscale = vol;
+    v->panscale = pan;
+    v->handle = gSndNextHandle;
+    v->priority = prio;
     gSndNextHandle++;
-    if (b->unk10 != 0) {
-        v->unk7C = b->unk10;
+    if (b->waveBank != NULL) {
+        v->waveBank = (SndWaveBank *)b->waveBank;
     }
-    v->unk4 = v->unk80 = b->entries[idx].a;
-    return v->unk44;
+    v->pdata = v->pbase = b->entries[idx].data;
+    return v->handle;
 }
 
-s32 SndVoice_PlaySfx(SndBank *b, s32 idx, s32 a2, s32 a3, s32 prio) {
+s32 SndVoice_PlaySfx(SndBank *b, s32 idx, s32 vol, s32 pan, s32 prio) {
     s32 i;
     SndVoice *v;
     SndVoice *bv;
     s32 best;
 
     if (prio == -1) {
-        prio = b->entries[idx].b;
+        prio = b->entries[idx].priority;
     }
     best = prio + 1;
-    for (i = 4, v = gSndSfxVoices; i < gSndNumVoices; i++, v++) {
-        if (v->unk4 == 0) {
-            return SndVoice_Setup(v, b, idx, a2, a3, prio);
+    for (i = SND_MUSIC_VOICES, v = gSndSfxVoices; i < gSndNumVoices; i++, v++) {
+        if (v->pdata == NULL) {
+            return SndVoice_Setup(v, b, idx, vol, pan, prio);
         }
-        if (v->unk78 != 0 && v->unk48 < best) {
-            best = v->unk48;
+        if (v->sfxBank != NULL && v->priority < best) {
+            best = v->priority;
             bv = v;
         }
     }
     if (best < prio) {
-        return SndVoice_Setup(bv, b, idx, a2, a3, prio);
+        return SndVoice_Setup(bv, b, idx, vol, pan, prio);
     }
     return 0;
 }
 
-/* Song header: offsets of its streams relative to the header until the first start. */
-typedef struct {
-    /* 0x00 */ u8 p0[4];
-    /* 0x04 */ s32 nTracks;
-    /* 0x08 */ u8 p8[4];
-    /* 0x0C */ s32 tracks;     /* track streams (also seen as the first of 7 relocated offsets) */
-    /* 0x10 */ s32 volCurves;
-    /* 0x14 */ s32 pitchCurves;
-    /* 0x18 */ s32 p18[3];
-    /* 0x24 */ s32 master;     /* master (tempo) stream */
-    /* 0x28 */ s32 relocated;
-} SongHdr_;
-
-/* Adds base to every non-null offset of the n-entry table t. */
-static inline void Song_Relocate(s32 *t, s32 n, s32 base) {
-    s32 i;
-    s32 b = base; /* TODO(match-debt): the copy keeps base in its own register per call. */
-
-    for (i = 0; i < n; i++) {
-        if (t[i] != 0) {
-            t[i] += b;
-        }
-    }
-}
-
 /* Starts a song: relocates it on first use, then gives the master stream and each track a voice
  * (all with a new handle, which is returned). */
-s32 SndSong_Start(SongHdr_ *song) {
+s32 SndSong_Start(SndSeq *song) {
     s32 n;
     s32 base;
     s32 h;
     s32 i;
     SndVoice *v;
 
-    n = song->nTracks;
+    n = song->numTracks;
     base = (s32)song;
     if (!song->relocated) {
         song->relocated = 1;
-        Song_Relocate(&song->tracks, 7, base);
-        Song_Relocate((s32 *)song->tracks, n, base);
-        Song_Relocate((s32 *)song->volCurves, n, base);
-        Song_Relocate((s32 *)song->pitchCurves, n, base);
+        Snd_RelocatePtrs(&song->tracks, (void *)base, 7);
+        Snd_RelocatePtrs(song->tracks, (void *)base, n);
+        Snd_RelocatePtrs(song->volCurves, (void *)base, n);
+        Snd_RelocatePtrs(song->pitchCurves, (void *)base, n);
     }
     h = gSndNextHandle++;
-    v = &((SndVoice *)gSndVoices)[SndVoice_Alloc((SndSeq *)song, -1)];
+    v = &gSndVoices[SndVoice_Alloc(song, -1)];
     SndVoice_Reset(v);
-    v->unkD2 = 1;
-    v->unk74 = (SndSeq *)song;
-    v->unk0 |= 3;
-    v->unk4 = v->unk80 = song->master;
-    v->unk44 = h;
+    v->velocityOn = 1;
+    v->song = song;
+    v->flags |= 3;
+    v->pdata = v->pbase = song->masterTrack;
+    v->handle = h;
     for (i = 0; i < n; i++) {
-        if (((s32 *)song->tracks)[i] != 0) {
-            v = &((SndVoice *)gSndVoices)[SndVoice_Alloc((SndSeq *)song, i)];
+        if (song->tracks[i] != NULL) {
+            v = &gSndVoices[SndVoice_Alloc(song, i)];
             SndVoice_Reset(v);
-            v->unkD2 = 1;
-            v->unk74 = (SndSeq *)song;
-            v->unk0 |= 1;
-            v->unk38 = v->unk8C = ((u8 **)song->volCurves)[i];
-            v->unk34 = v->unk88 = ((u8 **)song->pitchCurves)[i];
-            v->unk4 = v->unk80 = ((s32 *)song->tracks)[i];
-            v->unk44 = h;
+            v->velocityOn = 1;
+            v->song = song;
+            v->flags |= 1;
+            v->pvolume = v->pvolumeBase = song->volCurves[i];
+            v->ppitchbend = v->ppitchbendBase = song->pitchCurves[i];
+            v->pdata = v->pbase = song->tracks[i];
+            v->handle = h;
         }
     }
-    gSndCurWaveBank = 0;
+    gSndCurWaveBank = NULL;
     return h;
 }
 
 void SndVoice_SetFlags(s32 id, s32 mask, s32 bits) {
     s32 i;
-    SndVoice *v = (*(SndVoice * *)&gSndVoices);
+    SndVoice *v = gSndVoices;
 
     for (i = 0; i < gSndNumVoices; i++, v++) {
-        if (v->unk44 == id) {
-            v->unk0 = (v->unk0 & mask) | bits;
+        if (v->handle == id) {
+            v->flags = (v->flags & mask) | bits;
         }
     }
 }
 
-
-s32 SndCmd_End(SndVoice *c) {
-    c->unk38 = 0;
-    c->unk34 = 0;
-    c->unk74 = 0;
-    c->unk78 = 0;
-    c->unk44 = 0;
-    c->unk8 = 0;
-    return 0;
+u8 *SndCmd_End(SndVoice *c, u8 *p) {
+    c->pvolume = NULL;
+    c->ppitchbend = NULL;
+    c->song = NULL;
+    c->sfxBank = NULL;
+    c->handle = 0;
+    c->pendingWave = NULL;
+    return NULL;
 }
 
-u8 *SndCmd_Op81(SndVoice *s, u8 *p) {
+u8 *SndCmd_SetWave(SndVoice *s, u8 *p) {
     s32 v = *p++;
     if (v & 0x80) {
         v = *p++ | ((v & 0x7F) << 8);
     }
-    s->unkAE = v;
+    s->wave = v;
     return p;
 }
 
-
-u8 *SndCmd_Op82(SndVoice *s, u8 *p) {
+u8 *SndCmd_PortamentoOn(SndVoice *s, u8 *p) {
     u8 v = *p++;
-    s->unkB8 = v;
+    s->port = v;
     if (v) {
-        s->unk50 = s->unk2C;
+        s->portBase = s->baseNote;
     }
     return p;
 }
 
-
-s32 SndCmd_Op83(SndVoice *c, s32 ptr) {
-    c->unkB8 = 0;
+u8 *SndCmd_PortamentoOff(SndVoice *c, u8 *ptr) {
+    c->port = 0;
     return ptr;
 }
 
@@ -1782,22 +1596,22 @@ u8 *SndCmd_SetEnvelope(SndVoice *s, u8 *p) {
     if (n == 0) {
         n = 1;
     }
-    s->unkBF = n;
-    s->unk64 = 1024 / n;
-    s->unkC0 = *p++;
+    s->envSpeed = n;
+    s->envSpeedCalc = 1024 / n;
+    s->envInitVol = *p++;
     n = *p++;
-    s->unkC6 = n;
+    s->envAttackSpeed = n;
     c = *p++;
-    s->unk58 = (1.0 / (f32)n) * (f32)(c - s->unkC0);
-    s->unkC1 = c;
+    s->envAttackCalc = (1.0 / (f32)n) * (f32)(c - s->envInitVol);
+    s->envMaxVol = c;
     n = *p++;
-    s->unkC7 = n;
+    s->envDecaySpeed = n;
     c = *p++;
-    s->unk5C = (1.0 / (f32)n) * (f32)(c - s->unkC1);
-    s->unkC2 = c;
+    s->envDecayCalc = (1.0 / (f32)n) * (f32)(c - s->envMaxVol);
+    s->envSustainVol = c;
     n = *p++;
-    s->unkC8 = n;
-    s->unk60 = 1.0 / (f32)n;
+    s->envReleaseSpeed = n;
+    s->envReleaseCalc = 1.0 / (f32)n;
     return p;
 }
 
@@ -1808,15 +1622,15 @@ u8 *SndCmd_SetTempo(SndVoice *s, u8 *p) {
     SndVoice *v;
 
     p++;
-    scaled = (tempo * s->unk98) >> 7;
-    if (s->unk78 != 0) {
-        s->unk9C = tempo;
+    scaled = (tempo * s->temposcale) >> 7;
+    if (s->sfxBank != NULL) {
+        s->channelTempo = tempo;
     } else {
-        v = (*(SndVoice * *)&gSndVoices);
+        v = gSndVoices;
         for (i = 0; i < gSndNumVoices; i++, v++) {
-            if (v->unk74 == s->unk74) {
-                v->unkA8 = tempo;
-                v->unk9C = scaled;
+            if (v->song == s->song) {
+                v->channelTempoSave = tempo;
+                v->channelTempo = scaled;
             }
         }
     }
@@ -1826,25 +1640,24 @@ u8 *SndCmd_SetTempo(SndVoice *s, u8 *p) {
 u8 *SndCmd_SetReleaseLead(SndVoice *c, u8 *ptr) {
     s16 v = *ptr;
 
-    c->unkB2 = 0;
-    c->unkB4 = v;
+    c->cutoff = 0;
+    c->endit = v;
     return ptr + 1;
 }
 
 u8 *SndCmd_SetReleaseTime(SndVoice *s, u8 *p) {
     s32 hi = *p++;
     s32 lo = *p++;
-    s->unkB4 = 0;
-    s->unkB2 = lo | (hi << 8);
+    s->endit = 0;
+    s->cutoff = lo | (hi << 8);
     return p;
 }
 
-
 u8 *SndCmd_VibratoOn(SndVoice *s, u8 *p) {
-    s->unkB6 = *p++;
-    s->unkD5 = *p++;
-    s->unk20 = (f32)*p / 50.0;
-    s->unkDC = 6.2831852 / (f32)s->unkD5;
+    s->vibDelay = *p++;
+    s->vibSpeed = *p++;
+    s->vibAmount = (f32)*p / 50.0;
+    s->vibPrecalc = 6.2831852 / (f32)s->vibSpeed;
     return p + 1;
 }
 
@@ -1852,45 +1665,44 @@ u8 *SndCmd_VibratoOnNeg(SndVoice *s, u8 *p) {
     f32 a;
     f32 b;
 
-    s->unkB6 = *p++;
-    s->unkD5 = *p++;
-    a = 6.2831852 / (f32)*(volatile u8 *)&s->unkD5;
+    s->vibDelay = *p++;
+    s->vibSpeed = *p++;
+    a = 6.2831852 / (f32)*(volatile u8 *)&s->vibSpeed;
     b = -(f32)*p++ / 50.0;
-    s->unkDC = a;
-    s->unk20 = b;
+    s->vibPrecalc = a;
+    s->vibAmount = b;
     return p;
 }
 
-s32 SndCmd_VibratoOff(SndVoice *c, s32 ptr) {
-    c->unkD5 = 0;
-    c->unk68 = 0;
+u8 *SndCmd_VibratoOff(SndVoice *c, u8 *ptr) {
+    c->vibSpeed = 0;
+    c->vibrato = 0;
     return ptr;
 }
 
-u8 *SndCmd_Op8B(SndVoice *s, u8 *p) {
+u8 *SndCmd_SetFixedLength(SndVoice *s, u8 *p) {
     s32 v = *p++;
     if (v >= 0x80) {
         v &= 0x7F;
         v <<= 8;
         v |= *p++;
     }
-    s->unkAC = v;
+    s->fixedLength = v;
     return p;
 }
 
-
-s32 SndCmd_Op8C(SndVoice *c, s32 ptr) {
-    c->unkB7 = 1;
+u8 *SndCmd_IgnoreLength(SndVoice *c, u8 *ptr) {
+    c->ignore = 1;
     return ptr;
 }
 
 u8 *SndCmd_SetTranspose(SndVoice *c, u8 *ptr) {
-    c->unkB9 = *ptr;
+    c->transpose = *ptr;
     return ptr + 1;
 }
 
-s32 SndCmd_IgnoreTranspose(SndVoice *c, s32 ptr) {
-    c->unkBA = 1;
+u8 *SndCmd_IgnoreTranspose(SndVoice *c, u8 *ptr) {
+    c->ignoreTranspose = 1;
     return ptr;
 }
 
@@ -1902,105 +1714,105 @@ u8 *SndCmd_SetFineTune(SndVoice *s, u8 *p) {
         v |= -0x100;
     }
     f = (f32)v / 100.0;
-    s->unk30 = s->unk30 - s->unk90 + f;
-    s->unk90 = f;
+    s->freqOffset = s->freqOffset - s->distort + f;
+    s->distort = f;
     return p;
 }
 
-s32 SndCmd_Op91(SndVoice *c, s32 ptr) {
-    c->unkD6 = 1;
+u8 *SndCmd_EnvTriggerOff(SndVoice *c, u8 *ptr) {
+    c->envTriggerOff = 1;
     return ptr;
 }
 
-s32 SndCmd_Op92(SndVoice *c, s32 ptr) {
-    c->unkD6 = 0;
+u8 *SndCmd_EnvTriggerOn(SndVoice *c, u8 *ptr) {
+    c->envTriggerOff = 0;
     return ptr;
 }
 
-s32 SndCmd_Op93(SndVoice *c, s32 ptr) {
-    c->unkD7 = 1;
+u8 *SndCmd_KeyOnOff(SndVoice *c, u8 *ptr) {
+    c->triggerOff = 1;
     return ptr;
 }
 
-s32 SndCmd_Op94(SndVoice *c, s32 ptr) {
-    c->unkD7 = 0;
+u8 *SndCmd_KeyOnOn(SndVoice *c, u8 *ptr) {
+    c->triggerOff = 0;
     return ptr;
 }
 
 u8 *SndCmd_LoopStart(SndVoice *s, u8 *p) {
-    s32 i = s->unkDB;
+    s32 i = s->forStackCount;
 
-    s->unk120[i] = *p++;
-    s->unkE0[i] = p;
-    s->unkF0[i] = s->unk38;
-    s->unk100[i] = s->unk34;
-    s->unk124[i] = s->unkBC;
-    s->unk128[i] = s->unk70;
-    s->unk110[i] = s->unkA2;
-    s->unk118[i] = s->unkA4;
-    s->unkDB++;
+    s->forCount[i] = *p++;
+    s->forStack[i] = p;
+    s->forVolume[i] = s->pvolume;
+    s->forPitchbend[i] = s->ppitchbend;
+    s->forVolumeVal[i] = s->volume;
+    s->forPitchbendVal[i] = s->pitchbendPrecalc;
+    s->forVolCount[i] = s->contVolRepeatCount;
+    s->forPbCount[i] = s->contPbRepeatCount;
+    s->forStackCount++;
     return p;
 }
 
 u8 *SndCmd_LoopEnd(SndVoice *s, u8 *p) {
-    s32 i = s->unkDB - 1;
+    s32 i = s->forStackCount - 1;
 
-    if (s->unk120[i] != 0xFF) {
-        if (--s->unk120[i] == 0) {
-            s->unkDB = i;
+    if (s->forCount[i] != 0xFF) {
+        if (--s->forCount[i] == 0) {
+            s->forStackCount = i;
             i = -1;
         }
     }
     if (i >= 0) {
-        p = s->unkE0[i];
-        s->unk38 = s->unkF0[i];
-        s->unk34 = s->unk100[i];
-        s->unkBC = s->unk124[i];
-        s->unk70 = s->unk128[i];
-        s->unkA2 = s->unk110[i];
-        s->unkA4 = s->unk118[i];
-        s->unk24 = s->unk70 * s->unk6C;
+        p = s->forStack[i];
+        s->pvolume = s->forVolume[i];
+        s->ppitchbend = s->forPitchbend[i];
+        s->volume = s->forVolumeVal[i];
+        s->pitchbendPrecalc = s->forPitchbendVal[i];
+        s->contVolRepeatCount = s->forVolCount[i];
+        s->contPbRepeatCount = s->forPbCount[i];
+        s->pitchbend = s->pitchbendPrecalc * s->bendrange;
     }
     return p;
 }
 
 u8 *SndCmd_TrillOn(SndVoice *s, u8 *p) {
-    s->unkD8 = *p++;
-    s->unkCE = *p++;
-    s->unkCF = *p;
+    s->wobbleAmount = *p++;
+    s->wobbleOnSpeed = *p++;
+    s->wobbleOffSpeed = *p;
     return p + 1;
 }
 
-s32 SndCmd_TrillOff(SndVoice *c, s32 ptr) {
-    c->unkCE = 0;
+u8 *SndCmd_TrillOff(SndVoice *c, u8 *ptr) {
+    c->wobbleOnSpeed = 0;
     return ptr;
 }
 
-s32 SndCmd_Op99(SndVoice *c, s32 ptr) {
-    c->unkD2 = 1;
+u8 *SndCmd_VelocityOn(SndVoice *c, u8 *ptr) {
+    c->velocityOn = 1;
     return ptr;
 }
 
-s32 SndCmd_Op9A(SndVoice *c, s32 ptr) {
-    c->unkD2 = 0;
+u8 *SndCmd_VelocityOff(SndVoice *c, u8 *ptr) {
+    c->velocityOn = 0;
     return ptr;
 }
 
-u8 *SndCmd_Op9B(SndVoice *c, u8 *ptr) {
+u8 *SndCmd_SetDefaultVelocity(SndVoice *c, u8 *ptr) {
     u8 v = *ptr;
 
-    c->unkD2 = 0;
-    c->unkD3 = v;
+    c->velocityOn = 0;
+    c->defaultVelocity = v;
     return ptr + 1;
 }
 
 u8 *SndCmd_SetPan(SndVoice *c, u8 *ptr) {
-    c->unkBD = *ptr >> 1;
+    c->pan = *ptr >> 1;
     return ptr + 1;
 }
 
-s32 SndCmd_Skip2(s32 arg0, s32 arg1) {
-    return arg1 + 2;
+u8 *SndCmd_Skip2(SndVoice *c, u8 *ptr) {
+    return ptr + 2;
 }
 
 u8 *SndCmd_SetPatch(SndVoice *s, u8 *p) {
@@ -2010,18 +1822,17 @@ u8 *SndCmd_SetPatch(SndVoice *s, u8 *p) {
         v <<= 8;
         v |= *p++;
     }
-    s->unk84 = s->unk74->unk1C + v * 6;
+    s->pdrums = s->song->drums + v * 6;
     return p;
 }
 
-
-s32 SndCmd_ClearPatch(SndVoice *c, s32 ptr) {
-    c->unk84 = 0;
+u8 *SndCmd_ClearPatch(SndVoice *c, u8 *ptr) {
+    c->pdrums = NULL;
     return ptr;
 }
 
-s32 SndCmd_Skip1(s32 arg0, s32 arg1) {
-    return arg1 + 1;
+u8 *SndCmd_Skip1(SndVoice *c, u8 *ptr) {
+    return ptr + 1;
 }
 
 /* Sets the event, volume-curve and pitch-curve offsets (16-bit big-endian each). */
@@ -2033,42 +1844,40 @@ u8 *SndCmd_SetCurves(SndVoice *s, u8 *p) {
     off += *p++;
     v = *p++ << 8;
     v += *p++;
-    s->unkA2 = 1;
-    s->unk38 = s->unk8C + v;
+    s->contVolRepeatCount = 1;
+    s->pvolume = s->pvolumeBase + v;
     v = *p++ << 8;
     v += *p++;
-    s->unkA4 = 1;
-    s->unk34 = s->unk88 + v;
-    return (u8 *)(s->unk80 + off);
+    s->contPbRepeatCount = 1;
+    s->ppitchbend = s->ppitchbendBase + v;
+    return s->pbase + off;
 }
 
 u8 *SndCmd_SetFxMix(SndVoice *c, u8 *ptr) {
-    c->unkCA = *ptr;
+    c->reverb = *ptr;
     return ptr + 1;
 }
 
 u8 *SndCmd_RandomTranspose(SndVoice *s, u8 *p) {
-    s->unkB9 = Snd_Random(*p++);
-    s->unkB9 += *p++;
+    s->transpose = Snd_Random(*p++);
+    s->transpose += *p++;
     return p;
 }
 
 u8 *SndCmd_RandomVolume(SndVoice *s, u8 *p) {
-    s->unkBC = Snd_Random(*p++);
-    s->unkBC += *p++;
+    s->volume = Snd_Random(*p++);
+    s->volume += *p++;
     return p;
 }
-
 
 u8 *SndCmd_RandomPan(SndVoice *s, u8 *p) {
-    s->unkBD = Snd_Random(*p++);
-    s->unkBD += *p++;
+    s->pan = Snd_Random(*p++);
+    s->pan += *p++;
     return p;
 }
 
-
 u8 *SndCmd_SetVolume(SndVoice *c, u8 *ptr) {
-    c->unkBC = *ptr;
+    c->volume = *ptr;
     return ptr + 1;
 }
 
@@ -2081,15 +1890,15 @@ u8 *SndCmd_PlaySfx(SndVoice *s, u8 *p) {
     if (v >= 0x80) {
         v = ((v & 0x7F) << 8) + *p++;
     }
-    s->unk48++;
-    id = SndVoice_PlaySfx(s->unk78, v, s->unk9E, s->unkB0, s->unk48);
-    s->unk48--;
+    s->priority++;
+    id = SndVoice_PlaySfx(s->sfxBank, v, s->volscale, s->panscale, s->priority);
+    s->priority--;
     if (id != 0) {
-        vc = (*(SndVoice * *)&gSndVoices);
+        vc = gSndVoices;
         for (i = 0; i < gSndNumVoices; i++, vc++) {
-            if (vc->unk44 == id) {
-                vc->unk44 = s->unk44;
-                vc->unk7C = ((SeqY2_ *)s)->unk7C;
+            if (vc->handle == id) {
+                vc->handle = s->handle;
+                vc->waveBank = s->waveBank;
             }
         }
     }
@@ -2099,18 +1908,18 @@ u8 *SndCmd_PlaySfx(SndVoice *s, u8 *p) {
 u8 *SndCmd_SetBendRange(SndVoice *c, u8 *ptr) {
     f32 v;
 
-    v = (f32)*ptr * D_801016A0;
-    c->unk6C = v;
-    c->unk24 = c->unk70 * v;
+    v = (f32)*ptr * (1.0 / 64.0);
+    c->bendrange = v;
+    c->pitchbend = c->pitchbendPrecalc * v;
     return ptr + 1;
 }
 
 u8 *SndCmd_SetAutoPanRate(SndVoice *c, u8 *ptr) {
-    c->unkD4 = *ptr;
+    c->sweepSpeed = *ptr;
     return ptr + 1;
 }
 
-u8 *SndCmd_SelectFx(s32 arg0, u8 *ptr) {
+u8 *SndCmd_SelectFx(SndVoice *c, u8 *ptr) {
     u8 v = *ptr++;
 
     if (gSndSeqFxControl == 1) {
@@ -2119,7 +1928,7 @@ u8 *SndCmd_SelectFx(s32 arg0, u8 *ptr) {
     return ptr;
 }
 
-u8 *SndCmd_Marker(Seq12_ *s, u8 *p) {
+u8 *SndCmd_Marker(SndVoice *s, u8 *p) {
     u8 a;
     s32 len; /* variable-length field, decoded but unused */
 
@@ -2128,149 +1937,117 @@ u8 *SndCmd_Marker(Seq12_ *s, u8 *p) {
     if (len & 0x80) {
         len = ((len & 0x7F) << 8) | *p++;
     }
-    if ((s->unk0 & 3) == 2) {
-        if (gSndMarkerCallback != 0) {
-            ((void (*)(s32, u8))gSndMarkerCallback)(s->unk44, a);
+    if ((s->flags & 3) == 2) {
+        if (gSndMarkerCallback != NULL) {
+            gSndMarkerCallback(s->handle, a);
         }
     }
     return p;
 }
 
-
-s32 SndCmd_OpAC(SndVoice *c, s32 ptr) {
-    c->unkAC = 0;
+u8 *SndCmd_ClearFixedLength(SndVoice *c, u8 *ptr) {
+    c->fixedLength = 0;
     return ptr;
 }
 
-void SndSyn_Init(s32 arg0, s32 arg1) {
-    if (n_alGlobals == 0) {
-        n_alGlobals = arg0;
-        if (n_syn == 0) {
-            SndFx_UseCustomConfig(arg1);
-            D_8014C6D0 = n_alGlobals;
-            n_syn = (void *)n_alGlobals;
-            SndSyn_New((SndSynConfig *)arg1);
+void SndSyn_Init(N_ALSynth *g, ALSynConfig *c) {
+    if (n_alGlobals == NULL) {
+        n_alGlobals = g;
+        if (n_syn == NULL) {
+            SndFx_UseCustomConfig(c);
+            gSndFxSyn = n_alGlobals;
+            n_syn = n_alGlobals;
+            SndSyn_New(c);
         }
     }
 }
 
-void _n_initPVoice(void *, s32, void *);
-s32 SndFx_Create(s32 arg0);
-void n_alFxPull(void);
-void n_alAuxBusPull(void);
-
-/* The game's own copy of n_alSynNew (debug heap allocator), on mirror types of n_audio.h. */
-void SndSyn_New(SndSynConfig *c) {
-    void *hp = c->heap;
+/* The game's own copy of n_alSynNew (debug heap allocator), on n_audio.h types. */
+void SndSyn_New(ALSynConfig *c) {
+    ALHeap *hp = c->heap;
     s32 i;
-    SndPVoice *pv;
-    SndParam *q;
+    N_PVoice *pv;
+    ALParam *q;
 
-    ((SndSynth *)n_syn)->head = 0;
-    ((SndSynth *)n_syn)->numPVoices = c->maxPVoices;
-    ((SndSynth *)n_syn)->curSamples = 0;
-    ((SndSynth *)n_syn)->paramSamples = 0;
-    ((SndSynth *)n_syn)->outputRate = c->outputRate;
-    ((SndSynth *)n_syn)->maxOutSamples = 184;
-    ((SndSynth *)n_syn)->dma = c->dmaproc;
-    ((SndSynth *)n_syn)->maxAuxBusses = 1;
-    ((SndSynth *)n_syn)->outBuf = 0;
-    ((SndSynth *)n_syn)->auxBus = (SndAuxBus *)alHeapDBAlloc(0, 0, hp, 1, 0x44);
-    ((SndSynth *)n_syn)->auxBus->sourceCount = 0;
-    ((SndSynth *)n_syn)->auxBus->maxSources = c->maxPVoices;
-    ((SndSynth *)n_syn)->auxBus->sources = (SndPVoice **)alHeapDBAlloc(0, 0, hp, c->maxPVoices, 4);
-    ((SndSynth *)n_syn)->mainBus = (SndMainBus *)alHeapDBAlloc(0, 0, hp, 1, 0x14);
-    if (c->fxType != 0) {
-        ((SndSynth *)n_syn)->auxBus->fx = ((s32 (*)(s32, SndSynConfig *, void *))SndFx_Create)(0, c, hp);
-        ((SndSynth *)n_syn)->mainBus->pull = n_alFxPull;
+    n_syn->head = NULL;
+    n_syn->numPVoices = c->maxPVoices;
+    n_syn->curSamples = 0;
+    n_syn->paramSamples = 0;
+    n_syn->outputRate = c->outputRate;
+    n_syn->maxOutSamples = 184;
+    n_syn->dma = c->dmaproc;
+    n_syn->sv_first = 1;
+    n_syn->sv_dramout = NULL;
+    n_syn->auxBus = (N_ALAuxBus *)alHeapDBAlloc(0, 0, hp, 1, sizeof(N_ALAuxBus));
+    n_syn->auxBus->sourceCount = 0;
+    n_syn->auxBus->maxSources = c->maxPVoices;
+    n_syn->auxBus->sources = (N_PVoice **)alHeapDBAlloc(0, 0, hp, c->maxPVoices, sizeof(N_PVoice *));
+    n_syn->mainBus = (N_ALMainBus *)alHeapDBAlloc(0, 0, hp, 1, sizeof(N_ALMainBus));
+    if (c->fxType != AL_FX_NONE) {
+        n_syn->auxBus->fx = SndFx_Create(0, c, hp);
+        n_syn->mainBus->pull = n_alFxPull;
     } else {
-        ((SndSynth *)n_syn)->mainBus->pull = n_alAuxBusPull;
+        n_syn->mainBus->pull = n_alAuxBusPull;
     }
-    ((SndSynth *)n_syn)->pFreeList.next = 0;
-    ((SndSynth *)n_syn)->pFreeList.prev = 0;
-    ((SndSynth *)n_syn)->pLameList.next = 0;
-    ((SndSynth *)n_syn)->pLameList.prev = 0;
-    ((SndSynth *)n_syn)->pAllocList.next = 0;
-    ((SndSynth *)n_syn)->pAllocList.prev = 0;
-    pv = (SndPVoice *)alHeapDBAlloc(0, 0, hp, c->maxPVoices, 0x8C);
+    n_syn->pFreeList.next = NULL;
+    n_syn->pFreeList.prev = NULL;
+    n_syn->pLameList.next = NULL;
+    n_syn->pLameList.prev = NULL;
+    n_syn->pAllocList.next = NULL;
+    n_syn->pAllocList.prev = NULL;
+    pv = (N_PVoice *)alHeapDBAlloc(0, 0, hp, c->maxPVoices, sizeof(N_PVoice));
     for (i = 0; i < c->maxPVoices; i++) {
-        alLink(&pv[i], &((SndSynth *)n_syn)->pFreeList);
-        pv[i].vvoice = 0;
-        _n_initPVoice(&pv[i], ((SndSynth *)n_syn)->dma, hp);
-        ((SndSynth *)n_syn)->auxBus->sources[((SndSynth *)n_syn)->auxBus->sourceCount++] = &pv[i];
+        alLink(&pv[i].node, &n_syn->pFreeList);
+        pv[i].vvoice = NULL;
+        _n_initPVoice(&pv[i], n_syn->dma, hp);
+        n_syn->auxBus->sources[n_syn->auxBus->sourceCount++] = &pv[i];
     }
-    q = (SndParam *)alHeapDBAlloc(0, 0, hp, c->maxUpdates, 0x1C);
-    ((SndSynth *)n_syn)->paramList = 0;
+    q = (ALParam *)alHeapDBAlloc(0, 0, hp, c->maxUpdates, sizeof(ALParam));
+    n_syn->paramList = NULL;
     for (i = 0; i < c->maxUpdates; i++) {
-        q[i].next = ((SndSynth *)n_syn)->paramList;
-        ((SndSynth *)n_syn)->paramList = &q[i];
+        q[i].next = n_syn->paramList;
+        n_syn->paramList = &q[i];
     }
-    ((SndSynth *)n_syn)->heap = hp;
+    n_syn->heap = hp;
 }
 
-s32 SndFx_Create(s32 arg0) {
-    s32 i = (s16)arg0;
-
-    SndFx_Alloc(&((SndSynth *)n_syn)->auxBus->unk24[i]);
-    return ((SndSynth *)n_syn)->auxBus->unk24[i];
+ALFx *SndFx_Create(s16 bus, ALSynConfig *c, ALHeap *hp) {
+    SndFx_Alloc(&n_syn->auxBus->fxSlots[bus], c, hp);
+    return n_syn->auxBus->fxSlots[bus];
 }
 
+void SndFx_Alloc(ALFx **rp, ALSynConfig *c, ALHeap *hp) {
+    ALFx *r;
 
-s32 alFxParamHdl();
-extern s32 D_8014C6E0;
-extern s32 D_8014C6E4;
-extern s32 D_8014C6E8;
-extern s32 D_8014C6EC;
-extern s32 D_8014C6F0;
-extern s32 D_8014C6F4;
-
-void SndFx_Alloc(s32 *rp, u8 *c, void *hp) {
-    s32 r;
-
-    r = alHeapDBAlloc(0, 0, hp, 1, 0x2C);
+    r = (ALFx *)alHeapDBAlloc(0, 0, hp, 1, sizeof(ALFx));
     *rp = r;
-    *(void **)(r + 0x28) = alFxParamHdl;
-    D_8014C6E0 = alHeapDBAlloc(0, 0, hp, SndFx_MaxSections(), 0x28);
-    D_8014C6E4 = alHeapDBAlloc(0, 0, hp, SndFx_MaxLength(), 2);
-    D_8014C6E8 = alHeapDBAlloc(0, 0, hp, 1, 0x34);
-    D_8014C6EC = alHeapDBAlloc(0, 0, hp, 1, 0x20);
-    D_8014C6F0 = alHeapDBAlloc(0, 0, hp, 1, 0x30);
-    D_8014C6F4 = alHeapDBAlloc(0, 0, hp, 1, 8);
-    SndFx_SetParams(*(s32 *)(c + 0x20));
+    r->paramHdl = alFxParamHdl;
+    gSndFxPool.delay = (ALDelay *)alHeapDBAlloc(0, 0, hp, SndFx_MaxSections(), sizeof(ALDelay));
+    gSndFxPool.base = (s16 *)alHeapDBAlloc(0, 0, hp, SndFx_MaxLength(), sizeof(s16));
+    gSndFxPool.resampler = (ALResampler *)alHeapDBAlloc(0, 0, hp, 1, sizeof(ALResampler));
+    gSndFxPool.resampleState = (RESAMPLE_STATE *)alHeapDBAlloc(0, 0, hp, 1, sizeof(RESAMPLE_STATE));
+    gSndFxPool.lowpass = (ALLowPass *)alHeapDBAlloc(0, 0, hp, 1, sizeof(ALLowPass));
+    gSndFxPool.lowpassState = (POLEF_STATE *)alHeapDBAlloc(0, 0, hp, 1, sizeof(POLEF_STATE));
+    SndFx_SetParams(c->params);
 }
-
-
-typedef struct { s16 fc; s16 fgain; s32 pad4; s16 fccoef[16]; void *fstate; s32 first; } LPF_;
-typedef struct { u8 filter[0x14]; void *state; f32 ratio; s32 upitch; f32 delta; s32 first; void *ctrlList; void *ctrlTail; s32 motion; } RSF_;
-typedef struct { u32 input; u32 output; s16 ffcoef; s16 fbcoef; s16 gain; f32 rsinc; f32 rsval; s32 rsdelta; f32 rsgain; LPF_ *lp; RSF_ *rs; } DLF_;
-typedef struct { u8 filter[0x14]; s16 *base; s16 *input; u32 length; DLF_ *delay; u8 section_count; s32 pad28; } FXF_;
-typedef struct { s32 maxVVoices; s32 maxPVoices; s32 maxUpdates; s32 maxFXbusses; void *dmaproc; void *heap; s32 outputRate; u8 fxType; s32 *params; } SCF_;
-void _init_lpfilter(void *);
-
-extern s32 D_8014C6D0;
-typedef struct { s32 delay; s32 base; s32 pool[4]; } FxPool_;
 
 void SndFx_SetParams(s32 *param) {
-    u16 i, j, k;
-    DLF_ *d;
-    FXF_ *r;
-    s32 *pool;
-    s32 *pool2;
+    u16 i, j;
+    ALDelay *d;
+    ALFx *r;
 
-    r = *(FXF_ **)(*(u8 **)(D_8014C6D0 + 0x34) + 0x24);
+    r = gSndFxSyn->auxBus->fxSlots[0];
     j = 0;
     r->section_count = param[j++];
     r->length = param[j++];
-    r->delay = (DLF_ *)((FxPool_ *)&D_8014C6E0)->delay;
-    r->base = (s16 *)((FxPool_ *)&D_8014C6E0)->base;
+    r->delay = gSndFxPool.delay;
+    r->base = gSndFxPool.base;
     r->input = r->base;
     for (i = 0; i < r->length; i++) {
         r->base[i] = 0;
     }
     i = 0;
     if (r->section_count != 0) {
-        pool = ((FxPool_ *)&D_8014C6E0)->pool;
-        pool2 = pool + 2;
         do {
             d = &r->delay[i];
             d->input = param[j++];
@@ -2279,26 +2056,26 @@ void SndFx_SetParams(s32 *param) {
             d->ffcoef = param[j++];
             d->gain = param[j++];
             if (param[j]) {
-                d->rsinc = ((((f32)param[j++]) / 1000) * 2.0) / *(s32 *)(D_8014C6D0 + 0x40);
+                d->rsinc = ((((f32)param[j++]) / 1000) * 2.0) / gSndFxSyn->outputRate;
                 d->rsgain = (((f32)param[j++]) / 173123.404906676) * (d->output - d->input);
                 d->rsval = 1.0;
                 d->rsdelta = 0.0;
-                d->rs = (RSF_ *)pool[0];
-                d->rs->state = (void *)pool[1];
+                d->rs = gSndFxPool.resampler;
+                d->rs->state = gSndFxPool.resampleState;
                 d->rs->delta = 0.0;
                 d->rs->first = 1;
             } else {
-                d->rs = 0;
+                d->rs = NULL;
                 j++;
                 j++;
             }
             if (param[j]) {
-                d->lp = (LPF_ *)pool2[0];
-                d->lp->fstate = (void *)pool2[1];
+                d->lp = gSndFxPool.lowpass;
+                d->lp->fstate = gSndFxPool.lowpassState;
                 d->lp->fc = param[j++];
                 _init_lpfilter(d->lp);
             } else {
-                d->lp = 0;
+                d->lp = NULL;
                 j++;
             }
             i++;
@@ -2306,46 +2083,44 @@ void SndFx_SetParams(s32 *param) {
     }
 }
 
-void SndFx_UseCustomConfig(SndSynConfig *c) {
-    c->fxType = 6; /* AL_FX_CUSTOM */
-    c->params = &D_800FACF8;
+void SndFx_UseCustomConfig(ALSynConfig *c) {
+    c->fxType = AL_FX_CUSTOM;
+    c->params = gSndFxBigRoomParams;
 }
 
 s32 SndFx_MaxSections(void) {
     s32 i;
     s32 max = 0;
 
-    for (i = 0; ((Entry_ * *)&gSndFxPresets)[i] != 0; i++) {
-        if (max < ((Entry_ * *)&gSndFxPresets)[i]->unk0) {
-            max = ((Entry_ * *)&gSndFxPresets)[i]->unk0;
+    for (i = 0; gSndFxPresets[i] != NULL; i++) {
+        if (max < gSndFxPresets[i]->sections) {
+            max = gSndFxPresets[i]->sections;
         }
     }
     return max;
 }
-
 
 s32 SndFx_MaxLength(void) {
     s32 i;
     s32 max = 0;
 
-    for (i = 0; ((Entry_ * *)&gSndFxPresets)[i] != 0; i++) {
-        if (max < ((Entry_ * *)&gSndFxPresets)[i]->unk4) {
-            max = ((Entry_ * *)&gSndFxPresets)[i]->unk4;
+    for (i = 0; gSndFxPresets[i] != NULL; i++) {
+        if (max < gSndFxPresets[i]->length) {
+            max = gSndFxPresets[i]->length;
         }
     }
     return max;
 }
 
+s32 SndFx_SelectPreset(s32 preset) {
+    N_ALAuxBus *mb;
 
-s32 SndFx_SelectPreset(s32 arg0) {
-    SndAuxBus *mb;
-
-    if (arg0 >= gSndFxPresetCount) {
+    if (preset >= gSndFxPresetCount) {
         return 1;
     } else {
-        SndFx_SetParams(((s32 *)&gSndFxPresets)[arg0]);
-        mb = ((SndSynth *)D_8014C6D0)->auxBus;
-        alFxParam(mb->fx, 1, (s32)mb);
+        SndFx_SetParams((s32 *)gSndFxPresets[preset]);
+        mb = gSndFxSyn->auxBus;
+        alFxParam(mb->fx, AL_FILTER_SET_SOURCE, mb);
         return 0;
     }
 }

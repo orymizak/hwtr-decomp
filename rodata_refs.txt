@@ -90,6 +90,7 @@ SndCmd_SetEnvelope D_80101670
 SndCmd_VibratoOn D_80101678 D_80101680
 SndCmd_VibratoOnNeg D_80101688 D_80101690
 SndCmd_SetFineTune D_80101698
+SndCmd_SetBendRange D_801016A0
 SndFx_SetParams D_801016B0 D_801016B8
 n_alFxNew jtbl_801016C0 D_801016D8 D_801016E0
 n_alEnvmixerPull jtbl_801016F0

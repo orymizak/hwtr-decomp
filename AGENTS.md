@@ -162,7 +162,21 @@ Each task proposes the final file name in the table below; R1 applies all rename
       `Texture` in `unit_0D1F0.c`/`unit_1CC80.c`, and standard F3DEX2 GBI macros in `SortQueue_Draw`;
       verified all 7 `TODO(match-debt)` items still affect GCC 2.7.2 codegen and preserved all 3 user
       `TODO` comments in `unit_1CC80.c`.
-- [ ] **L8** Sound driver: `unit_6E610` (692 `unk`).
+- [x] **L8** (2026-12-02) Sound driver (`libmus` player + FX): `unit_6E610`, `include/snd.h`.
+      14 `D_`, 3 `func_` (`SndBank_GetCount`, `Snd_GetWaveCount`, `Snd_GetWaveTable`), all 100
+      distinct `unk` fields (692 occurrences), and 2 `TODO(match-debt)` eliminated (0 `D_`/
+      `func_`/`unk` left in `unit_6E610.c` and `include/snd.h`); named all 6 reverb preset
+      tables (`gSndFxNoneParams`..`gSndFxEchoParams`), `gSndDefaultTaskHooks`, `gSndPlayer`
+      (`ALPlayer`, `0x14`, collapsing `D_80127920..28`), `gSndMasterSfxVol`/`gSndMasterSongVol`,
+      `gSndFxSyn`, `gSndFxPool` (`0x18`, collapsing `D_8014C6E0..F4`), and all 13 `SndCmd_Op*`
+      handlers; replaced `D_801016A0` in `SndCmd_SetBendRange` with `1.0 / 64.0` via
+      `rodata_refs.txt`; added `include/snd.h` (`SndConfig`, `SndBank`, `SndSeq`, `SndWaveBank`,
+      `SndVoice`) and adopted `include/n_audio.h` types (`N_ALSynth`, `N_ALAuxBus`, `N_ALMainBus`,
+      `N_PVoice`, `N_ALVoice`, `ALFx`, `ALDelay`, `ALResampler`, `ALLowPass`, `ALWaveTable`,
+      `ALVoiceConfig`, `ALSynConfig`); eliminated all `register asm` pins in `SndVoice_Reset`
+      and removed `Song_Relocate` by making `Snd_RelocatePtrs` inline (`__MusIntRemapPtrs`);
+      re-verified the remaining `Snd_PlaySongAtMarker` `goto` loop and preserved all 3 user
+      `TODO (Clean version)` comments verbatim (one still cites `unk68`/`unkDC`/`unk20`).
 - [ ] **L9** Game audio: `unit_01050` (CarSnd), `unit_6E0C0`, `unit_6E200`, `unit_6E480`,
       `unit_6E4B0`, `unit_6E4F0`, `unit_6E530`, `unit_6E5A0`, `unit_69E80`.
 - [ ] **L10** Menus, part 1: `unit_53B30` first half (302 `D_` in the file).
@@ -176,7 +190,8 @@ Each task proposes the final file name in the table below; R1 applies all rename
 - [ ] **R1** Apply the module renames (`hotwheelsturbo.yaml`, `Makefile`, `objdiff.json`,
       `asm/data` names; scratch copy first, then `make clean && make`).
 - [ ] **F1** Global pass: shared types consolidated in `include/` (e.g., `unit_31E10` adopting
-      `include/ai.h` instead of local `AiSlotState`), `legibility_report.py` meets the
+      `include/ai.h` instead of local `AiSlotState`, `unit_72CF0` adopting `SndConfig` from
+      `include/snd.h`), `legibility_report.py` meets the
       definition of done, `D_` left listed with reasons.
 - [ ] **F2** Docs: READMEs (en/es/pt-BR), `METRICS.md`, final `SESSION.md` summary; Spanish
       history in `SESSION.md`, `MATCH_LOG.md`, other docs and tool messages translated to English; tag
@@ -236,6 +251,7 @@ Each task proposes the final file name in the table below; R1 applies all rename
 | `src/unit_4F640.c` | `src/race_view.c` |
 | `src/unit_4FB80.c` | `src/replay.c` |
 | `src/unit_4FE30.c` | `src/track_obj.c` |
+| `src/unit_6E610.c` | `src/snd_driver.c` |
 
 ## Verification after each task
 
