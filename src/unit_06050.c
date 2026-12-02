@@ -1,195 +1,244 @@
 #include "common.h"
 #include "ultra64.h"
 #include "math.h"
-#include "include_asm.h"
 #include "gfx.h"
-typedef struct { s32 a; s32 b; s32 c; } V12_;
-typedef struct { s32 a; s32 b; s32 c; s32 d; } V16_;
-typedef struct { V16_ q; V12_ v; } E1C_;
-typedef struct { s32 a; u16 node; u16 h6; s32 b; s32 c; E1C_ *p; } E14_;
-typedef struct { s32 idx; s32 a; s32 b; s32 c; } Rec16_;
-typedef struct { Vec3f v; f32 s; u16 node; char name[0xE]; } Ent20_;
-extern void *gTrackSky;
-void WorldData_Free(void *);
-void Clouds_Free(void);
-void Explosions_Clear(void);
-extern char D_800FE9F0[];
-char *strcpy(char *, const char *);
-char *strcat(char *, const char *);
-s32 File_Load(char *, s32);
-extern void *D_80101E84;
-void Memory_Free(void *);
-typedef struct { s32 a; s32 b; s32 c; s32 d; } Vec4L_;
-u8 Model_Load(u8 id, char *name, s32 unused);
-typedef struct { u16 unk0; s16 x; s16 y; s16 z; s32 unk8; s32 unkC; s32 unk10; s32 unk14; } Node_;
-typedef struct { Vec3i p; f32 m[9]; s32 d; f32 e; } Cam_;
-typedef struct { f32 m[21]; } Node54_;
+#include "world.h"
+#include "race.h"
+#include "physics.h"
+#include "car.h"
+#include "include_asm.h"
+
 typedef struct {
-    /* 0x00 */ u8 p0[4];
-    /* 0x04 */ u16 n4;
-    /* 0x06 */ u16 n6;
-    /* 0x08 */ u8 p8[3];
-    /* 0x0B */ u8 bB;
-    /* 0x0C */ u16 nC;
-    /* 0x0E */ u16 nE;
-    /* 0x10 */ u16 n10;
-    /* 0x12 */ u8 p12[2];
-    /* 0x14 */ Vec3f v14;
-    /* 0x20 */ Vec3f v20;
-    /* 0x2C */ Node54_ *nodes;
-    /* 0x30 */ u8 p30[4];
-    /* 0x34 */ void *verts;
-    /* 0x38 */ Node_ *links;
-    /* 0x3C */ u8 p3C[4];
-    /* 0x40 */ Cam_ *cams;
-    /* 0x44 */ E14_ *paths;
-    /* 0x48 */ Ent20_ *ents;
-    /* 0x4C */ Rec16_ *recs;
-} World_;
-typedef struct { s32 d[0x114 / 4]; } Big114_;
-typedef struct { s32 d[0x40 / 4]; } Big40_;
-typedef struct { u8 p0[9]; u8 b9; } MdlMat_;
-typedef struct MdlInst_ { u8 p0[0x30]; s32 flags; u8 p34[8]; MdlMat_ *mat; u8 p40[0xC]; struct MdlInst_ *next; struct MdlInst_ *child; u8 p54[0x30]; s32 flags84; } MdlInst_;
-typedef struct { s32 w0; u16 *colors; } MdlPal_;
+    /* 0x00 */ u8 pad00[2];
+    /* 0x02 */ u16 nSub;
+    /* 0x04 */ u8 pad04[5];
+    /* 0x09 */ u8 targetAlpha;
+} WorldMesh;
+
+typedef struct WorldNode {
+    /* 0x00 */ f32 m[3][4];
+    /* 0x30 */ u32 flags;
+    /* 0x34 */ s32 frameId;
+    /* 0x38 */ f32 radius;
+    /* 0x3C */ WorldMesh *mesh;
+    /* 0x40 */ u8 pad40[0xC];
+    /* 0x4C */ struct WorldNode *next;
+    /* 0x50 */ struct WorldNode *child;
+} WorldNode; /* size = 0x54 */
+
 typedef struct {
-    /* 0x000 */ u8 p0[0x2C];
-    /* 0x02C */ MdlInst_ *inst;
-    /* 0x030 */ u8 p30[4];
-    /* 0x034 */ MdlPal_ *pals; /* palettes; palIdx selects the one Model_SwapPalette darkens */
-    /* 0x038 */ u8 p38[0x1C];
+    /* 0x00 */ u16 nodeIdx;
+    /* 0x02 */ s16 sizeX;
+    /* 0x04 */ s16 sizeY;
+    /* 0x06 */ s16 sizeZ;
+    /* 0x08 */ s32 flags;
+    /* 0x0C */ s32 weight;
+    /* 0x10 */ s32 sfxBank;
+    /* 0x14 */ s32 sfxVol;
+} WorldLink; /* size = 0x18 */
+
+typedef struct {
+    /* 0x00 */ Vec3i pos;
+    /* 0x0C */ f32 rot[9];
+    /* 0x30 */ s32 flags;
+    /* 0x34 */ f32 fov;
+} WorldCam; /* size = 0x38 */
+
+typedef struct {
+    /* 0x00 */ Quat rot;
+    /* 0x10 */ Vec3f pos;
+} WorldPathKey; /* size = 0x1C */
+
+typedef struct {
+    /* 0x00 */ s32 duration;
+    /* 0x04 */ u16 nodeIdx;
+    /* 0x06 */ u16 keyCount;
+    /* 0x08 */ s32 flags;
+    /* 0x0C */ s32 id;
+    /* 0x10 */ WorldPathKey *keys;
+} WorldPath; /* size = 0x14 */
+
+typedef struct {
+    /* 0x00 */ Vec3f pos;
+    /* 0x0C */ f32 size;
+    /* 0x10 */ u16 nodeIdx;
+    /* 0x12 */ char name[0xE];
+} WorldEntity; /* size = 0x20 */
+
+typedef struct {
+    /* 0x00 */ s32 nodeIdx;
+    /* 0x04 */ s32 flags;
+    /* 0x08 */ s32 sndType;
+    /* 0x0C */ s32 vol;
+} WorldMarker; /* size = 0x10 */
+
+typedef struct TrackWorld {
+    /* 0x00 */ u8 pad00[4];
+    /* 0x04 */ u16 nTex;
+    /* 0x06 */ u16 nLinks;
+    /* 0x08 */ u16 nRootNodes;
+    /* 0x0A */ u8 pad0A;
+    /* 0x0B */ u8 nCams;
+    /* 0x0C */ u16 nPaths;
+    /* 0x0E */ u16 nEnts;
+    /* 0x10 */ u16 nMarkers;
+    /* 0x12 */ u8 pad12[2];
+    /* 0x14 */ Vec3f boundsMin;
+    /* 0x20 */ Vec3f boundsMax;
+    /* 0x2C */ WorldNode *nodes;
+    /* 0x30 */ u8 pad30[4];
+    /* 0x34 */ Texture *tex;
+    /* 0x38 */ WorldLink *links;
+    /* 0x3C */ u8 pad3C[4];
+    /* 0x40 */ WorldCam *cams;
+    /* 0x44 */ WorldPath *paths;
+    /* 0x48 */ WorldEntity *ents;
+    /* 0x4C */ WorldMarker *markers;
+} TrackWorld;
+
+typedef struct TrackModel {
+    /* 0x000 */ u8 pad000[0x2C];
+    /* 0x02C */ WorldNode *nodes;
+    /* 0x030 */ u8 pad030[4];
+    /* 0x034 */ Texture *tex;      /* palIdx selects the palette darkened by Model_SwapPalette */
+    /* 0x038 */ u8 pad038[0x1C];
     /* 0x054 */ Vec3f partPos[6];
-    /* 0x09C */ u8 p9C[0x60];
+    /* 0x09C */ u8 pad09C[0x60];
     /* 0x0FC */ u8 nParts;
-    /* 0x0FD */ u8 pFD;
-    /* 0x0FE */ s8 id;
-    /* 0x0FF */ u8 pFF;
-    /* 0x100 */ u8 cur;
-    /* 0x101 */ u8 tgt;
-    /* 0x102 */ u8 r;
-    /* 0x103 */ u8 g;
-    /* 0x104 */ u8 b;
-    /* 0x105 */ u8 b105;
-    /* 0x106 */ u8 p106[7];
-    /* 0x10D */ u8 b10D;
-    /* 0x10E */ u8 b10E;
-    /* 0x10F */ u8 p10F[0xD];
-    /* 0x11C */ Vec3f lightPos; /* point light position in model space (light on while cur != 0) */
-    /* 0x128 */ u8 p128[0x14];
-    /* 0x13C */ Vec4L_ v;
-    /* 0x14C */ u8 b14C;
-    /* 0x14D */ u8 c[3];
+    /* 0x0FD */ u8 pad0FD;
+    /* 0x0FE */ s8 light;
+    /* 0x0FF */ u8 pad0FF;
+    /* 0x100 */ u8 headlightAlpha;
+    /* 0x101 */ u8 headlightTarget;
+    /* 0x102 */ u8 lightR;
+    /* 0x103 */ u8 lightG;
+    /* 0x104 */ u8 lightB;
+    /* 0x105 */ u8 boostAlpha;
+    /* 0x106 */ u8 pad106[7];
+    /* 0x10D */ u8 exhaustScale;
+    /* 0x10E */ u8 exhaustTarget;
+    /* 0x10F */ u8 pad10F[0xD];
+    /* 0x11C */ Vec3f lightPos;    /* point light position in model space */
+    /* 0x128 */ u8 pad128[0x14];
+    /* 0x13C */ Vec4f shadowPlane;
+    /* 0x14C */ u8 shadowOn;
+    /* 0x14D */ u8 color[3];
     /* 0x150 */ u8 palIdx;
-    /* 0x151 */ u8 p151;
-    /* 0x152 */ u16 savedPal[7]; /* original colors 4..10 of the palette */
-    /* 0x160 */ f32 mtx[7][3][4]; /* 0: model, then one per part */
-} Model_;
-typedef struct { s32 cur[6]; s32 tgt[6]; s32 dt; } Fade65_;
-typedef struct { f32 f0; s32 i4; f32 f8; f32 fC; u8 p10[0x30]; Vec3f pos; Vec3f vel; f32 f58; f32 f5C; u8 p60[4]; s16 h64; u8 b66; u8 c[3]; u8 b6A; u8 p6B; u16 s6C; s16 s6E; } Pt94_;
-typedef struct { u8 p0[0xC]; f32 x; u8 p10[0xC]; f32 y; u8 p20[0xC]; f32 z; u8 p30[8]; f32 r; } O_9A4;
-void Particle_SpawnJitteredVel(Vec3f, Vec3f);
-void Particle_SpawnWithVel(Vec3f, Vec3f);
-/* One block from D_80138190: per-slot part flags, wreck flag, palette and fade state that splat split into
- * D_80138A6C, D_80138A72 and D_80138A78. */
-typedef struct {
-    s8 partA[6][6];    /* wheel contact: 0 none, 1 first frame, 2 held */
-    s8 partB[6][6];    /* frames in contact, 0-80 */
-    u8 partC[6][6];    /* surface under the wheel */
-    struct { Vec3f pos; Vec3f n; Vec3f lastPos; Vec3f lastN; } contact[6][6];
-    Vec3f touchPos[6][6]; /* where the current contact started */
-    u8 wrecked[6];
-    u8 palette[6];
-    s32 fadeCur[6];
-    s32 fadeTgt[6];
-    s32 contactOn;     /* D_80138AA8: wheel contacts are tracked */
-    u8 b91C[5];        /* D_80138AAC..AB0 */
-    u8 partScaleOn;    /* D_80138AB1: scale the part matrices by partScale */
-    u8 p922[2];
-    f32 partScale;     /* D_80138AB4 */
-} ModelSlotState_;
-extern ModelSlotState_ D_80138190;
-extern s32 D_80138A90[];
-void ParticlePool_Push(void *, Pt94_ *);
-extern Fade65_ D_80138A78;
-extern u8 D_80138AAC;
-extern u8 gParticles;
-extern u8 gParticlesAlt;
-extern u8 D_80145488;
-void ParticlePool_Update(void *);
-void Explosions_Update(s32);
-void ModelData_Update(void *, s32);
-void PointLight_SetColor(s32 arg0, s8 arg1, s8 arg2, s8 arg3);
-void PointLight_Enable(s32);
-void PointLight_Disable(s32);
-void Model_UpdateWheelEffects(void);
-s32 rand(void);
-void Mesh_GetMaterialList(u8 *, u8 *, s32 *, s32);
-void Particle_SpawnBurst(Vec3f, u32, u8 *, Vec3f);
-s32 File_GetSize(char *);
-extern char D_800FE964[];
-s32 CarInfo_LoadEx(s32 unused, char *name, Big114_ *a, Big40_ *b);
-extern u8 D_80138150[];
-extern u8 D_80138156[];
+    /* 0x151 */ u8 pad151;
+    /* 0x152 */ u16 savedPal[7];   /* original colors 4..10 of the palette */
+    /* 0x160 */ f32 mtx[7][3][4];  /* 0: model, then one per part */
+} TrackModel;
+
+typedef struct { s32 d[0x114 / 4]; } CarPhysicsData;
+typedef struct { s32 d[0x40 / 4]; } CarWheelData;
+typedef struct { s32 a; s32 b; } UnusedPair;
+
+extern s32 gGameState;
+extern void *gModelBuffers[2];
+extern s32 gModelLoadHandles[2];
+extern s32 gModelLoading[2];
+extern u8 gModelMaxLod[6];
+extern u8 gModelMinLod[6];
 extern f32 gLodDist0;
 extern f32 gLodDist1;
 extern f32 gLodDist2;
 extern f32 gLodDist3;
-extern s32 gModelLoadHandles[];
-extern s32 gModelLoading[];
-u8 File_PollAsync(s32);
-s32 ModelData_Load(s32);
-void Model_SetPartRotation(u8, u8, f32, f32, f32);
-s32 Memory_Alloc();
-extern u8 gModelBuffers;
+extern char *gTrackColorNames[8];
+extern u8 gTrackColors[8][3];
+extern s32 gSurfaceDustColors[13][3];
+extern Vec3f gWaterSplashVel;
+extern char sTrackWldFmt[];
+extern char sTrackSkyFmt[];
+extern char sCarExt[];
+extern char sCwhExt[];
+extern char sDupExt[];
+extern u32 (*svcRandRange)(s32);
 
-extern World_ *gTrackWorld;
-extern s32 D_8013818C;
-s32 GfxPools_Shutdown();
-s32 ModelData_FreeCaches(s32);
-s32 ModelData_Free(s32);
-typedef struct {
-    /* 0x000 */ Model_ *models[6];
-    /* 0x018 */ u8 p18[4];
-    /* 0x01C */ s8 partA[6][6];
-    /* 0x040 */ s8 partB[6][6];
-    /* 0x064 */ s8 partC[6][6];
-    /* 0x088 */ struct { Vec3f pos; Vec3f n; Vec3f lastPos; Vec3f lastN; } contact[6][6];
-    /* 0x748 */ Vec3f touchPos[6][6];
-    /* 0x8F8 */ u8 pad8F8[0x40];
-    /* 0x938 */ u8 active;
-} ModelAll_;
-extern ModelAll_ gModels;
-s32 Model_Draw(u8);
-s32 Gfx_SetLookAt(Mtx34f *);
+void *Memory_Alloc(s32 size);
+void Memory_Free(void *ptr);
+s32 File_GetSize(char *name);
+s32 File_Load(char *name, void *dst);
+s32 File_LoadAlloc(char *name);
+s32 File_LoadAllocCopy(char *name);
+s32 File_LoadAsync(char *name, void *dst);
+u8 File_PollAsync(s32 handle);
+char *strcpy(char *, const char *);
+char *strcat(char *, const char *);
+s32 strcmp(const char *, const char *);
+char *strlwr(char *);
+s32 rand(void);
 
-extern u8 D_80138AAD;
-extern u8 gFlatTexturesMode;
-extern u8 gTranslucentWorldMode;
-extern u8 D_80138AB0;
-extern u8 D_80138AB1;
-extern f32 D_80138AB4;
-void Model_ResetSlot(u8);
-void World_SetupLod(s32 a, s32 b);
-void PointLights_Reset(void);
+TrackWorld *WorldData_Relocate(s32 data);
+void WorldData_SetMirrored(TrackWorld *world);
+void WorldData_Free(TrackWorld *world);
+void WorldData_TrimMaterialCache(TrackWorld *world, s32 frame);
+void WorldData_TrimNodeCache(TrackWorld *world, s32 frame);
+TrackModel *ModelData_Load(s32 data);
+void ModelData_Update(void *data, s32 dt);
+void ModelData_Draw(TrackModel *m, Mtx34f *cam, s32 frame, u8 maxLod, u8 minLod, u8 wrecked, u8 animate);
+void ModelData_FreeCaches(TrackModel *m);
+void ModelData_Free(TrackModel *m);
+void SceneNode_Draw(WorldNode *node, Mtx34f *cam, s32 frame, Texture *tex);
+void SceneNode_Hide(WorldNode *node);
+void SceneNode_Show(WorldNode *node);
+void Mesh_GetMaterialList(WorldMesh *mesh, Texture *tex, s32 *out, s32 max);
+void EnvMap_Apply(TrackWorld *world);
+void Clouds_Init(Vec3f *min, Vec3f *max, u8 r, u8 g, u8 b);
+void Clouds_Draw(Mtx34f *cam, Vec3f *eye);
+void Clouds_Free(void);
+void Explosions_Update(s32 dt);
+void Explosions_Draw(Mtx34f *cam, s32 pass);
+void Explosions_Clear(void);
+void Explosion_Spawn(Mtx34f *mtx, f32 scale, u8 big);
+void SortQueue_Flush(void);
+void GfxPools_Shutdown(void);
 void Gfx_FlipFrameParity(void);
+void Gfx_SetLookAt(Mtx34f *m);
+void Gfx_SetPerspective(s32 far);
+void Gfx_SetAllLightColors(u8 r, u8 g, u8 b);
+void Gfx_UpdateLights(void);
+void Light_Reset(void);
+void Screen_SetClearColor(u8 r, u8 g, u8 b);
+void PointLights_Reset(void);
+void PointLight_SetColor(s32 id, s8 r, s8 g, s8 b);
+void PointLight_SetPos(s32 id, f32 radius, f32 x, f32 y, f32 z);
+void PointLight_Enable(s32 id);
+void PointLight_Disable(s32 id);
+u8 Model_GetVariant(TrackModel *m);
+
+void Model_ResetSlot(u8 i);
+void World_SetupLod(s32 a, s32 b);
+s32 Track_Unload(void);
+void Track_LoadSky(char *name, u8 variant);
+void Model_UpdateWheelEffects(void);
+void Model_SwapPalette(u8 i, u8 mode);
+void Model_SetHeadlights(u8 idx, u8 on, u8 fade);
+s32 Model_PollLoad(u8 i);
+u8 Model_Load(u8 id, char *name, s32 unused);
+s32 Model_Free(u8 i);
+s32 Model_Unload(u8 id);
+s32 Model_Draw(u8 idx);
+void Model_SetPartRotation(u8 slot, u8 part, f32 rx, f32 ry, f32 rz);
+void Model_SetWheelContact(u8 slot, u8 w, u8 contact, Vec3f *pos, Vec3f *n, u8 surface);
+s32 CarInfo_LoadEx(s32 unused, char *name, CarPhysicsData *a, CarWheelData *b);
+
 s32 World_Init(void) {
-    void **p = (void **)&gTrackWorld;
-    void **q = p + 2;
     s32 i;
 
-    *p = NULL;
-    gTrackSky = NULL;
-    D_8013818C = 0;
-    D_80138AAC = 0;
+    gWorld.trackWorld = NULL;
+    gWorld.trackSky = NULL;
+    gWorld.collLevel = NULL;
+    gWorld.anyWheelContact = 0;
     for (i = 0; i < 6; i++) {
-        q[i] = NULL;
+        gWorld.models[i] = NULL;
         Model_ResetSlot(i);
     }
-    D_80138AAD = 0;
-    gFlatTexturesMode = 0;
-    gTranslucentWorldMode = 0;
-    D_80138AB0 = 0;
-    D_80138AB1 = 0;
-    D_80138AB4 = 2.0f;
+    gWorld.unusedFlag = 0;
+    gWorld.flatTextures = 0;
+    gWorld.translucentWorld = 0;
+    gWorld.mirroredTrack = 0;
+    gWorld.bigWheels = 0;
+    gWorld.bigWheelsScale = 2.0f;
     World_SetupLod(1, 1);
     PointLights_Reset();
     Gfx_FlipFrameParity();
@@ -197,64 +246,45 @@ s32 World_Init(void) {
 }
 
 s32 Model_AllocBuffers(void) {
-    if ((*(s32 *)((u8 *)&gModelBuffers + 0x0)) == 0) {
-        (*(s32 *)((u8 *)&gModelBuffers + 0x0)) = Memory_Alloc(0x12C00);
+    if (gModelBuffers[0] == NULL) {
+        gModelBuffers[0] = Memory_Alloc(0x12C00);
     }
-    if ((*(s32 *)((u8 *)&gModelBuffers + 0x4)) == 0) {
-        (*(s32 *)((u8 *)&gModelBuffers + 0x4)) = Memory_Alloc(0x12C00);
+    if (gModelBuffers[1] == NULL) {
+        gModelBuffers[1] = Memory_Alloc(0x12C00);
     }
-    return ((*(s32 *)((u8 *)&gModelBuffers + 0x0)) == 0) + ((*(s32 *)((u8 *)&gModelBuffers + 0x4)) == 0);
+    return (gModelBuffers[0] == NULL) + (gModelBuffers[1] == NULL);
 }
 
 s32 Model_FreeBuffers(void) {
-    void **p = (void **)&gModelBuffers;
-
-    Memory_Free(*p);
-    Memory_Free(D_80101E84);
-    *p = NULL;
-    D_80101E84 = NULL;
+    Memory_Free(gModelBuffers[0]);
+    Memory_Free(gModelBuffers[1]);
+    gModelBuffers[0] = NULL;
+    gModelBuffers[1] = NULL;
     return 0;
 }
 
-typedef struct { u8 p0[4]; char name[0x13]; u8 variant; } TrackName_;
-typedef struct { s32 a; s32 b; s32 c; s32 d; } Vec4LX_;
-typedef struct { u8 p0[0x2C]; void *inst; u8 p30[0xCC]; u8 nParts; u8 pFD; s8 id; u8 pFF; u8 cur; u8 tgt; u8 r; u8 g; u8 b; } ModelX_;
-void Model_SetHeadlights(u8 idx, u8 on, u8 fade);
-extern char D_800FE944[];
-extern char *gTrackColorNames[8];
-extern u8 gTrackColors[8][3];
-s32 strcmp(const char *a, const char *b);
-char *strlwr(char *);
-s32 Track_Unload(void);
-s32 File_LoadAlloc(char *);
-World_ *WorldData_Relocate(s32);
-void WorldData_SetMirrored(World_ *);
-void EnvMap_Apply(World_ *);
-void Track_LoadSky(char *, u8);
-void Clouds_Init(Vec3f *, Vec3f *, u8, u8, u8);
-
-/* Loads "<name><variant>.WLD" and applies the matching per-track RGB color (white if none). */
-s32 Track_Load(TrackName_ *t) {
+/* Loads "<name><track>.WLD" and applies the matching per-track RGB color (white if none). */
+s32 Track_Load(RaceSetup *t) {
     char buf[64];
-    World_ **wp = &gTrackWorld;
+    TrackWorld **wp = &gWorld.trackWorld;
     u8 r;
     u8 g;
     u8 b;
     u32 i;
 
-    sprintf(buf, D_800FE944, t->name, t->variant);
+    sprintf(buf, sTrackWldFmt, t->name, t->track);
     if (*wp != NULL) {
         Track_Unload();
     }
     *wp = WorldData_Relocate(File_LoadAlloc(buf));
-    if (D_80138AB0 == 1) {
+    if (gWorld.mirroredTrack == 1) {
         WorldData_SetMirrored(*wp);
     }
     EnvMap_Apply(*wp);
     b = 255;
     g = 255;
     r = 255;
-    Track_LoadSky(t->name, t->variant);
+    Track_LoadSky(t->name, t->track);
     for (i = 0; i < 8; i++) {
         strlwr(buf);
         if (strcmp(buf, gTrackColorNames[i]) == 0) {
@@ -264,32 +294,29 @@ s32 Track_Load(TrackName_ *t) {
             break;
         }
     }
-    Clouds_Init(&gTrackWorld->v14, &gTrackWorld->v20, r, g, b);
+    Clouds_Init(&gWorld.trackWorld->boundsMin, &gWorld.trackWorld->boundsMax, r, g, b);
     return 1;
 }
-
-extern char D_800FE950[];
-void Screen_SetClearColor(u8, u8, u8);
 
 void Track_LoadSky(char *name, u8 variant) {
     char buf[64];
     u16 *pal = NULL;
-    World_ **wp;
+    TrackWorld **wp;
     s32 c;
-    World_ *sky;
+    TrackWorld *sky;
     s8 r;
     s8 g;
     s8 b;
 
-    sprintf(buf, D_800FE950, name, variant);
+    sprintf(buf, sTrackSkyFmt, name, variant);
     sky = WorldData_Relocate(File_LoadAlloc(buf));
-    wp = (World_ **)&gTrackSky;
+    wp = &gWorld.trackSky;
     *wp = sky;
-    if (D_80138AB0 == 1) {
+    if (gWorld.mirroredTrack == 1) {
         WorldData_SetMirrored(*wp);
     }
-    if (((World_ *)gTrackSky)->n4 != 0) {
-        pal = ((u16 **)((World_ *)gTrackSky)->verts)[3];
+    if (gWorld.trackSky->nTex != 0) {
+        pal = (u16 *)gWorld.trackSky->tex[1].data;
     }
     c = *pal;
     /* TODO(match-debt): the f64 round-trip and the masked u32 copy reproduce an inlined
@@ -306,83 +333,82 @@ void Track_LoadSky(char *name, u8 variant) {
 }
 
 s32 Track_Unload(void) {
-    void **p = (void **)&gTrackWorld;
+    TrackWorld **p = &gWorld.trackWorld;
 
     WorldData_Free(*p);
-    WorldData_Free(gTrackSky);
+    WorldData_Free(gWorld.trackSky);
     Clouds_Free();
     Explosions_Clear();
     *p = NULL;
-    gTrackSky = NULL;
+    gWorld.trackSky = NULL;
     return 1;
 }
 
 u16 Track_GetMarkerCount(void) {
-    return gTrackWorld->n10;
+    return gWorld.trackWorld->nMarkers;
 }
 
-void Track_GetMarker(s32 i, Vec3f *pos, s32 *a, s32 *b, s32 *c) {
-    Rec16_ *r = &gTrackWorld->recs[i];
-    f32 *m = gTrackWorld->nodes[r->idx].m;
+void Track_GetMarker(s32 i, Vec3f *pos, s32 *flags, s32 *sndType, s32 *vol) {
+    WorldMarker *r = &gWorld.trackWorld->markers[i];
+    f32 (*m)[4] = gWorld.trackWorld->nodes[r->nodeIdx].m;
 
-    pos->x = m[3];
-    pos->y = m[7];
-    pos->z = m[11];
-    *a = r->a;
-    *b = r->b;
-    *c = r->c;
+    pos->x = m[0][3];
+    pos->y = m[1][3];
+    pos->z = m[2][3];
+    *flags = r->flags;
+    *sndType = r->sndType;
+    *vol = r->vol;
 }
-
 
 void World_Update(s32 dt) {
     u32 i;
     u32 k;
-    Model_ *o;
+    TrackModel *o;
     f32 c;
     f32 t;
 
-    D_80138A78.dt = dt;
+    gWorld.dt = dt;
     if (dt != 0) {
         ParticlePool_Update(&gParticles);
         ParticlePool_Update(&gParticlesAlt);
-        ParticlePool_Update(&D_80145488);
+        ParticlePool_Update(&gParticlesSparks);
         Explosions_Update(dt);
-        ModelData_Update(gTrackWorld, dt);
+        ModelData_Update(gWorld.trackWorld, dt);
         for (i = 0; i < 6; i++) {
-            o = gModels.models[i];
+            o = gWorld.models[i];
             if (o == NULL) {
                 continue;
             }
             ModelData_Update(o, dt);
-            if (o->b105 < 5) {
-                o->b105 = 0;
+            if (o->boostAlpha < 5) {
+                o->boostAlpha = 0;
             } else {
-                o->b105 -= 5;
+                o->boostAlpha -= 5;
             }
             for (k = 0; k < 12; k++) {
-                if (o->b10D < o->b10E) {
-                    o->b10D++;
-                } else if (o->b10E < o->b10D) {
-                    o->b10D--;
+                if (o->exhaustScale < o->exhaustTarget) {
+                    o->exhaustScale++;
+                } else if (o->exhaustTarget < o->exhaustScale) {
+                    o->exhaustScale--;
                 } else {
                     break;
                 }
             }
-            if (D_80138A78.cur[i] < D_80138A78.tgt[i]) {
-                D_80138A78.cur[i] += 15;
-                if (D_80138A78.cur[i] > D_80138A78.tgt[i]) {
-                    D_80138A78.cur[i] = D_80138A78.tgt[i];
+            if (gWorld.lightCur[i] < gWorld.lightTgt[i]) {
+                gWorld.lightCur[i] += 15;
+                if (gWorld.lightCur[i] > gWorld.lightTgt[i]) {
+                    gWorld.lightCur[i] = gWorld.lightTgt[i];
                 }
             }
-            if (D_80138A78.cur[i] > D_80138A78.tgt[i]) {
-                D_80138A78.cur[i] -= 15;
-                if (D_80138A78.cur[i] < D_80138A78.tgt[i]) {
-                    D_80138A78.cur[i] = D_80138A78.tgt[i];
+            if (gWorld.lightCur[i] > gWorld.lightTgt[i]) {
+                gWorld.lightCur[i] -= 15;
+                if (gWorld.lightCur[i] < gWorld.lightTgt[i]) {
+                    gWorld.lightCur[i] = gWorld.lightTgt[i];
                 }
             }
-            if (o->cur != o->tgt) {
-                c = o->cur / 255.0f;
-                t = o->tgt / 255.0f;
+            if (o->headlightAlpha != o->headlightTarget) {
+                c = o->headlightAlpha / 255.0f;
+                t = o->headlightTarget / 255.0f;
                 if (c < t) {
                     c += 0.05f;
                     if (t < c) {
@@ -394,34 +420,19 @@ void World_Update(s32 dt) {
                         c = t;
                     }
                 }
-                o->cur = c * 255.0f;
+                o->headlightAlpha = c * 255.0f;
                 if (c != 0.0f) {
-                    PointLight_SetColor(o->id, c * o->r, c * o->g, c * o->b);
-                    PointLight_Enable(o->id);
+                    PointLight_SetColor(o->light, c * o->lightR, c * o->lightG, c * o->lightB);
+                    PointLight_Enable(o->light);
                 } else {
-                    PointLight_Disable(o->id);
+                    PointLight_Disable(o->light);
                 }
             }
         }
         Model_UpdateWheelEffects();
-        D_80138AAC = 0;
+        gWorld.anyWheelContact = 0;
     }
 }
-
-typedef struct { u8 p0[8]; u16 n; u8 pA[0x22]; u8 *items; u8 p30[4]; s32 p34; } Scn5_;
-typedef struct { s32 ids[6]; u8 p18[0x8F8 - 0x18]; u8 mode[6]; u8 p8FE[6]; s32 cur[6]; u8 p91C[0x93C - 0x91C]; u8 flip; } G5_;
-extern s32 gGameState;
-void Gfx_SetPerspective(s32);
-void SceneNode_Draw(void *, Mtx34f *, s32, s32);
-void Clouds_Draw(Mtx34f *, Vec3f *);
-u8 Model_GetVariant(s32);
-void Gfx_SetAllLightColors(u8, u8, u8);
-void ModelData_Draw(Model_ *, Mtx34f *, s32, u8, u8, u8, u8);
-void Explosions_Draw(Mtx34f *, s32);
-void Particles_Draw(void *, Mtx34f *);
-void SortQueue_Flush(void);
-void WorldData_TrimMaterialCache(void *, s32);
-void WorldData_TrimNodeCache(void *, s32);
 
 s32 World_Draw(Vec3f *eye, Vec3f *a, Vec3f *b, Vec3f *c) {
     f32 m[3][3];
@@ -436,16 +447,12 @@ s32 World_Draw(Vec3f *eye, Vec3f *a, Vec3f *b, Vec3f *c) {
     s32 flag;
     s32 col;
     u8 *flp;
-    s32 *id;
     s32 gx;
-    G5_ *g;
-    u8 *md;
-    s32 *cu;
     f32 zero;
-    void **scn;
+    TrackWorld **scn;
     s32 *gp;
 
-    flp = &((G5_ *)&gModels)->flip;
+    flp = &gWorld.mirroredTrack;
     if (*flp == 1) {
         a->x = -a->x;
         a->y = -a->y;
@@ -494,7 +501,7 @@ s32 World_Draw(Vec3f *eye, Vec3f *a, Vec3f *b, Vec3f *c) {
     out.m[2][3] += out.m[2][0] * -eye->x + out.m[2][1] * -eye->y + out.m[2][2] * -eye->z;
     Gfx_SetLookAt(&out);
     Gfx_SetPerspective(0);
-    if (gTrackSky != NULL) {
+    if (gWorld.trackSky != NULL) {
         r.m[0][0] = out.m[0][0];
         r.m[0][1] = out.m[0][1];
         r.m[0][2] = out.m[0][2];
@@ -510,52 +517,52 @@ s32 World_Draw(Vec3f *eye, Vec3f *a, Vec3f *b, Vec3f *c) {
         r.m[0][3] = zero;
         r.m[1][3] = zero;
         r.m[2][3] = zero;
-        SceneNode_Draw(((Scn5_ *)gTrackSky)->items, &r, gScreen.frameCount, ((Scn5_ *)gTrackSky)->p34);
+        SceneNode_Draw(gWorld.trackSky->nodes, &r, gScreen.frameCount, gWorld.trackSky->tex);
         Clouds_Draw(&out, eye);
     }
     Gfx_SetPerspective(1);
-    flag = ((D_80138190.contactOn == 0) | (gGameState == 1)) ^ 1;
+    flag = ((gWorld.dt == 0) | (gGameState == 1)) ^ 1;
     for (i = 0; i < 6; i++) {
-        if (Model_GetVariant(*(((G5_ *)&gModels)->ids + i)) == 0xFF) {
-            col = *(((G5_ *)&gModels)->cur + i);
-            if (*(((G5_ *)&gModels)->mode + i) == 1) {
+        if (Model_GetVariant(gWorld.models[i]) == 0xFF) {
+            col = gWorld.lightCur[i];
+            if (gWorld.wrecked[i] == 1) {
                 col >>= 4;
             }
             Gfx_SetAllLightColors(col, col, col);
             gx = gScreen.frameCount;
-            ModelData_Draw((Model_ *)*(((G5_ *)&gModels)->ids + i), &out, gx, D_80138150[i], D_80138156[i], *(((G5_ *)&gModels)->mode + i), flag);
+            ModelData_Draw(gWorld.models[i], &out, gx, gModelMaxLod[i], gModelMinLod[i], gWorld.wrecked[i], flag);
         }
     }
     Gfx_SetAllLightColors(100, 100, 100);
-    for (i = 0; i < ((Scn5_ *)gTrackWorld)->n; i++) {
-        SceneNode_Draw(((Scn5_ *)gTrackWorld)->items + i * 0x54, &out, gScreen.frameCount, ((Scn5_ *)gTrackWorld)->p34);
+    for (i = 0; i < gWorld.trackWorld->nRootNodes; i++) {
+        SceneNode_Draw(&gWorld.trackWorld->nodes[i], &out, gScreen.frameCount, gWorld.trackWorld->tex);
     }
     for (i = 0; i < 6; i++) {
-        if (Model_GetVariant(*(((G5_ *)&gModels)->ids + i)) != 0xFF) {
-            col = *(((G5_ *)&gModels)->cur + i);
-            if (*(((G5_ *)&gModels)->mode + i) == 1) {
+        if (Model_GetVariant(gWorld.models[i]) != 0xFF) {
+            col = gWorld.lightCur[i];
+            if (gWorld.wrecked[i] == 1) {
                 col >>= 4;
             }
             Gfx_SetAllLightColors(col, col, col);
             gx = gScreen.frameCount;
-            ModelData_Draw((Model_ *)*(((G5_ *)&gModels)->ids + i), &out, gx, D_80138150[i], D_80138156[i], *(((G5_ *)&gModels)->mode + i), flag);
+            ModelData_Draw(gWorld.models[i], &out, gx, gModelMaxLod[i], gModelMinLod[i], gWorld.wrecked[i], flag);
         }
     }
     Gfx_SetAllLightColors(100, 100, 100);
     Explosions_Draw(&out, flag);
     Particles_Draw(&gParticles, &out);
     Particles_Draw(&gParticlesAlt, &out);
-    Particles_Draw(&D_80145488, &out);
+    Particles_Draw(&gParticlesSparks, &out);
     SortQueue_Flush();
-    scn = (void **)&gTrackWorld;
+    scn = &gWorld.trackWorld;
     gp = &gScreen.frameCount;
     WorldData_TrimMaterialCache(*scn, *gp);
     WorldData_TrimNodeCache(*scn, *gp);
     return 0;
 }
 
-void World_SetCollLevel(s32 arg0) {
-    D_8013818C = arg0;
+void World_SetCollLevel(void *level) {
+    gWorld.collLevel = level;
 }
 
 inline void Models_FreeCaches(void) {
@@ -563,8 +570,8 @@ inline void Models_FreeCaches(void) {
 
     GfxPools_Shutdown();
     for (i = 0; i < 6; i++) {
-        if (gModels.models[i] != NULL) {
-            ModelData_FreeCaches((s32)gModels.models[i]);
+        if (gWorld.models[i] != NULL) {
+            ModelData_FreeCaches(gWorld.models[i]);
         }
     }
 }
@@ -572,14 +579,14 @@ inline void Models_FreeCaches(void) {
 inline void Model_ResetSlot(u8 i) {
     s32 j;
 
-    D_80138190.wrecked[i] = 0;
-    D_80138190.fadeCur[i] = 100;
-    D_80138190.fadeTgt[i] = 100;
-    D_80138190.palette[i] = 1;
+    gWorld.wrecked[i] = 0;
+    gWorld.lightCur[i] = 100;
+    gWorld.lightTgt[i] = 100;
+    gWorld.paletteMode[i] = 1;
     for (j = 0; j < 6; j++) {
-        D_80138190.partA[i][j] = 0;
-        D_80138190.partC[i][j] = 0;
-        D_80138190.partB[i][j] = 0;
+        gWorld.wheelState[i][j] = 0;
+        gWorld.wheelSurface[i][j] = 0;
+        gWorld.wheelFrames[i][j] = 0;
     }
 }
 
@@ -597,15 +604,15 @@ s32 Color_PackRGBA5551(u32 r, u32 g, u32 b, s32 a) {
     return a | ((b & 0x3E) | (hi | mid));
 }
 
-inline void Color_Unpack5551(u32 color, void *r, void *g, void *b) {
+inline void Color_Unpack5551(u32 color, u8 *r, u8 *g, u8 *b) {
     u32 c = color & 0xFFFF;
     u8 cr = c >> 11;
     u8 cg = (c >> 6) & 0x1F;
     u8 cb = (c >> 1) & 0x1F;
 
-    *(u8 *)r = cr;
-    *(u8 *)g = cg;
-    *(u8 *)b = cb;
+    *r = cr;
+    *g = cg;
+    *b = cb;
 }
 
 void Model_SwapPalette(u8 i, u8 mode) {
@@ -613,18 +620,18 @@ void Model_SwapPalette(u8 i, u8 mode) {
     u32 k;
     u8 r, g, b;
 
-    if (gModels.models[i] != NULL && gModels.models[i]->palIdx != 0 && D_80138190.palette[i] != mode) {
-        D_80138190.palette[i] = mode;
-        k = gModels.models[i]->palIdx;
-        dst = *(u16 **)((u8 *)gModels.models[i]->pals + (k << 3) + 4);
+    if (gWorld.models[i] != NULL && gWorld.models[i]->palIdx != 0 && gWorld.paletteMode[i] != mode) {
+        gWorld.paletteMode[i] = mode;
+        k = gWorld.models[i]->palIdx;
+        dst = ((Texture *)((u8 *)gWorld.models[i]->tex + (k << 3)))->data;
         dst += 4;
         if (mode == 1) {
             for (k = 0; k < 7; k++) {
-                dst[k] = gModels.models[i]->savedPal[k];
+                dst[k] = gWorld.models[i]->savedPal[k];
             }
         } else {
             for (k = 0; k < 7; k++) {
-                gModels.models[i]->savedPal[k] = dst[k];
+                gWorld.models[i]->savedPal[k] = dst[k];
                 Color_Unpack5551(dst[k], &r, &g, &b);
                 r >>= 1;
                 g >>= 1;
@@ -644,41 +651,36 @@ void Model_SwapPalette(u8 i, u8 mode) {
 }
 
 void Model_FlashOff(u8 i) {
-    gModels.models[i]->b105 = 0;
+    gWorld.models[i]->boostAlpha = 0;
 }
 
 void Model_FlashOn(u8 i) {
-    gModels.models[i]->b105 = 0xFF;
+    gWorld.models[i]->boostAlpha = 0xFF;
 }
 
 void Model_SetAlpha(u8 i, s8 val) {
-    Model_ *m = gModels.models[i];
+    TrackModel *m = gWorld.models[i];
 
     if (m != NULL) {
-        m->inst->mat->b9 = val;
+        m->nodes->mesh->targetAlpha = val;
     }
 }
 
 void Model_SetVisible(u8 i, u8 on) {
-    Model_ *m = gModels.models[i];
+    TrackModel *m = gWorld.models[i];
 
     if (m != NULL) {
         if (on) {
-            m->inst->flags |= 0x40;
+            m->nodes->flags |= 0x40;
             return;
         }
-        m->inst->flags &= ~0x40;
+        m->nodes->flags &= ~0x40;
     }
 }
 
-u8 Model_LoadDefault(u8 a, s32 b) {
+u8 Model_LoadDefault(u8 a, char *b) {
     return Model_Load(a, b, 0);
 }
-
-extern char D_800FE95C[];
-s32 File_LoadAsync(char *name, void *dst);
-s32 Model_PollLoad(u8 i);
-s32 Model_Free(u8 i);
 
 /* Starts loading a model file asynchronously, waiting for any previous load in that slot. */
 s32 Model_LoadAsync(u8 id, char *name, u8 mode) {
@@ -690,20 +692,20 @@ s32 Model_LoadAsync(u8 id, char *name, u8 mode) {
         while (!(u8)Model_PollLoad(id)) {
         }
     }
-    D_80138150[id] = mode ^ 1;
-    D_80138156[id] = mode ^ 1;
+    gModelMaxLod[id] = mode ^ 1;
+    gModelMinLod[id] = mode ^ 1;
     strcpy(path, name);
-    strcat(path, D_800FE95C);
-    if (gModels.models[id] != NULL) {
+    strcat(path, sCarExt);
+    if (gWorld.models[id] != NULL) {
         Model_Free(id);
     }
     GfxPools_Shutdown();
     for (i = 0; i < 6; i++) {
-        if (gModels.models[i] != NULL) {
-            ModelData_FreeCaches((s32)gModels.models[i]);
+        if (gWorld.models[i] != NULL) {
+            ModelData_FreeCaches(gWorld.models[i]);
         }
     }
-    h = File_LoadAsync(path, ((void **)&gModelBuffers)[id]);
+    h = File_LoadAsync(path, gModelBuffers[id]);
     gModelLoadHandles[id] = h;
     if (h != -1) {
         gModelLoading[id] = 1;
@@ -719,28 +721,24 @@ s32 Model_PollLoad(u8 i) {
         return 0;
     }
     gModelLoading[i] = 0;
-    gModels.models[i] = (Model_ *)ModelData_Load(((s32 *)&gModelBuffers)[i]);
-    for (j = 0; j < gModels.models[i]->nParts; j++) {
+    gWorld.models[i] = ModelData_Load((s32)gModelBuffers[i]);
+    for (j = 0; j < gWorld.models[i]->nParts; j++) {
         Model_SetPartRotation(i, j, 0.0f, 0.0f, 0.0f);
     }
     return 1;
 }
-
-
-s32 Model_Unload(u8 id);
-s32 File_LoadAllocCopy(char *);
 
 u8 Model_Load(u8 id, char *name, s32 unused) {
     char path[64];
     s32 j;
 
     strcpy(path, name);
-    strcat(path, D_800FE95C);
-    if (gModels.models[id] != NULL) {
+    strcat(path, sCarExt);
+    if (gWorld.models[id] != NULL) {
         Model_Unload(id);
     }
-    gModels.models[id] = (Model_ *)ModelData_Load(File_LoadAllocCopy(path));
-    for (j = 0; j < gModels.models[id]->nParts; j++) {
+    gWorld.models[id] = ModelData_Load(File_LoadAllocCopy(path));
+    for (j = 0; j < gWorld.models[id]->nParts; j++) {
         Model_SetPartRotation(id, j, 0.0f, 0.0f, 0.0f);
     }
     Model_ResetSlot(id);
@@ -748,16 +746,16 @@ u8 Model_Load(u8 id, char *name, s32 unused) {
 }
 
 s32 Model_Free(u8 i) {
-    ModelData_FreeCaches((s32)gModels.models[i]);
-    gModels.models[i] = NULL;
+    ModelData_FreeCaches(gWorld.models[i]);
+    gWorld.models[i] = NULL;
     return 1;
 }
 
 s32 Model_Unload(u8 id) {
     Models_FreeCaches();
-    if (gModels.models[id] != NULL) {
-        ModelData_Free((s32)gModels.models[id]);
-        gModels.models[id] = NULL;
+    if (gWorld.models[id] != NULL) {
+        ModelData_Free(gWorld.models[id]);
+        gWorld.models[id] = NULL;
         return 1;
     }
     return 0;
@@ -779,8 +777,8 @@ void World_SetupLod(s32 a, s32 b) {
         y = 0;
     }
     for (i = 0; i < 6; i++) {
-        D_80138150[i] = x;
-        D_80138156[i] = y;
+        gModelMaxLod[i] = x;
+        gModelMinLod[i] = y;
     }
     p = &gLodDist0;
     *p = 700.0f;
@@ -793,47 +791,42 @@ void World_SetupLod(s32 a, s32 b) {
         gLodDist2 = 1960.0f;
         gLodDist3 = 3360.0f;
     } else {
-        D_80138156[0] = 0;
+        gModelMinLod[0] = 0;
     }
 }
 
-void Light_Reset(void);
-void Gfx_UpdateLights(void);
-void ModelData_Draw(Model_ *, Mtx34f *, s32, u8, u8, u8, u8);
-
 s32 Model_Draw(u8 idx) {
-    if (gModels.models[idx] != NULL) {
+    if (gWorld.models[idx] != NULL) {
         Light_Reset();
         Gfx_UpdateLights();
         GFX_RESERVE(1);
         gDPSetTexturePersp(gDisplayListHead++, G_TP_PERSP);
-        ModelData_Draw(gModels.models[idx], &gScreen.viewMtx, gScreen.frameCount, D_80138150[idx], D_80138156[idx], 0, 0);
+        ModelData_Draw(gWorld.models[idx], &gScreen.viewMtx, gScreen.frameCount, gModelMaxLod[idx], gModelMinLod[idx], 0, 0);
     }
     return 0;
 }
 
 void Model_GetColor(u8 i, u8 *r, u8 *g, u8 *b) {
-    Model_ *m = gModels.models[i];
+    TrackModel *m = gWorld.models[i];
 
-    *r = m->c[0];
-    *g = m->c[1];
-    *b = m->c[2];
+    *r = m->color[0];
+    *g = m->color[1];
+    *b = m->color[2];
 }
 
-void PointLight_SetPos(s32 arg0, f32 arg1, f32 arg2, f32 arg3, f32 arg4);
 /* Sets the model matrix from position p and rotation r (3x3), mirrored when the track is; moves
  * the model's point light with it. */
 s32 Model_SetTransform(u8 idx, Vec3f *p, f32 *r) {
     f32 m[3][4];
     u8 *o;
-    Model_ *l;
+    TrackModel *l;
     f32 x;
     f32 y;
     f32 z;
 
     /* TODO(match-debt): the matrix is written through byte offsets (o->mtx[0]); as struct
-     * members GCC moves the D_80138AB0 load above the last stores. */
-    o = (u8 *)gModels.models[idx];
+     * members GCC moves the gWorld.mirroredTrack load above the last stores. */
+    o = (u8 *)gWorld.models[idx];
     if (o == NULL) {
         return 1;
     }
@@ -854,24 +847,22 @@ s32 Model_SetTransform(u8 idx, Vec3f *p, f32 *r) {
     *(f32 *)(o + 0x184) = m[2][0] * r[1] + m[2][1] * r[4] + m[2][2] * r[7];
     *(f32 *)(o + 0x188) = m[2][0] * r[2] + m[2][1] * r[5] + m[2][2] * r[8];
     *(f32 *)(o + 0x18C) = m[2][3];
-    if (D_80138AB0 == 1) {
+    if (gWorld.mirroredTrack == 1) {
         *(f32 *)(o + 0x160) = -*(f32 *)(o + 0x160);
         *(f32 *)(o + 0x170) = -*(f32 *)(o + 0x170);
         *(f32 *)(o + 0x180) = -*(f32 *)(o + 0x180);
     }
-    l = gModels.models[idx];
-    if (l->cur != 0) {
+    l = gWorld.models[idx];
+    if (l->headlightAlpha != 0) {
         x = l->lightPos.x;
         y = l->lightPos.y;
         z = l->lightPos.z;
-        PointLight_SetPos(l->id, 1600.0f,
+        PointLight_SetPos(l->light, 1600.0f,
             *(f32 *)(o + 0x160) * x + *(f32 *)(o + 0x164) * y + *(f32 *)(o + 0x168) * z + *(f32 *)(o + 0x16C),
             *(f32 *)(o + 0x170) * x + *(f32 *)(o + 0x174) * y + *(f32 *)(o + 0x178) * z + *(f32 *)(o + 0x17C),
             *(f32 *)(o + 0x180) * x + *(f32 *)(o + 0x184) * y + *(f32 *)(o + 0x188) * z + *(f32 *)(o + 0x18C));
     }
 }
-
-void Model_SetWheelContact(u8 slot, u8 w, u8 contact, Vec3f *pos, Vec3f *n, u8 surface);
 
 /* Sets wheel contact state and updates wheel part rotation. Declared inline: GCC 2.7.2 keeps the RTL of
    inline functions, which changes the register allocation of the parameters (it also matches at -O3). */
@@ -880,41 +871,35 @@ inline void Model_SetWheel(u8 slot, u8 w, f32 rx, f32 ry, f32 rz, s32 unused, u8
     Model_SetPartRotation(slot, w, rx, ry, rz);
 }
 
-
 /* Wheel w of model slot touched (contact 1) or left the ground; keeps the contact points and counters
  * used by the skid and dust effects. */
 void Model_SetWheelContact(u8 slot, u8 w, u8 contact, Vec3f *pos, Vec3f *n, u8 surface) {
-    if (D_80138190.contactOn == 0) {
+    if (gWorld.dt == 0) {
         contact = 0;
     }
-    D_80138190.partC[slot][w] = surface;
+    gWorld.wheelSurface[slot][w] = surface;
     if (contact != 1) {
-        D_80138190.partA[slot][w] = 0;
-        if (D_80138190.partB[slot][w] != 0) {
-            D_80138190.partB[slot][w]--;
+        gWorld.wheelState[slot][w] = 0;
+        if (gWorld.wheelFrames[slot][w] != 0) {
+            gWorld.wheelFrames[slot][w]--;
         }
     } else {
-        if (D_80138190.partB[slot][w] != 80) {
-            D_80138190.partB[slot][w]++;
+        if (gWorld.wheelFrames[slot][w] != 80) {
+            gWorld.wheelFrames[slot][w]++;
         }
-        if (D_80138190.partA[slot][w] == 0) {
-            D_80138190.contact[slot][w].pos = *pos;
-            D_80138190.contact[slot][w].n = *n;
-            D_80138190.touchPos[slot][w] = *pos;
-            D_80138190.partA[slot][w] = 1;
+        if (gWorld.wheelState[slot][w] == 0) {
+            gWorld.wheelContact[slot][w].pos = *pos;
+            gWorld.wheelContact[slot][w].n = *n;
+            gWorld.wheelTouchPos[slot][w] = *pos;
+            gWorld.wheelState[slot][w] = 1;
         } else {
-            D_80138190.contact[slot][w].lastPos = *pos;
-            D_80138190.contact[slot][w].lastN = *n;
-            D_80138190.partA[slot][w] = 2;
+            gWorld.wheelContact[slot][w].lastPos = *pos;
+            gWorld.wheelContact[slot][w].lastN = *n;
+            gWorld.wheelState[slot][w] = 2;
         }
-        D_80138AAC = 1;
+        gWorld.anyWheelContact = 1;
     }
 }
-
-extern s32 D_800F0220[][3];
-extern Vec3f D_800F02BC;
-void Particle_SpawnColored(Vec3f, s32, s32, s32, s32, s32);
-void SkidMark_AddQuad(Vec3f, Vec3f, Vec3f, Vec3f, Vec3f, s32, s32);
 
 void Model_UpdateWheelEffects(void) {
     u32 j;
@@ -926,50 +911,50 @@ void Model_UpdateWheelEffects(void) {
     s32 b;
     s32 surf;
 
-    if (gModels.active == 1) {
+    if (gWorld.anyWheelContact == 1) {
         for (i = 0; i < 6; i++) {
-            if (gModels.models[i] != NULL) {
-                for (j = 0; j < gModels.models[i]->nParts; j++) {
-                    if (gModels.partA[i][j] == 2) {
-                        b = gModels.partB[i][j];
+            if (gWorld.models[i] != NULL) {
+                for (j = 0; j < gWorld.models[i]->nParts; j++) {
+                    if (gWorld.wheelState[i][j] == 2) {
+                        b = gWorld.wheelFrames[i][j];
                         if ((rand() & 0x7F) < 0x6E) {
-                            c0 = D_800F0220[gModels.partC[i][j]][0];
-                            c1 = D_800F0220[gModels.partC[i][j]][1];
-                            c2 = D_800F0220[gModels.partC[i][j]][2];
-                            pos = gModels.contact[i][j].lastPos;
+                            c0 = gSurfaceDustColors[gWorld.wheelSurface[i][j]][0];
+                            c1 = gSurfaceDustColors[gWorld.wheelSurface[i][j]][1];
+                            c2 = gSurfaceDustColors[gWorld.wheelSurface[i][j]][2];
+                            pos = gWorld.wheelContact[i][j].lastPos;
                             {
-                                Model_ *m = gModels.models[i];
+                                TrackModel *m = gWorld.models[i];
                                 pos.x += m->mtx[0][2][0] * 20.0f;
                                 pos.y += m->mtx[0][2][1] * 20.0f;
                                 pos.z += m->mtx[0][2][2] * 20.0f;
                             }
-                            surf = gModels.partC[i][j];
+                            surf = gWorld.wheelSurface[i][j];
                             if (surf == 11 || surf == 12) {
-                                Particle_SpawnJitteredVel(pos, D_800F02BC);
+                                Particle_SpawnJitteredVel(pos, gWaterSplashVel);
                             } else {
                                 Particle_SpawnColored(pos, b, 1, c0, c1, c2);
                             }
                             if ((rand() & 0x7F) < 0x3C) {
                                 if (surf == 11 || surf == 12) {
-                                    Particle_SpawnJitteredVel(pos, D_800F02BC);
+                                    Particle_SpawnJitteredVel(pos, gWaterSplashVel);
                                 } else {
                                     Particle_SpawnColored(pos, b, 1, c0, c1, c2);
                                 }
                             }
                         }
-                        if (gModels.partA[i][j] == 2) {
+                        if (gWorld.wheelState[i][j] == 2) {
                             SkidMark_AddQuad(
-                                gModels.contact[i][j].pos,
-                                gModels.contact[i][j].n,
-                                gModels.contact[i][j].lastPos,
-                                gModels.contact[i][j].lastN,
-                                gModels.touchPos[i][j],
-                                gModels.partB[i][j],
-                                gModels.partC[i][j]
+                                gWorld.wheelContact[i][j].pos,
+                                gWorld.wheelContact[i][j].n,
+                                gWorld.wheelContact[i][j].lastPos,
+                                gWorld.wheelContact[i][j].lastN,
+                                gWorld.wheelTouchPos[i][j],
+                                gWorld.wheelFrames[i][j],
+                                gWorld.wheelSurface[i][j]
                             );
-                            gModels.contact[i][j].pos = gModels.contact[i][j].lastPos;
-                            gModels.contact[i][j].n = gModels.contact[i][j].lastN;
-                            gModels.partA[i][j] = 1;
+                            gWorld.wheelContact[i][j].pos = gWorld.wheelContact[i][j].lastPos;
+                            gWorld.wheelContact[i][j].n = gWorld.wheelContact[i][j].lastN;
+                            gWorld.wheelState[i][j] = 1;
                         }
                     }
                 }
@@ -981,7 +966,7 @@ void Model_UpdateWheelEffects(void) {
 void Model_RotateAllParts(u8 i, f32 v) {
     u32 j;
 
-    for (j = 0; j < gModels.models[i]->nParts; j++) {
+    for (j = 0; j < gWorld.models[i]->nParts; j++) {
         Model_SetPartRotation(i, j, 0.0f, 0.0f, v);
     }
 }
@@ -1015,14 +1000,14 @@ static inline void Mtx34_RotateX_(f32 m[3][4], f32 ang) {
 void Model_SetPartRotation(u8 slot, u8 part, f32 rx, f32 ry, f32 rz) {
     f32 m[3][4];
     Vec3f piv;
-    Model_ *mdl;
-    MdlInst_ *node;
+    TrackModel *mdl;
+    WorldNode *node;
     s32 i;
 
-    if (D_80138190.wrecked[slot] == 1) {
+    if (gWorld.wrecked[slot] == 1) {
         return;
     }
-    mdl = gModels.models[slot];
+    mdl = gWorld.models[slot];
     if (mdl == NULL || part >= mdl->nParts) {
         return;
     }
@@ -1037,7 +1022,7 @@ void Model_SetPartRotation(u8 slot, u8 part, f32 rx, f32 ry, f32 rz) {
     Mtx34_RotateX_(m, -rz);
     Mtx34_Translate_(m, -piv.x, -piv.y, -piv.z);
 
-    node = mdl->inst->child;
+    node = mdl->nodes->child;
     if (node == NULL) {
         return;
     }
@@ -1061,43 +1046,38 @@ void Model_SetPartRotation(u8 slot, u8 part, f32 rx, f32 ry, f32 rz) {
     mdl->mtx[part + 1][2][2] = m[2][2];
     mdl->mtx[part + 1][2][3] = m[2][3];
 
-    if (D_80138190.partScaleOn == 1) {
-        mdl->mtx[part + 1][0][0] *= D_80138190.partScale;
-        mdl->mtx[part + 1][0][1] *= D_80138190.partScale;
-        mdl->mtx[part + 1][0][2] *= D_80138190.partScale;
-        mdl->mtx[part + 1][1][0] *= D_80138190.partScale;
-        mdl->mtx[part + 1][1][1] *= D_80138190.partScale;
-        mdl->mtx[part + 1][1][2] *= D_80138190.partScale;
-        mdl->mtx[part + 1][2][0] *= D_80138190.partScale;
-        mdl->mtx[part + 1][2][1] *= D_80138190.partScale;
-        mdl->mtx[part + 1][2][2] *= D_80138190.partScale;
+    if (gWorld.bigWheels == 1) {
+        mdl->mtx[part + 1][0][0] *= gWorld.bigWheelsScale;
+        mdl->mtx[part + 1][0][1] *= gWorld.bigWheelsScale;
+        mdl->mtx[part + 1][0][2] *= gWorld.bigWheelsScale;
+        mdl->mtx[part + 1][1][0] *= gWorld.bigWheelsScale;
+        mdl->mtx[part + 1][1][1] *= gWorld.bigWheelsScale;
+        mdl->mtx[part + 1][1][2] *= gWorld.bigWheelsScale;
+        mdl->mtx[part + 1][2][0] *= gWorld.bigWheelsScale;
+        mdl->mtx[part + 1][2][1] *= gWorld.bigWheelsScale;
+        mdl->mtx[part + 1][2][2] *= gWorld.bigWheelsScale;
     }
 }
 
-void Model_SetShadowPlane(u8 i, u8 val, Vec4L_ *src) {
-    gModels.models[i]->b14C = val;
-    gModels.models[i]->v = *src;
+void Model_SetShadowPlane(u8 i, u8 val, Vec4f *src) {
+    gWorld.models[i]->shadowOn = val;
+    gWorld.models[i]->shadowPlane = *src;
 }
-
 
 void Model_SetEngineShake(u8 i, f32 v) {
-    gModels.models[i]->b10E = v * 240.0f;
+    gWorld.models[i]->exhaustTarget = v * 240.0f;
 }
 
-
 inline void Model_SetLightIntensity(u8 i, f32 v, u8 flag) {
-    s32 n;
-
     if (v == 0.0f) {
         v = 0.2f;
     }
-    D_80138A90[i] = v * 100.0f;
+    gWorld.lightTgt[i] = v * 100.0f;
     if (!flag) {
-        D_80138A90[i - 6] = v * 100.0f;
+        gWorld.lightCur[i] = v * 100.0f;
     }
 }
 
-void Model_SwapPalette(u8, u8);
 void Model_ApplyFlags(u8 id, u32 flags) {
     Model_SetHeadlights(id, (flags >> 1) & 1, ((flags >> 3) ^ 1) & 1);
     Model_SetLightIntensity(id, !(flags & 1) ? 1.0f : 0.0f, ((flags >> 3) ^ 1) & 1);
@@ -1105,7 +1085,7 @@ void Model_ApplyFlags(u8 id, u32 flags) {
 }
 
 void Model_SetHeadlights(u8 idx, u8 on, u8 fade) {
-    ModelX_ *o = ((ModelX_ * *)&gModels)[idx];
+    TrackModel *o = gWorld.models[idx];
     f32 c;
 
     c = 0.0f;
@@ -1117,88 +1097,84 @@ void Model_SetHeadlights(u8 idx, u8 on, u8 fade) {
         }
     } while (0);
 
-    o->tgt = c * 255.0f;
+    o->headlightTarget = c * 255.0f;
     if (fade == 0) {
-        o->cur = o->tgt;
+        o->headlightAlpha = o->headlightTarget;
         if (c != 0.0f) {
-            PointLight_SetColor(o->id, c * o->r, c * o->g, c * o->b);
-            PointLight_Enable(o->id);
+            PointLight_SetColor(o->light, c * o->lightR, c * o->lightG, c * o->lightB);
+            PointLight_Enable(o->light);
         } else if (on || fade) {
-            PointLight_Disable(o->id);
+            PointLight_Disable(o->light);
         } else {
-            PointLight_Disable(o->id);
+            PointLight_Disable(o->light);
         }
     }
 }
 
-s32 CarInfo_Load(s32 arg0, s32 arg1, s32 arg2) {
-    return CarInfo_LoadEx(0, arg0, arg1, arg2) & 0xFF;
+s32 CarInfo_Load(char *name, CarPhysicsData *a, CarWheelData *b) {
+    return CarInfo_LoadEx(0, name, a, b) & 0xFF;
 }
 
-s32 CarInfo_LoadEx(s32 unused, char *name, Big114_ *a, Big40_ *b) {
+s32 CarInfo_LoadEx(s32 unused, char *name, CarPhysicsData *a, CarWheelData *b) {
     char path[32];
     u8 *buf;
 
     strcpy(path, name);
-    strcat(path, D_800FE964);
-    buf = (u8 *)Memory_Alloc(File_GetSize(path));
-    File_Load(path, (s32)buf);
-    *a = *(Big114_ *)(buf + 4);
-    *b = *(Big40_ *)(buf + 0x118);
+    strcat(path, sCwhExt);
+    buf = Memory_Alloc(File_GetSize(path));
+    File_Load(path, buf);
+    *a = *(CarPhysicsData *)(buf + 4);
+    *b = *(CarWheelData *)(buf + 0x118);
     Memory_Free(buf);
     return 1;
 }
 
-
-typedef struct { s32 a; s32 b; } Pair68_;
-void Explosion_Spawn(s32 a, f32 b, u8 c);
-
 /* Unless mode is 2, passes the model matrix moved 96 units along its local Y axis to Explosion_Spawn. */
-void Model_Wreck(u8 slot, u8 mode, Pair68_ unused) {
-    f32 m[3][4];
+void Model_Wreck(u8 slot, u8 mode, UnusedPair unused) {
+    Mtx34f m;
 
-    D_80138190.wrecked[slot] = 1;
-    gModels.models[slot]->inst->flags84 &= ~0x40;
+    gWorld.wrecked[slot] = 1;
+    gWorld.models[slot]->nodes[1].flags &= ~0x40;
     if (mode != 2) {
-        m[0][0] = gModels.models[slot]->mtx[0][0][0];
-        m[0][1] = gModels.models[slot]->mtx[0][0][1];
-        m[0][2] = gModels.models[slot]->mtx[0][0][2];
-        m[0][3] = gModels.models[slot]->mtx[0][0][3];
-        m[1][0] = gModels.models[slot]->mtx[0][1][0];
-        m[1][1] = gModels.models[slot]->mtx[0][1][1];
-        m[1][2] = gModels.models[slot]->mtx[0][1][2];
-        m[1][3] = gModels.models[slot]->mtx[0][1][3];
-        m[2][0] = gModels.models[slot]->mtx[0][2][0];
-        m[2][1] = gModels.models[slot]->mtx[0][2][1];
-        m[2][2] = gModels.models[slot]->mtx[0][2][2];
-        m[2][3] = gModels.models[slot]->mtx[0][2][3];
-        m[0][3] += m[0][0] * 0.0f + m[0][1] * 96.0f + m[0][2] * 0.0f;
-        m[1][3] += m[1][0] * 0.0f + m[1][1] * 96.0f + m[1][2] * 0.0f;
-        m[2][3] += m[2][0] * 0.0f + m[2][1] * 96.0f + m[2][2] * 0.0f;
-        Explosion_Spawn((s32)m, 1.0f, 1);
+        m.m[0][0] = gWorld.models[slot]->mtx[0][0][0];
+        m.m[0][1] = gWorld.models[slot]->mtx[0][0][1];
+        m.m[0][2] = gWorld.models[slot]->mtx[0][0][2];
+        m.m[0][3] = gWorld.models[slot]->mtx[0][0][3];
+        m.m[1][0] = gWorld.models[slot]->mtx[0][1][0];
+        m.m[1][1] = gWorld.models[slot]->mtx[0][1][1];
+        m.m[1][2] = gWorld.models[slot]->mtx[0][1][2];
+        m.m[1][3] = gWorld.models[slot]->mtx[0][1][3];
+        m.m[2][0] = gWorld.models[slot]->mtx[0][2][0];
+        m.m[2][1] = gWorld.models[slot]->mtx[0][2][1];
+        m.m[2][2] = gWorld.models[slot]->mtx[0][2][2];
+        m.m[2][3] = gWorld.models[slot]->mtx[0][2][3];
+        m.m[0][3] += m.m[0][0] * 0.0f + m.m[0][1] * 96.0f + m.m[0][2] * 0.0f;
+        m.m[1][3] += m.m[1][0] * 0.0f + m.m[1][1] * 96.0f + m.m[1][2] * 0.0f;
+        m.m[2][3] += m.m[2][0] * 0.0f + m.m[2][1] * 96.0f + m.m[2][2] * 0.0f;
+        Explosion_Spawn(&m, 1.0f, 1);
     }
-    gModels.models[slot]->b105 = 0;
+    gWorld.models[slot]->boostAlpha = 0;
 }
 
 void Model_Repair(u8 slot) {
     u32 i;
 
-    D_80138190.wrecked[slot] = 0;
-    for (i = 0; i < gModels.models[slot]->nParts; i++) {
+    gWorld.wrecked[slot] = 0;
+    for (i = 0; i < gWorld.models[slot]->nParts; i++) {
         Model_SetPartRotation(slot, i, 0.0f, 0.0f, 0.0f);
     }
-    gModels.models[slot]->inst->flags84 |= 0x40;
+    gWorld.models[slot]->nodes[1].flags |= 0x40;
 }
 
-/* Sets part's matrix from rotation rot and position pos; scaled by partScale when partScaleOn is
+/* Sets part's matrix from rotation rot and position pos; scaled by bigWheelsScale when bigWheels is
  * set. Only for a wrecked model, whose parts are then drawn separately (flag 0x40). */
 void Model_SetPartTransform(u8 slot, u8 part, Vec3f pos, f32 (*rot)[3]) {
     f32 m[3][4];
-    Model_ *mdl;
+    TrackModel *mdl;
 
-    if (D_80138190.wrecked[slot]) {
-        mdl = gModels.models[slot];
-        mdl->inst->flags84 |= 0x40;
+    if (gWorld.wrecked[slot]) {
+        mdl = gWorld.models[slot];
+        mdl->nodes[1].flags |= 0x40;
         if (mdl != NULL && part < mdl->nParts) {
             m[0][0] = rot[0][0];
             m[0][1] = rot[0][1];
@@ -1224,68 +1200,68 @@ void Model_SetPartTransform(u8 slot, u8 part, Vec3f pos, f32 (*rot)[3]) {
             mdl->mtx[part + 1][2][1] = m[2][1];
             mdl->mtx[part + 1][2][2] = m[2][2];
             mdl->mtx[part + 1][2][3] = m[2][3];
-            if (D_80138190.partScaleOn == 1) {
-                mdl->mtx[part + 1][0][0] *= D_80138190.partScale;
-                mdl->mtx[part + 1][0][1] *= D_80138190.partScale;
-                mdl->mtx[part + 1][0][2] *= D_80138190.partScale;
-                mdl->mtx[part + 1][1][0] *= D_80138190.partScale;
-                mdl->mtx[part + 1][1][1] *= D_80138190.partScale;
-                mdl->mtx[part + 1][1][2] *= D_80138190.partScale;
-                mdl->mtx[part + 1][2][0] *= D_80138190.partScale;
-                mdl->mtx[part + 1][2][1] *= D_80138190.partScale;
-                mdl->mtx[part + 1][2][2] *= D_80138190.partScale;
+            if (gWorld.bigWheels == 1) {
+                mdl->mtx[part + 1][0][0] *= gWorld.bigWheelsScale;
+                mdl->mtx[part + 1][0][1] *= gWorld.bigWheelsScale;
+                mdl->mtx[part + 1][0][2] *= gWorld.bigWheelsScale;
+                mdl->mtx[part + 1][1][0] *= gWorld.bigWheelsScale;
+                mdl->mtx[part + 1][1][1] *= gWorld.bigWheelsScale;
+                mdl->mtx[part + 1][1][2] *= gWorld.bigWheelsScale;
+                mdl->mtx[part + 1][2][0] *= gWorld.bigWheelsScale;
+                mdl->mtx[part + 1][2][1] *= gWorld.bigWheelsScale;
+                mdl->mtx[part + 1][2][2] *= gWorld.bigWheelsScale;
             }
         }
     }
 }
 
 u16 Track_GetLinkCount(void) {
-    return gTrackWorld->n6;
+    return gWorld.trackWorld->nLinks;
 }
 
-void Track_GetLink(s32 i, f32 *pos, f32 *rot, f32 *a3, s32 *a4, s32 *a5, s32 *a6, s32 *a7) {
-    Node_ *n = &gTrackWorld->links[i];
-    f32 *m = gTrackWorld->nodes[n->unk0].m;
+void Track_GetLink(s32 i, f32 *pos, f32 *rot, f32 *size, s32 *weight, s32 *flags, s32 *sfxBank, s32 *sfxVol) {
+    WorldLink *n = &gWorld.trackWorld->links[i];
+    f32 (*m)[4] = gWorld.trackWorld->nodes[n->nodeIdx].m;
 
-    rot[0] = m[0];
-    rot[1] = m[1];
-    rot[2] = m[2];
-    rot[3] = m[4];
-    rot[4] = m[5];
-    rot[5] = m[6];
-    rot[6] = m[8];
-    rot[7] = m[9];
-    rot[8] = m[10];
-    pos[0] = m[3];
-    pos[1] = m[7];
-    pos[2] = m[11];
-    a3[0] = n->x;
-    a3[1] = n->y;
-    a3[2] = n->z;
-    *a4 = n->unkC;
-    *a5 = n->unk8;
-    *a6 = n->unk10;
-    *a7 = n->unk14;
+    rot[0] = m[0][0];
+    rot[1] = m[0][1];
+    rot[2] = m[0][2];
+    rot[3] = m[1][0];
+    rot[4] = m[1][1];
+    rot[5] = m[1][2];
+    rot[6] = m[2][0];
+    rot[7] = m[2][1];
+    rot[8] = m[2][2];
+    pos[0] = m[0][3];
+    pos[1] = m[1][3];
+    pos[2] = m[2][3];
+    size[0] = n->sizeX;
+    size[1] = n->sizeY;
+    size[2] = n->sizeZ;
+    *weight = n->weight;
+    *flags = n->flags;
+    *sfxBank = n->sfxBank;
+    *sfxVol = n->sfxVol;
 }
 
 void Track_SetLinkTransform(s32 idx, Vec3f pos, f32 *m) {
-    f32 *q = gTrackWorld->nodes[gTrackWorld->links[idx].unk0].m;
+    f32 (*q)[4] = gWorld.trackWorld->nodes[gWorld.trackWorld->links[idx].nodeIdx].m;
 
-    q[0] = m[0];
-    q[1] = m[1];
-    q[2] = m[2];
-    q[4] = m[3];
-    q[5] = m[4];
-    q[6] = m[5];
-    q[8] = m[6];
-    q[9] = m[7];
-    q[10] = m[8];
-    q[3] = pos.x;
-    q[7] = pos.y;
-    q[11] = pos.z;
+    q[0][0] = m[0];
+    q[0][1] = m[1];
+    q[0][2] = m[2];
+    q[1][0] = m[3];
+    q[1][1] = m[4];
+    q[1][2] = m[5];
+    q[2][0] = m[6];
+    q[2][1] = m[7];
+    q[2][2] = m[8];
+    q[0][3] = pos.x;
+    q[1][3] = pos.y;
+    q[2][3] = pos.z;
 }
 
-void Fx_BurstAt(O_9A4 *o, Vec3f v) {
+void Fx_BurstAt(WorldNode *o, Vec3f v) {
     Vec3f d;
     Vec3f p;
     u32 s;
@@ -1295,16 +1271,16 @@ void Fx_BurstAt(O_9A4 *o, Vec3f v) {
     if (o == NULL) {
         return;
     }
-    s = o->r / 2.5f;
+    s = o->radius / 2.5f;
     v.x /= 14.0f;
     v.y /= 14.0f;
     v.z /= 14.0f;
     len = sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
     n = (rand() & 7) + 12;
     for (i = 0; i < n; i++) {
-        p.x = o->x;
-        p.y = o->y;
-        p.z = o->z;
+        p.x = o->m[0][3];
+        p.y = o->m[1][3];
+        p.z = o->m[2][3];
         p.x += (f32)((rand() & 0x7F) - 64) / 128.0f * (f32)s;
         p.y += (f32)((rand() & 0x7F) - 64) / 128.0f * (f32)s;
         p.z += (f32)((rand() & 0x7F) - 64) / 128.0f * (f32)s;
@@ -1318,9 +1294,9 @@ void Fx_BurstAt(O_9A4 *o, Vec3f v) {
     v.y /= 3.0f;
     v.z /= 3.0f;
     for (i = 0; i < n; i++) {
-        p.x = o->x;
-        p.y = o->y;
-        p.z = o->z;
+        p.x = o->m[0][3];
+        p.y = o->m[1][3];
+        p.z = o->m[2][3];
         p.x += (f32)((rand() & 0x7F) - 64) / 128.0f * (f32)s;
         p.y += (f32)((rand() & 0x7F) - 64) / 128.0f * (f32)s;
         p.z += (f32)((rand() & 0x7F) - 64) / 128.0f * (f32)s;
@@ -1331,11 +1307,11 @@ void Fx_BurstAt(O_9A4 *o, Vec3f v) {
     }
 }
 
-void Fx_ShatterMesh(u8 *o, Vec3f vel, u8 *verts) {
+void Fx_ShatterMesh(WorldNode *o, Vec3f vel, Texture *tex) {
     Vec3f v;
     Vec3f p;
     s32 idx[16];
-    u8 *m;
+    WorldMesh *m;
     u32 n;
     u32 sz;
     u32 i;
@@ -1344,9 +1320,9 @@ void Fx_ShatterMesh(u8 *o, Vec3f vel, u8 *verts) {
     if (o == NULL) {
         return;
     }
-    m = *(u8 **)(o + 0x3C);
+    m = o->mesh;
     if (m != NULL) {
-        n = *(u16 *)(m + 2) >> 1;
+        n = m->nSub >> 1;
         if (n > 16) {
             n = 16;
         }
@@ -1356,82 +1332,77 @@ void Fx_ShatterMesh(u8 *o, Vec3f vel, u8 *verts) {
     } else {
         n = (rand() & 7) + 7;
     }
-    Mesh_GetMaterialList(m, verts, idx, 16);
-    sz = *(f32 *)(o + 0x38) / 2.5f;
+    Mesh_GetMaterialList(m, tex, idx, 16);
+    sz = o->radius / 2.5f;
     vel.x /= 14.0f;
     vel.y /= 14.0f;
     vel.z /= 14.0f;
     sp = sqrtf(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z);
     for (i = 0; i < n; i++) {
-        p.x = *(f32 *)(o + 0xC);
-        p.y = *(f32 *)(o + 0x1C);
-        p.z = *(f32 *)(o + 0x2C);
+        p.x = o->m[0][3];
+        p.y = o->m[1][3];
+        p.z = o->m[2][3];
         p.x += ((rand() & 0x7F) - 64) / 128.0f * sz;
         p.y += ((rand() & 0x7F) - 64) / 128.0f * sz;
         p.z += ((rand() & 0x7F) - 64) / 128.0f * sz;
         v.x = vel.x + ((rand() & 0x7F) - 64.0f) / 127.0f * sp;
         v.y = vel.y + ((rand() & 0x7F) - 64.0f) / 127.0f * sp;
         v.z = vel.z + ((rand() & 0x7F) - 64.0f) / 127.0f * sp;
-        Particle_SpawnBurst(p, sz, verts + idx[rand() & 0xF] * 8, v);
+        Particle_SpawnBurst(p, sz, &tex[idx[rand() & 0xF]], v);
     }
 }
-
-/* Scene node as seen by the smash effects: flag bits 12-13 and the radius at 0x38. */
-typedef struct { u8 p0[0x30]; u32 flags; u8 p34[4]; f32 radius; } SmashNode_;
-void SceneNode_Hide(s32);
 
 /* Hides a breakable track object and plays its effects at pos (link flag 0x20: burst instead of
  * explosion and shatter). */
 void Track_SmashObject(s32 i, Vec3f pos) {
-    SmashNode_ *node = (SmashNode_ *)&gTrackWorld->nodes[gTrackWorld->links[i].unk0];
+    WorldNode *node = &gWorld.trackWorld->nodes[gWorld.trackWorld->links[i].nodeIdx];
 
-    SceneNode_Hide((s32)node);
-    if (((node->flags >> 13) & 1) & !(((u32)gTrackWorld->links[i].unk8 >> 5) & 1)) {
-        Explosion_Spawn((s32)node, node->radius / 900.0f, 0);
+    SceneNode_Hide(node);
+    if (((node->flags >> 13) & 1) & !(((u32)gWorld.trackWorld->links[i].flags >> 5) & 1)) {
+        Explosion_Spawn((Mtx34f *)node, node->radius / 900.0f, 0);
     }
-    if (gTrackWorld->links[i].unk8 & 0x20) {
-        Fx_BurstAt((O_9A4 *)node, pos);
+    if (gWorld.trackWorld->links[i].flags & 0x20) {
+        Fx_BurstAt(node, pos);
     }
-    if ((node->flags & 0x3000) != 0 & !(((u32)gTrackWorld->links[i].unk8 >> 5) & 1)) {
-        Fx_ShatterMesh((u8 *)node, pos, gTrackWorld->verts);
+    if ((node->flags & 0x3000) != 0 & !(((u32)gWorld.trackWorld->links[i].flags >> 5) & 1)) {
+        Fx_ShatterMesh(node, pos, gWorld.trackWorld->tex);
     }
 }
 
 void Fx_SpawnSpark(Vec3f pos, Vec3f vel) {
-    Pt94_ pt;
+    Particle pt;
 
     pt.pos = pos;
     pt.vel = vel;
     pt.vel.x /= -15.0f;
     pt.vel.y /= -15.0f;
     pt.vel.z = pt.vel.z / -15.0f + 1.0f;
-    pt.b66 = 0x20;
-    pt.h64 = 1000;
-    pt.b6A = 4;
-    pt.s6C = 0x8C00;
-    pt.i4 = 0;
-    pt.f8 = 0.0f;
-    pt.fC = 0.0f;
-    pt.s6E = -0x200;
-    pt.f58 = -3.0f;
-    pt.f0 = 4.0f;
-    pt.c[2] = (rand() & 0xF) - 0x65;
-    pt.c[1] = (rand() & 0xF) - 0x65;
-    pt.c[0] = (rand() & 0xF) - 0x65;
-    pt.f5C = 100.0f;
-    ParticlePool_Push(&D_80145488, &pt);
+    pt.flags = 0x20;
+    pt.life = 1000;
+    pt.kind = 4;
+    pt.alpha = 0x8C00;
+    pt.q.y = 0.0f;
+    pt.q.z = 0.0f;
+    pt.q.w = 0.0f;
+    pt.alphaVel = -0x200;
+    pt.gravity = -3.0f;
+    pt.q.x = 4.0f;
+    pt.b = (rand() & 0xF) - 0x65;
+    pt.g = (rand() & 0xF) - 0x65;
+    pt.r = (rand() & 0xF) - 0x65;
+    pt.radius = 100.0f;
+    ParticlePool_Push(&gParticlesSparks, &pt);
 }
 
-
-void Fx_SpawnPaintChips(u8 **car, f32 speed, Vec3f pos, Vec3f vel) {
-    Pt94_ pt;
-    Model_ *o;
+void Fx_SpawnPaintChips(Contact *h, f32 speed, Vec3f pos, Vec3f vel) {
+    Particle pt;
+    TrackModel *o;
     f32 r;
 
-    if (car == NULL || *car == NULL || *(s32 *)(*car + 0x5C) != 3) {
+    if (h == NULL || h->o == NULL || h->o->kind != 3) {
         return;
     }
-    o = gModels.models[**(u8 **)(*car + 0x64)];
+    o = gWorld.models[((Car *)h->o->owner)->id];
     if (o == NULL) {
         return;
     }
@@ -1446,66 +1417,61 @@ void Fx_SpawnPaintChips(u8 **car, f32 speed, Vec3f pos, Vec3f vel) {
     pt.vel.x += rand() & 3;
     pt.vel.y += rand() & 3;
     pt.vel.z += (rand() & 3) + 20;
-    pt.b66 = 0x41;
-    pt.i4 = 0;
-    pt.f58 = -2.0f;
-    pt.f0 = 20.0f;
-    pt.f8 = rand();
-    pt.fC = ((rand() & 0xFF) - 128.0f) / 1000.0f;
-    pt.h64 = 1000;
-    pt.b6A = 0;
-    pt.s6C = 0xFF00;
-    pt.s6E = 0;
+    pt.flags = 0x41;
+    pt.q.y = 0.0f;
+    pt.gravity = -2.0f;
+    pt.q.x = 20.0f;
+    pt.q.z = rand();
+    pt.q.w = ((rand() & 0xFF) - 128.0f) / 1000.0f;
+    pt.life = 1000;
+    pt.kind = 0;
+    pt.alpha = 0xFF00;
+    pt.alphaVel = 0;
     r = (rand() % 21) / 100.0;
-    pt.c[2] = (u8)((0.8 - r) * o->c[2]) >> gScreen.colorShift;
-    pt.c[1] = (u8)((0.8 - r) * o->c[1]) >> gScreen.colorShift;
-    pt.c[0] = (u8)((0.8 - r) * o->c[0]) >> gScreen.colorShift;
-    if (D_80138190.wrecked[**(u8 **)(*car + 0x64)] == 1) {
-        pt.c[0] >>= 4;
-        pt.c[2] >>= 4;
-        pt.c[1] >>= 4;
+    pt.b = (u8)((0.8 - r) * o->color[2]) >> gScreen.colorShift;
+    pt.g = (u8)((0.8 - r) * o->color[1]) >> gScreen.colorShift;
+    pt.r = (u8)((0.8 - r) * o->color[0]) >> gScreen.colorShift;
+    if (gWorld.wrecked[((Car *)h->o->owner)->id] == 1) {
+        pt.r >>= 4;
+        pt.b >>= 4;
+        pt.g >>= 4;
     }
-    if (D_80138A90[**(u8 **)(*car + 0x64)] != 100) {
-        pt.c[2] >>= 2;
-        pt.c[1] >>= 2;
-        pt.c[0] >>= 2;
+    if (gWorld.lightTgt[((Car *)h->o->owner)->id] != 100) {
+        pt.b >>= 2;
+        pt.g >>= 2;
+        pt.r >>= 2;
     }
-    pt.f5C = 100.0f;
-    ParticlePool_Push(&D_80145488, &pt);
+    pt.radius = 100.0f;
+    ParticlePool_Push(&gParticlesSparks, &pt);
 }
 
-typedef struct { u8 p0[0x6C]; Vec3f pos; u8 p78[0xC]; Vec3f vel; f32 speed; f32 r[3][3]; } Bds9_;
-typedef struct { u8 p0[0x18]; f32 w; f32 h; f32 l; u8 p24[0x3C]; Bds9_ *body; } Cars9_;
-typedef struct { Cars9_ *car; Vec3f pos; Vec3f n; u8 flag; } Hits9_;
-extern u32 (*svcRandRange)(s32);
-
-extern inline void Sparks9_(Vec3f pos, Vec3f vel) {
+extern inline void Fx_SpawnSparkInline(Vec3f pos, Vec3f vel) {
     f32 pad[2];
-    Pt94_ pt;
+    Particle pt;
 
     pt.pos = pos;
     pt.vel = vel;
     pt.vel.x /= -15.0f;
     pt.vel.y /= -15.0f;
     pt.vel.z = pt.vel.z / -15.0f + 1.0f;
-    pt.b66 = 0x20;
-    pt.h64 = 1000;
-    pt.b6A = 4;
-    pt.s6C = 0x8C00;
-    pt.i4 = 0;
-    pt.f8 = 0.0f;
-    pt.fC = 0.0f;
-    pt.s6E = -0x200;
-    pt.f58 = -3.0f;
-    pt.f0 = 4.0f;
-    pt.c[2] = (rand() & 0xF) - 0x65;
-    pt.c[1] = (rand() & 0xF) - 0x65;
-    pt.c[0] = (rand() & 0xF) - 0x65;
-    pt.f5C = 100.0f;
-    ParticlePool_Push(&D_80145488, &pt);
+    pt.flags = 0x20;
+    pt.life = 1000;
+    pt.kind = 4;
+    pt.alpha = 0x8C00;
+    pt.q.y = 0.0f;
+    pt.q.z = 0.0f;
+    pt.q.w = 0.0f;
+    pt.alphaVel = -0x200;
+    pt.gravity = -3.0f;
+    pt.q.x = 4.0f;
+    pt.b = (rand() & 0xF) - 0x65;
+    pt.g = (rand() & 0xF) - 0x65;
+    pt.r = (rand() & 0xF) - 0x65;
+    pt.radius = 100.0f;
+    ParticlePool_Push(&gParticlesSparks, &pt);
 }
 
-void Fx_CarScrape(Hits9_ *h, f32 speed) {
+void Fx_CarScrape(Contact *h, f32 speed) {
     Vec3f t;
     Vec3f v;
     Vec3f ax;
@@ -1513,17 +1479,17 @@ void Fx_CarScrape(Hits9_ *h, f32 speed) {
     Vec3f az;
     Vec3f q;
     Vec3f p;
-    Bds9_ *b;
+    RigidBody *b;
     f32 dx;
     f32 dy;
     f32 dz;
     f32 d;
     f32 k;
 
-    if (h->flag == 1) {
+    if (h->surface == 1) {
         return;
     }
-    b = h->car->body;
+    b = h->o->body;
     v = b->vel;
     if (v.x * v.x + v.y * v.y + v.z * v.z > 100.0f) {
         d = v.x * h->n.x + v.y * h->n.y + v.z * h->n.z;
@@ -1539,35 +1505,35 @@ void Fx_CarScrape(Hits9_ *h, f32 speed) {
         v.x = v.x + t.x;
         v.y = v.y + t.y;
         v.z = v.z + t.z;
-        ax.x = b->r[0][0];
-        ax.y = b->r[1][0];
-        ax.z = b->r[2][0];
-        ay.x = b->r[0][1];
-        ay.y = b->r[1][1];
-        ay.z = b->r[2][1];
-        az.x = b->r[0][2];
-        az.y = b->r[1][2];
-        az.z = b->r[2][2];
+        ax.x = b->r.m[0][0];
+        ax.y = b->r.m[1][0];
+        ax.z = b->r.m[2][0];
+        ay.x = b->r.m[0][1];
+        ay.y = b->r.m[1][1];
+        ay.z = b->r.m[2][1];
+        az.x = b->r.m[0][2];
+        az.y = b->r.m[1][2];
+        az.z = b->r.m[2][2];
         dx = ax.x * h->n.x + ax.y * h->n.y + ax.z * h->n.z;
         dy = ay.x * h->n.x + ay.y * h->n.y + ay.z * h->n.z;
         dz = az.x * h->n.x + az.y * h->n.y + az.z * h->n.z;
         if ((dx < 0.0f ? -dx : dx) > 0.9f) {
             if (dx > 0.0f) {
-                t.x = -h->car->w;
+                t.x = -h->o->half.x;
                 t.y = 0.0f;
                 t.z = 0.0f;
             } else {
-                t.x = h->car->w;
+                t.x = h->o->half.x;
                 t.y = 0.0f;
                 t.z = 0.0f;
             }
             k = svcRandRange(2000) * 0.001f + -1.0f;
-            t.y += k * h->car->h;
+            t.y += k * h->o->half.y;
             k = svcRandRange(2000) * 0.001f + -1.0f;
-            t.z += k * h->car->l;
-            p.x = b->r[0][0] * t.x + b->r[0][1] * t.y + b->r[0][2] * t.z;
-            p.y = b->r[1][0] * t.x + b->r[1][1] * t.y + b->r[1][2] * t.z;
-            p.z = b->r[2][0] * t.x + b->r[2][1] * t.y + b->r[2][2] * t.z;
+            t.z += k * h->o->half.z;
+            p.x = b->r.m[0][0] * t.x + b->r.m[0][1] * t.y + b->r.m[0][2] * t.z;
+            p.y = b->r.m[1][0] * t.x + b->r.m[1][1] * t.y + b->r.m[1][2] * t.z;
+            p.z = b->r.m[2][0] * t.x + b->r.m[2][1] * t.y + b->r.m[2][2] * t.z;
             q = p;
             q.x += b->pos.x;
             q.y += b->pos.y;
@@ -1575,20 +1541,20 @@ void Fx_CarScrape(Hits9_ *h, f32 speed) {
         } else if ((dy < 0.0f ? -dy : dy) > 0.9f) {
             if (dy > 0.0f) {
                 t.x = 0.0f;
-                t.y = -h->car->h;
+                t.y = -h->o->half.y;
                 t.z = 0.0f;
             } else {
                 t.x = 0.0f;
-                t.y = h->car->h;
+                t.y = h->o->half.y;
                 t.z = 0.0f;
             }
             k = svcRandRange(2000) * 0.001f + -1.0f;
-            t.x += k * h->car->w;
+            t.x += k * h->o->half.x;
             k = svcRandRange(2000) * 0.001f + -1.0f;
-            t.z += k * h->car->l;
-            p.x = b->r[0][0] * t.x + b->r[0][1] * t.y + b->r[0][2] * t.z;
-            p.y = b->r[1][0] * t.x + b->r[1][1] * t.y + b->r[1][2] * t.z;
-            p.z = b->r[2][0] * t.x + b->r[2][1] * t.y + b->r[2][2] * t.z;
+            t.z += k * h->o->half.z;
+            p.x = b->r.m[0][0] * t.x + b->r.m[0][1] * t.y + b->r.m[0][2] * t.z;
+            p.y = b->r.m[1][0] * t.x + b->r.m[1][1] * t.y + b->r.m[1][2] * t.z;
+            p.z = b->r.m[2][0] * t.x + b->r.m[2][1] * t.y + b->r.m[2][2] * t.z;
             q = p;
             q.x += b->pos.x;
             q.y += b->pos.y;
@@ -1597,108 +1563,108 @@ void Fx_CarScrape(Hits9_ *h, f32 speed) {
             if (dz > 0.0f) {
                 t.x = 0.0f;
                 t.y = 0.0f;
-                t.z = -h->car->l;
+                t.z = -h->o->half.z;
             } else {
                 t.x = 0.0f;
                 t.y = 0.0f;
-                t.z = h->car->l;
+                t.z = h->o->half.z;
             }
             k = svcRandRange(2000) * 0.001f + -1.0f;
-            t.x += k * h->car->w;
+            t.x += k * h->o->half.x;
             k = svcRandRange(2000) * 0.001f + -1.0f;
-            t.y += k * h->car->h;
-            p.x = b->r[0][0] * t.x + b->r[0][1] * t.y + b->r[0][2] * t.z;
-            p.y = b->r[1][0] * t.x + b->r[1][1] * t.y + b->r[1][2] * t.z;
-            p.z = b->r[2][0] * t.x + b->r[2][1] * t.y + b->r[2][2] * t.z;
+            t.y += k * h->o->half.y;
+            p.x = b->r.m[0][0] * t.x + b->r.m[0][1] * t.y + b->r.m[0][2] * t.z;
+            p.y = b->r.m[1][0] * t.x + b->r.m[1][1] * t.y + b->r.m[1][2] * t.z;
+            p.z = b->r.m[2][0] * t.x + b->r.m[2][1] * t.y + b->r.m[2][2] * t.z;
             q = p;
             q.x += b->pos.x;
             q.y += b->pos.y;
             q.z += b->pos.z;
         } else {
-            q = h->pos;
+            q = h->p;
         }
-        Sparks9_(q, v);
-        Fx_SpawnPaintChips((u8 **)h, speed, q, v);
+        Fx_SpawnSparkInline(q, v);
+        Fx_SpawnPaintChips(h, speed, q, v);
     }
 }
 
 u16 Track_GetPathCount(void) {
-    return gTrackWorld->nC;
+    return gWorld.trackWorld->nPaths;
 }
 
-void Track_GetPath(s32 i, s32 *a, s32 *h, s32 *b, s32 *c) {
-    E14_ *e = &gTrackWorld->paths[i];
+void Track_GetPath(s32 i, s32 *duration, s32 *keyCount, s32 *flags, s32 *id) {
+    WorldPath *e = &gWorld.trackWorld->paths[i];
 
-    *a = e->a;
-    *h = e->h6;
-    *b = e->b;
-    *c = e->c;
+    *duration = e->duration;
+    *keyCount = e->keyCount;
+    *flags = e->flags;
+    *id = e->id;
 }
 
-void Track_GetPathKey(s32 a, s32 b, V12_ *v, V16_ *q) {
-    *v = gTrackWorld->paths[a].p[b].v;
-    *q = gTrackWorld->paths[a].p[b].q;
+void Track_GetPathKey(s32 a, s32 b, Vec3f *v, Quat *q) {
+    *v = gWorld.trackWorld->paths[a].keys[b].pos;
+    *q = gWorld.trackWorld->paths[a].keys[b].rot;
 }
 
 void Track_SetPathTransform(s32 i, Vec3f *t, f32 *m) {
-    f32 *d = gTrackWorld->nodes[gTrackWorld->paths[i].node].m;
+    f32 (*d)[4] = gWorld.trackWorld->nodes[gWorld.trackWorld->paths[i].nodeIdx].m;
 
-    d[0] = m[0];
-    d[1] = m[1];
-    d[2] = m[2];
-    d[3] = t->x;
-    d[4] = m[3];
-    d[5] = m[4];
-    d[6] = m[5];
-    d[7] = t->y;
-    d[8] = m[6];
-    d[9] = m[7];
-    d[10] = m[8];
-    d[11] = t->z;
+    d[0][0] = m[0];
+    d[0][1] = m[1];
+    d[0][2] = m[2];
+    d[0][3] = t->x;
+    d[1][0] = m[3];
+    d[1][1] = m[4];
+    d[1][2] = m[5];
+    d[1][3] = t->y;
+    d[2][0] = m[6];
+    d[2][1] = m[7];
+    d[2][2] = m[8];
+    d[2][3] = t->z;
 }
 
 u8 Track_GetCameraCount(void) {
-    return gTrackWorld->bB;
+    return gWorld.trackWorld->nCams;
 }
 
-void Track_GetCamera(u8 i, Vec3i *a1, f32 *a2, s32 *a3, f32 *a4) {
-    Cam_ *c = &gTrackWorld->cams[i];
+void Track_GetCamera(u8 i, Vec3i *pos, f32 *rot, s32 *flags, f32 *fov) {
+    WorldCam *c = &gWorld.trackWorld->cams[i];
 
-    *a1 = c->p;
-    *a3 = c->d;
-    *a4 = c->e;
-    a2[0] = c->m[0];
-    a2[1] = c->m[1];
-    a2[2] = c->m[2];
-    a2[3] = c->m[3];
-    a2[4] = c->m[4];
-    a2[5] = c->m[5];
-    a2[6] = c->m[6];
-    a2[7] = c->m[7];
-    a2[8] = c->m[8];
+    *pos = c->pos;
+    *flags = c->flags;
+    *fov = c->fov;
+    rot[0] = c->rot[0];
+    rot[1] = c->rot[1];
+    rot[2] = c->rot[2];
+    rot[3] = c->rot[3];
+    rot[4] = c->rot[4];
+    rot[5] = c->rot[5];
+    rot[6] = c->rot[6];
+    rot[7] = c->rot[7];
+    rot[8] = c->rot[8];
 }
 
-s32 Track_LoadDup(char *name, s32 dst) {
+s32 Track_LoadDup(char *name, void *dst) {
     char buf[64];
 
     strcpy(buf, name);
-    strcat(buf, D_800FE9F0);
+    strcat(buf, sDupExt);
     File_Load(buf, dst);
     return 1;
 }
 
 u16 Track_GetEntityCount(void) {
-    return gTrackWorld->nE;
+    return gWorld.trackWorld->nEnts;
 }
 
 void Track_GetEntity(s32 i, Vec3f *v, f32 *s, char *name) {
-    *v = gTrackWorld->ents[i].v;
-    *s = gTrackWorld->ents[i].s;
-    strcpy(name, gTrackWorld->ents[i].name);
+    *v = gWorld.trackWorld->ents[i].pos;
+    *s = gWorld.trackWorld->ents[i].size;
+    strcpy(name, gWorld.trackWorld->ents[i].name);
 }
 
 void Track_SetEntityVisible(s32 i, s8 on) {
-    s32 node = (s32)&gTrackWorld->nodes[gTrackWorld->ents[i].node];
+    WorldNode *node = &gWorld.trackWorld->nodes[gWorld.trackWorld->ents[i].nodeIdx];
 
     if (!(on & 0xFF)) {
         SceneNode_Hide(node);

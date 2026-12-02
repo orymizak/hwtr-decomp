@@ -1,6 +1,7 @@
 #include "common.h"
 #include "ultra64.h"
 #include "gfx.h"
+#include "world.h"
 #include "math.h"
 #include "include_asm.h"
 
@@ -192,9 +193,6 @@ extern Gfx gDrawIA4SetupDL[];
 extern Gfx gDraw2DPrimDL[];
 extern void *gBgPalette;
 extern void *gParticleTexBuf;
-extern Texture *gParticleTextures[31];
-extern u8 gFlatTexturesMode;
-extern u8 gTranslucentWorldMode;
 extern f32 gLodDist0;
 extern f32 gLodDist1;
 extern f32 gLodDist2;
@@ -228,7 +226,6 @@ void *Mesh_Alloc(SceneSubMesh *sub);
 void Mesh_BuildMaterialDL(SceneSubMesh *sub, Texture *tex, u8 alpha);
 void SortQueue_AddMesh(SceneSubMesh *sub, s32 mtx, void *cam);
 void SortQueue_Add();
-void Particle_SpawnColored(Vec3f pos, s32 life, s32 kind, s32 r, s32 g, s32 b);
 void SceneNode_DrawMesh(SceneNode *n, void *cam, s32 mtx, s32 id, Texture *tex);
 void SceneNode_FreeCache(SceneNode *n);
 void WorldData_FreeMaterialCache(WorldData *w);
@@ -475,7 +472,7 @@ WorldData *WorldData_Relocate(WorldData *w) {
     WD_RELOC(w->palAnims);
     for (i = 0; i < w->nMeshes; i++) {
         Mesh_Relocate(&w->meshes[i]);
-        if (gTranslucentWorldMode == 1) {
+        if (gWorld.translucentWorld == 1) {
             w->meshes[i].alpha = 0x80;
             w->meshes[i].targetAlpha = 0x80;
         }
@@ -505,7 +502,7 @@ WorldData *WorldData_Relocate(WorldData *w) {
     for (i = 0; i < w->nTex; i++) {
         *(s32 *)&w->tex[i].data += (s32)w;
     }
-    if (gFlatTexturesMode == 1) {
+    if (gWorld.flatTextures == 1) {
         for (i = 1; i < w->nTex; i++) {
             Image_FillSolid(&w->tex[i]);
         }

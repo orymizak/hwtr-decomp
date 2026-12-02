@@ -2,10 +2,10 @@
 #include "ultra64.h"
 #include "include_asm.h"
 #include "car.h"
+#include "world.h"
 void Snd_SetVolume(s32, s32);
 void *Memory_Alloc(s32);
 extern void *gWaveTblBuffer;
-extern u8 D_80138AB0;
 void Input_MirrorSteering(void);
 u8 Race_Shutdown(s32);
 void Particles_FreeAll(void);
@@ -34,9 +34,6 @@ typedef struct { s32 w; u8 p4[0x10]; } E14s_;
 typedef struct { u32 f0; u8 p4[0x14]; u8 n18; u8 p19[3]; u32 f1C; u8 p20[0x10]; E14s_ e[1]; } Cfg9_;
 f32 Snd3D_GetDoppler(void *pos, void *vel);
 s32 Snd3D_GetPan(void *);
-extern u8 gFlatTexturesMode;
-extern u8 gTranslucentWorldMode;
-extern u8 D_80138AB1;
 void Video_EnterRaceMode(void);
 void Particles_Init(void);
 void World_SetupLod(s32, u8);
@@ -410,25 +407,25 @@ u8 Game_StartRace(Cfg9_ *c) {
         }
     }
     if (c->f1C & 8) {
-        gFlatTexturesMode = 1;
+        gWorld.flatTextures = 1;
     } else {
-        gFlatTexturesMode = 0;
+        gWorld.flatTextures = 0;
     }
     if (c->f1C & 1) {
-        gTranslucentWorldMode = 1;
+        gWorld.translucentWorld = 1;
     } else {
-        gTranslucentWorldMode = 0;
+        gWorld.translucentWorld = 0;
     }
     if (c->f1C & 0x20) {
-        D_80138AB1 = 1;
+        gWorld.bigWheels = 1;
     } else {
-        D_80138AB1 = 0;
+        gWorld.bigWheels = 0;
     }
     if (c->f0 & 0x40) {
-        D_80138AB0 = 1;
+        gWorld.mirroredTrack = 1;
         Input_MirrorSteering();
     } else {
-        D_80138AB0 = 0;
+        gWorld.mirroredTrack = 0;
     }
     World_SetupLod(n, c->n18);
     if (!(c->f0 & 0x10)) {
@@ -441,7 +438,7 @@ u8 Game_StartRace(Cfg9_ *c) {
 
 s32 Music_Stop(void);
 u8 Game_EndRace(s32 a) {
-    u8 *p = &D_80138AB0;
+    u8 *p = &gWorld.mirroredTrack;
     u8 r;
 
     Input_RumbleStopAll();

@@ -1,30 +1,70 @@
 #include "common.h"
 #include "math.h"
 #include "race.h"
+#include "ai.h"
 #include "include_asm.h"
-typedef struct { s32 a; s32 b; s32 c; } V12_;
-typedef struct { u8 busy; u8 pad[3]; V12_ v; u8 pad2[0x28]; } Q817_;
-typedef struct { u8 busy; u8 pad[3]; V12_ v; f32 c; f32 d; u16 h18; u16 h1A; u8 pad2[0x18]; } QAD_;
-typedef struct { V12_ pos; f32 c; f32 d; u8 p14[4]; s32 x18; f32 x1C; u8 p20[0x30]; s32 x50; V12_ p54; V12_ p60; f32 f6C; f32 f70; f32 f74; f32 f78; u16 id; u8 p7E[0xA]; } TrAD_;
-extern u16 D_80114814[];
-u8 Bld_ReadNode(Q817_ *, u16);
 
-s32 Memory_Free(s32);
-extern s32 D_80114800;
-extern s32 gBldLapLength;
-typedef struct { u16 n0; u16 n; u16 ids[6]; u8 *p20; u8 *recs; } WpTbl81_;
-s32 Bld_Free(void);
+/* Parsed .BLD file header (gBldHeader at 0x80114808, all fields little-endian in file). */
+typedef struct {
+    /* 0x00 */ u16 magic;           /* 0xDF00 */
+    /* 0x02 */ u8 pad02[2];
+    /* 0x04 */ s32 lapLength;
+    /* 0x08 */ u16 nodeDataSize;
+    /* 0x0A */ u16 respawnDataSize;
+    /* 0x0C */ u16 startOffsets[6];
+    /* 0x18 */ u8 *nodeData;
+    /* 0x1C */ u8 *respawnData;
+} BldHeader; /* size = 0x20 */
 
-/* .BLD header: magic 0xDF00, lap length, then the waypoint table (D_80114810), all little-endian. */
-typedef struct { u16 magic; u8 pad2[2]; s32 lapLength; WpTbl81_ t; } BldHdr_;
-extern u16 D_80114808;
-#define gBldHdr (*(BldHdr_ *)&D_80114808)
-extern char D_800FFA20[];
-extern char D_800FFA28[];
+typedef struct {
+    /* 0x00 */ u8 op;
+    /* 0x01 */ u8 pad01[3];
+    /* 0x04 */ Vec3f pos;
+    /* 0x10 */ f32 rightWidth;
+    /* 0x14 */ f32 leftWidth;
+    /* 0x18 */ u16 flags;
+    /* 0x1A */ u16 remTime;
+} BldWaypointNode;
+
+typedef struct {
+    /* 0x00 */ u8 op;
+    /* 0x01 */ u8 pad01[3];
+    /* 0x04 */ u16 target;
+} BldJumpNode;
+
+typedef struct {
+    /* 0x00 */ u8 op;
+    /* 0x01 */ u8 pad01[3];
+    /* 0x04 */ u8 count;
+    /* 0x05 */ u8 pad05[3];
+    /* 0x08 */ u32 flags[2];
+    /* 0x10 */ u16 targets[2];
+    /* 0x14 */ u8 weights[2][16];
+} BldBranchNode;
+
+typedef union {
+    u8 op;
+    BldWaypointNode wp;
+    BldJumpNode jmp;
+    BldBranchNode branch;
+} BldNode; /* size = 0x34 */
+
+extern u8 *gBldData;
+extern BldHeader gBldHeader;
+extern u8 gBldMirrorX;
+extern char sBldSubFmt[];
+extern char sBldTrackFmt[];
 extern s32 (*svcFileGetSize)(char *);
 extern s32 (*svcFileLoad)(char *, void *);
-void *Memory_Alloc(s32);
-s32 sprintf(char *, const char *, ...);
+
+void *Memory_Alloc(s32 size);
+void Memory_Free(void *ptr);
+s32 sprintf(char *buf, const char *fmt, ...);
+f32 Math_Acos(f32 x);
+Vec3f Vec3_Lerp(f32 t, Vec3f a, Vec3f b);
+
+s32 Bld_Free(void);
+u8 Bld_ReadNode(BldNode *q, u16 off);
 
 /* Loads the track's .BLD file (named after the subtitle, or the track name and number); returns 0 if
  * the file is short. */
@@ -35,47 +75,46 @@ s32 Bld_Load(RaceSetup *setup) {
     s32 i;
     u16 *ids;
 
-    D_80114800 = 0;
+    gBldData = NULL;
     if (setup->flags & 0x100) {
-        sprintf(name, D_800FFA20, setup->sub);
+        sprintf(name, sBldSubFmt, setup->sub);
     } else {
-        sprintf(name, D_800FFA28, setup->name, setup->track);
+        sprintf(name, sBldTrackFmt, setup->name, setup->track);
     }
     size = svcFileGetSize(name);
     if (size == 0) {
         return 1;
     }
-    D_80114800 = (s32)Memory_Alloc(size);
-    if (svcFileLoad(name, (void *)D_80114800) != size) {
+    gBldData = Memory_Alloc(size);
+    if (svcFileLoad(name, gBldData) != size) {
         return 0;
     }
-    d = (u8 *)D_80114800;
-    gBldHdr.magic = d[0] | (d[1] << 8);
-    gBldHdr.lapLength = d[2] | (d[3] << 8) | (d[4] << 16) | (d[5] << 24);
-    gBldHdr.t.n0 = d[6] | (d[7] << 8);
-    gBldHdr.t.n = d[8] | (d[9] << 8);
-    for (i = 0, ids = gBldHdr.t.ids; i < 6; i++) {
+    d = gBldData;
+    gBldHeader.magic = d[0] | (d[1] << 8);
+    gBldHeader.lapLength = d[2] | (d[3] << 8) | (d[4] << 16) | (d[5] << 24);
+    gBldHeader.nodeDataSize = d[6] | (d[7] << 8);
+    gBldHeader.respawnDataSize = d[8] | (d[9] << 8);
+    for (i = 0, ids = gBldHeader.startOffsets; i < 6; i++) {
         ids[i] = d[0xA + i * 2] | (d[0xB + i * 2] << 8);
     }
-    if (gBldHdr.magic != 0xDF00) {
+    if (gBldHeader.magic != 0xDF00) {
         Bld_Free();
         return 1;
     }
-    gBldHdr.t.p20 = (u8 *)D_80114800 + 0x16;
-    gBldHdr.t.recs = gBldHdr.t.p20 + gBldHdr.t.n0;
+    gBldHeader.nodeData = gBldData + 0x16;
+    gBldHeader.respawnData = gBldHeader.nodeData + gBldHeader.nodeDataSize;
     return 1;
 }
 
 s32 Bld_Free(void) {
-    if (D_80114800 != 0) {
-        Memory_Free(D_80114800);
+    if (gBldData != NULL) {
+        Memory_Free(gBldData);
     }
-    D_80114800 = 0;
+    gBldData = NULL;
     return 1;
 }
 
-extern u8 *D_80114820;
-u8 Bld_ReadNode(Q817_ *q, u16 off) {
+u8 Bld_ReadNode(BldNode *q, u16 off) {
     u8 *p;
     u8 *o;
     u8 i;
@@ -84,7 +123,7 @@ u8 Bld_ReadNode(Q817_ *q, u16 off) {
     s32 v;
 
     o = (u8 *)q;
-    p = D_80114820 + off;
+    p = gBldHeader.nodeData + off;
     o[0] = *p++;
     switch (o[0]) {
     case 0:
@@ -141,49 +180,40 @@ u8 Bld_ReadNode(Q817_ *q, u16 off) {
     return 0;
 }
 
-s32 Bld_InitRacer(TrAD_ *t, u8 i) {
-    QAD_ q;
+s32 Bld_InitRacer(AiPath *t, u8 i) {
+    BldNode q;
     u8 n;
 
-    if (D_80114800 == 0) {
+    if (gBldData == NULL) {
         return 0;
     }
-    memset(t, 0, sizeof(TrAD_));
-    t->id = D_80114814[i];
-    t->x50 = -1;
-    n = Bld_ReadNode((Q817_ *)&q, t->id);
+    memset(t, 0, sizeof(AiPath));
+    t->nodeOff = gBldHeader.startOffsets[i];
+    t->branchSel = -1;
+    n = Bld_ReadNode(&q, t->nodeOff);
     if (n == 0) {
         return 0;
     }
-    if (q.busy != 0) {
+    if (q.op != 0) {
         return 0;
     }
-    t->pos = q.v;
-    t->c = q.c;
-    t->d = q.d;
-    t->x18 = q.h18;
-    t->x1C = q.h1A * 0.1f;
-    t->id += n;
-    t->p54 = t->pos;
-    t->p60 = t->pos;
-    t->f6C = t->c;
-    t->f70 = t->d;
-    t->f74 = t->c;
-    t->f78 = t->d;
+    t->pos = q.wp.pos;
+    t->rightWidth = q.wp.rightWidth;
+    t->leftWidth = q.wp.leftWidth;
+    t->flags = q.wp.flags;
+    t->lapRemDist = q.wp.remTime * 0.1f;
+    t->nodeOff += n;
+    t->segStart = t->pos;
+    t->segEnd = t->pos;
+    t->rightWidth0 = t->rightWidth;
+    t->leftWidth0 = t->leftWidth;
+    t->rightWidth1 = t->rightWidth;
+    t->leftWidth1 = t->leftWidth;
     return 1;
 }
 
-typedef struct { u8 kind; u8 p1[3]; Vec3f v; f32 f30; f32 f34; u16 h38; u16 h3A; } RecA_;
-typedef struct { u8 kind; u8 p1[3]; u16 h4; } RecB_;
-typedef struct { u8 kind; u8 p1[3]; u8 b4; u8 p5[3]; s32 w[2]; u16 h[2]; u8 nm[2][16]; } RecD_;
-typedef union { RecA_ a; RecB_ b; RecD_ d; } RecC_;
-typedef struct { Vec3f pos; f32 c; f32 d10; f32 ang; s32 flags; f32 f1C; f32 f20; s32 n; s32 w[2]; u8 nm[2][16]; s32 sel; Vec3f p0; Vec3f p1; f32 a0; f32 b0; f32 a1; f32 b1; u16 idx; u8 p7E[2]; f32 dur; f32 time; } TrkC_;
-extern u8 D_800F26A0;
-f32 Math_Acos(f32);
-Vec3f Vec3_Lerp(f32 t, Vec3f a, Vec3f b);
-
-s32 Bld_StepRacer(TrkC_ *a, f32 dt, u8 flag, Vec3f n) {
-    RecC_ rec;
+s32 Bld_StepRacer(AiPath *a, f32 dt, u8 flag, Vec3f n) {
+    BldNode rec;
     Vec3f old;
     Vec3f d;
     Vec3f e;
@@ -202,76 +232,76 @@ s32 Bld_StepRacer(TrkC_ *a, f32 dt, u8 flag, Vec3f n) {
     f32 i1;
     f32 i2;
 
-    if (D_80114800 == 0) {
+    if (gBldData == NULL) {
         return 0;
     }
-    if (a->dur < a->time + dt) {
+    if (a->segDur < a->segTime + dt) {
         do {
-            k = Bld_ReadNode((Q817_ *)&rec, a->idx);
-            switch (rec.a.kind) {
+            k = Bld_ReadNode(&rec, a->nodeOff);
+            switch (rec.op) {
             case 2:
-                a->idx = rec.b.h4;
+                a->nodeOff = rec.jmp.target;
                 break;
             case 3:
-                if (a->sel == -1) {
-                    a->n = rec.d.b4;
-                    for (i = 0; i < rec.d.b4; i++) {
-                        a->w[i] = rec.d.w[i];
+                if (a->branchSel == -1) {
+                    a->branchCount = rec.branch.count;
+                    for (i = 0; i < rec.branch.count; i++) {
+                        a->branchFlags[i] = rec.branch.flags[i];
                         for (j = 0; j < 16; j++) {
-                            a->nm[i][j] = rec.d.nm[i][j];
+                            a->branchWeights[i][j] = rec.branch.weights[i][j];
                         }
                     }
                     return 0;
                 }
-                a->idx = rec.d.h[a->sel];
-                a->sel = -1;
+                a->nodeOff = rec.branch.targets[a->branchSel];
+                a->branchSel = -1;
                 break;
             case 0:
-                a->idx += k;
+                a->nodeOff += k;
                 break;
             case 1:
-                a->idx += k;
+                a->nodeOff += k;
                 break;
             case 4:
-                a->idx += k;
-                a->f20 = rec.d.b4 * (a->dur / 1000.0f);
-                a->f20 = a->f20 - (a->time - a->dur) / 1000.0f;
+                a->nodeOff += k;
+                a->jumpRemTime = rec.branch.count * (a->segDur / 1000.0f);
+                a->jumpRemTime = a->jumpRemTime - (a->segTime - a->segDur) / 1000.0f;
                 break;
             }
-        } while (rec.a.kind >= 2);
-        a->time -= a->dur;
-        a->dur = 100.0f;
-        old = a->p0;
-        a->p0 = a->p1;
-        if (rec.a.kind == 0) {
-            a->p1 = rec.a.v;
-            a->flags = rec.a.h38;
-            a->f1C = rec.a.h3A * (a->dur / 1000.0f);
-            a->f1C = a->f1C - a->time / 1000.0f;
-            a->a0 = a->a1;
-            a->b0 = a->b1;
+        } while (rec.op >= 2);
+        a->segTime -= a->segDur;
+        a->segDur = 100.0f;
+        old = a->segStart;
+        a->segStart = a->segEnd;
+        if (rec.op == 0) {
+            a->segEnd = rec.wp.pos;
+            a->flags = rec.wp.flags;
+            a->lapRemDist = rec.wp.remTime * (a->segDur / 1000.0f);
+            a->lapRemDist = a->lapRemDist - a->segTime / 1000.0f;
+            a->rightWidth0 = a->rightWidth1;
+            a->leftWidth0 = a->leftWidth1;
         } else {
-            a->p1.x = a->p0.x + rec.a.v.x;
-            a->p1.y = a->p0.y + rec.a.v.y;
-            a->p1.z = a->p0.z + rec.a.v.z;
-            a->a0 = a->a1;
-            a->b0 = a->b1;
+            a->segEnd.x = a->segStart.x + rec.wp.pos.x;
+            a->segEnd.y = a->segStart.y + rec.wp.pos.y;
+            a->segEnd.z = a->segStart.z + rec.wp.pos.z;
+            a->rightWidth0 = a->rightWidth1;
+            a->leftWidth0 = a->leftWidth1;
         }
-        if (rec.a.kind == 0) {
-            a->a1 = rec.a.f30;
-            a->b1 = rec.a.f34;
+        if (rec.op == 0) {
+            a->rightWidth1 = rec.wp.rightWidth;
+            a->leftWidth1 = rec.wp.leftWidth;
         } else {
-            a->a1 = rec.a.f30;
-            a->b1 = rec.a.f34;
+            a->rightWidth1 = rec.wp.rightWidth;
+            a->leftWidth1 = rec.wp.leftWidth;
         }
-        a->ang = 0.0f;
+        a->turnRate = 0.0f;
         if (flag) {
-            d.x = a->p0.x - old.x;
-            d.y = a->p0.y - old.y;
-            d.z = a->p0.z - old.z;
-            e.x = a->p1.x - a->p0.x;
-            e.y = a->p1.y - a->p0.y;
-            e.z = a->p1.z - a->p0.z;
+            d.x = a->segStart.x - old.x;
+            d.y = a->segStart.y - old.y;
+            d.z = a->segStart.z - old.z;
+            e.x = a->segEnd.x - a->segStart.x;
+            e.y = a->segEnd.y - a->segStart.y;
+            e.z = a->segEnd.z - a->segStart.z;
             s = d.x * n.x + d.y * n.y + d.z * n.z;
             t.x = n.x * s;
             t.y = n.y * s;
@@ -298,42 +328,41 @@ s32 Bld_StepRacer(TrkC_ *a, f32 dt, u8 flag, Vec3f n) {
                 e.y *= i2;
                 e.z *= i2;
                 c = d.x * e.x + d.y * e.y + d.z * e.z;
-                a->ang = Math_Acos((((c > -1.0f) ? c : -1.0f) < 1.0f) ? ((c > -1.0f) ? c : -1.0f) : 1.0f);
+                a->turnRate = Math_Acos((((c > -1.0f) ? c : -1.0f) < 1.0f) ? ((c > -1.0f) ? c : -1.0f) : 1.0f);
                 t.x = d.y * e.z - e.y * d.z;
                 t.y = e.x * d.z - d.x * e.z;
                 t.z = d.x * e.y - e.x * d.y;
                 if (t.x * n.x + t.y * n.y + t.z * n.z < 0.0f) {
-                    a->ang = -a->ang;
+                    a->turnRate = -a->turnRate;
                 }
-                a->ang = a->ang / 0.1f;
+                a->turnRate = a->turnRate / 0.1f;
             }
         }
     }
-    a->time += dt;
-    f = a->time / a->dur;
-    v = Vec3_Lerp(f, a->p0, a->p1);
+    a->segTime += dt;
+    f = a->segTime / a->segDur;
+    v = Vec3_Lerp(f, a->segStart, a->segEnd);
     a->pos = v;
-    a->c = a->a0 * (1.0f - f) + a->a1 * f;
-    a->d10 = a->b0 * (1.0f - f) + a->b1 * f;
+    a->rightWidth = a->rightWidth0 * (1.0f - f) + a->rightWidth1 * f;
+    a->leftWidth = a->leftWidth0 * (1.0f - f) + a->leftWidth1 * f;
     dts = dt / 1000.0f;
-    a->f1C -= dts;
+    a->lapRemDist -= dts;
     if (a->flags & 2) {
-        a->f20 -= dts;
+        a->jumpRemTime -= dts;
     }
-    if (D_800F26A0 != 0) {
+    if (gBldMirrorX != 0) {
         a->pos.x = -a->pos.x;
     }
     return 1;
 }
 
-typedef struct { u16 a; u16 key; f32 x; f32 y; f32 z; f32 rx; f32 ry; f32 rz; } Wp81_;
-extern WpTbl81_ D_80114810;
 #define ABS(x) ((x) < 0.0f ? -(x) : (x))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define RD16(p) ((p)[0] | ((p)[1] << 8))
+
 /* Picks the record for the given time: binary-searches the table by key (time / 10), then steps
  * forward (wrapping) past every record lying within 120 units of one of the n positions. */
-u8 Bld_FindRecord(u32 time, u32 n, Vec3f *pts, Wp81_ *out) {
+u8 Bld_FindRecord(u32 time, u32 n, Vec3f *pts, BldRespawn *out) {
     u32 i = 0;
     u32 lo;
     u32 hi;
@@ -344,15 +373,15 @@ u8 Bld_FindRecord(u32 time, u32 n, Vec3f *pts, Wp81_ *out) {
     f32 d[3];
     f32 m;
 
-    if (D_80114800 == 0 || D_80114810.n == 0) {
+    if (gBldData == NULL || gBldHeader.respawnDataSize == 0) {
         return 0;
     }
     lo = 0;
     time /= 10;
-    hi = (D_80114810.n - 1) / 16;
+    hi = (gBldHeader.respawnDataSize - 1) / 16;
     while (lo < hi) {
         i = (lo + hi) >> 1;
-        r = D_80114810.recs + i * 16;
+        r = gBldHeader.respawnData + i * 16;
         key = RD16(r + 2);
         if (key < time) {
             lo = i + 1;
@@ -363,38 +392,38 @@ u8 Bld_FindRecord(u32 time, u32 n, Vec3f *pts, Wp81_ *out) {
         }
     }
     i = lo;
-    r = D_80114810.recs + i * 16;
+    r = gBldHeader.respawnData + i * 16;
     key = RD16(r + 2);
     if (key < time) {
         i = 0;
     }
     do {
-        r = D_80114810.recs + i * 16;
-        out->a = RD16(r);
+        r = gBldHeader.respawnData + i * 16;
+        out->room = RD16(r);
         r += 2;
         out->key = RD16(r);
         r += 2;
-        out->x = (s16)RD16(r);
+        out->pos.x = (s16)RD16(r);
         r += 2;
-        out->y = (s16)RD16(r);
+        out->pos.y = (s16)RD16(r);
         r += 2;
-        out->z = (s16)RD16(r);
+        out->pos.z = (s16)RD16(r);
         r += 2;
-        out->rx = (s16)RD16(r) / 4096.0f;
+        out->dir.x = (s16)RD16(r) / 4096.0f;
         r += 2;
-        out->ry = (s16)RD16(r) / 4096.0f;
+        out->dir.y = (s16)RD16(r) / 4096.0f;
         r += 2;
-        out->rz = (s16)RD16(r) / 4096.0f;
+        out->dir.z = (s16)RD16(r) / 4096.0f;
         found = 0;
         for (j = 0; j < n; j++) {
-            d[0] = out->x - pts[j].x;
-            d[1] = out->y - pts[j].y;
-            d[2] = out->z - pts[j].z;
+            d[0] = out->pos.x - pts[j].x;
+            d[1] = out->pos.y - pts[j].y;
+            d[2] = out->pos.z - pts[j].z;
             m = MAX(MAX(ABS(d[0]), ABS(d[1])), ABS(d[2]));
             if (m < 120.0f) {
                 i++;
                 found = 1;
-                if (i == D_80114810.n >> 4) {
+                if (i == gBldHeader.respawnDataSize >> 4) {
                     i = 0;
                 }
                 break;
@@ -404,23 +433,22 @@ u8 Bld_FindRecord(u32 time, u32 n, Vec3f *pts, Wp81_ *out) {
     return 1;
 }
 
-s32 Bld_GetStartPos(u8 i, V12_ *out) {
-    Q817_ q;
+s32 Bld_GetStartPos(u8 i, Vec3f *out) {
+    BldNode q;
 
-    if (D_80114800 == 0) {
+    if (gBldData == NULL) {
         return 0;
     }
-    if (Bld_ReadNode(&q, D_80114814[i]) == 0) {
+    if (Bld_ReadNode(&q, gBldHeader.startOffsets[i]) == 0) {
         return 0;
     }
-    if (q.busy != 0) {
+    if (q.op != 0) {
         return 0;
     }
-    *out = q.v;
+    *out = q.wp.pos;
     return 1;
 }
 
-
 s32 Bld_GetLapLength(void) {
-    return gBldLapLength;
+    return gBldHeader.lapLength;
 }

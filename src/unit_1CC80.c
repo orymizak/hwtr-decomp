@@ -1,105 +1,94 @@
 #include "common.h"
 #include "ultra64.h"
 #include "gfx.h"
+#include "world.h"
 #include "math.h"
 #include "include_asm.h"
-/* Particle template (D_800F2330 / D_801380C8): texture kind, animation frames and size. */
-typedef struct { u8 kind; u8 frames; u8 p2[2]; f32 scale; } ParticleDef;
-/* With flag 2 the first 0x40 bytes hold the particle's own quad (Vtx[4]), copied as is. */
-typedef struct {
-    /* 0x00 */ Quat q;
-    /* 0x10 */ Vec3f axis;   /* spin axis */
-    /* 0x1C */ f32 angle;
-    /* 0x20 */ f32 spin;     /* added to angle over time */
-    /* 0x24 */ u8 pad24[0x1C];
-    /* 0x40 */ Vec3f pos;
-    /* 0x4C */ f32 vx;
-    /* 0x50 */ f32 vy;
-    /* 0x54 */ f32 vz;
-    /* 0x58 */ f32 f58;
-    /* 0x5C */ f32 f5C;
-    /* 0x60 */ ParticleDef *def;
-    /* 0x64 */ u16 life;
-    /* 0x66 */ u8 flags;
-    /* 0x67 */ u8 r;
-    /* 0x68 */ u8 g;
-    /* 0x69 */ u8 b;
-    /* 0x6A */ u8 kind;
-    /* 0x6B */ u8 frames;
-    /* 0x6C */ u16 alpha;    /* 8.8 fixed point */
-    /* 0x6E */ s16 alphaVel; /* fade speed */
-} Particle; /* size = 0x70 */
-/* Ring buffer of particles: head is the next free slot, tail the oldest live one. */
-typedef struct { u32 cap; s32 tail; s32 head; Particle *buf; } ParticlePool;
 
-s32 Memory_Free(s32);
-extern s32 gParticleTexBuf;
-extern s32 D_801345B4;
-extern s32 D_80138B10;
-extern s32 D_8014C6FC;
+extern void *gParticleTexBuf;
+extern Particle *gParticlesBuf;
+extern Particle *gParticlesAltBuf;
+extern Particle *gParticlesSparksBuf;
+extern char sEffectsTexName[];
+extern ParticleAnimFrame *gParticleAnims[];
+extern Vtx gParticleQuad32Vtx[4];
+extern Gfx gParticleQuad16DrawDL[];
+extern Gfx gParticleQuad32DrawDL[];
+extern Gfx gParticleQuadDrawDL[];
+extern Gfx gParticleSkidSetupDL[];
+extern Gfx gParticleTriDrawDL[];
+extern Gfx gParticleSparkSetupDL[];
+extern Gfx gParticleChipDrawDL[];
+extern Gfx gParticleChipSetupDL[];
+extern u8 gSurfaceSkidKind[];
 
-/* Particle texture: width, height, format (0 16-bit, 1 8-bit, 3 32-bit) and pixel data. */
-typedef struct { u8 w; u8 h; u8 fmt; u8 pad3; u8 *data; } ParticleTex;
-extern char D_800FF9E0[];
-extern ParticleDef *gParticleTextures[];
-extern ParticlePool gParticles;
-extern ParticlePool gParticlesAlt;
-extern ParticlePool D_80145488;
 s32 File_GetSize(char *name);
 s32 File_Load(char *name, void *dst);
 void *Memory_Alloc(s32 size);
+void Memory_Free(void *ptr);
 void Texture_Relocate(void *tex);
+void GfxPools_ReserveVtx(s32 count);
+s32 Mtx_New(f32 (*m)[4]);
+u8 Frustum_TestSphere(f32 (*cam)[4], f32 (*obj)[4], f32 radius);
+void Mtx34_Mul(f32 (*a)[4], f32 (*b)[4], f32 (*out)[4]);
+Gfx *Gfx_LoadTexture(Gfx *dl, Texture *tex);
+void Quat_FromAxisAngle(Quat *out, f32 angle, Vec3f axis);
+void Quat_ToMtx3(Quat q, f32 (*out)[3]);
+void Quat_FromMtx3(Quat *out, f32 (*m)[3]);
+s32 rand(void);
+int abs(int);
+
 void ParticlePool_Init(ParticlePool *pool, Particle *buf, u32 cap);
 
 /* Loads the particle textures (30, packed and 8-byte aligned) and allocates the three particle pools. */
 void Particles_Init(void) {
-    ParticleTex *t;
+    Texture *t;
     u32 i;
 
-    t = Memory_Alloc(File_GetSize(D_800FF9E0));
-    gParticleTexBuf = (s32)t;
-    File_Load(D_800FF9E0, t);
+    t = Memory_Alloc(File_GetSize(sEffectsTexName));
+    gParticleTexBuf = t;
+    File_Load(sEffectsTexName, t);
     gParticleTextures[0] = NULL;
     for (i = 1; i < 31; i++) {
         Texture_Relocate(t);
-        gParticleTextures[i] = (ParticleDef *)t;
-        if (t->fmt == 3) {
-            t = (ParticleTex *)(t->data + t->w * t->h * 4);
-        } else if (t->fmt == 0) {
-            t = (ParticleTex *)(t->data + t->w * t->h * 2);
-        } else if (t->fmt == 1) {
-            t = (ParticleTex *)(t->data + t->w * t->h);
+        gParticleTextures[i] = t;
+        if (t->format == 3) {
+            t = (Texture *)((u8 *)t->data + t->width * t->height * 4);
+        } else if (t->format == 0) {
+            t = (Texture *)((u8 *)t->data + t->width * t->height * 2);
+        } else if (t->format == 1) {
+            t = (Texture *)((u8 *)t->data + t->width * t->height);
         }
-        t = (ParticleTex *)(((u32)t + 7) & ~7);
+        t = (Texture *)(((u32)t + 7) & ~7);
     }
     /* TODO(match-debt): the loop counter is reused for the first pool buffer; with a separate variable
        the counter and the texture slot pointer swap registers. */
     i = (u32)Memory_Alloc(0x2A00);
-    D_8014C6FC = i;
-    D_80138B10 = (s32)Memory_Alloc(0x5400);
-    D_801345B4 = (s32)Memory_Alloc(0x1500);
-    ParticlePool_Init(&gParticles, (Particle *)D_8014C6FC, 0x60);
-    ParticlePool_Init(&gParticlesAlt, (Particle *)D_80138B10, 0xC0);
-    ParticlePool_Init(&D_80145488, (Particle *)D_801345B4, 0x30);
+    gParticlesBuf = (Particle *)i;
+    gParticlesAltBuf = Memory_Alloc(0x5400);
+    gParticlesSparksBuf = Memory_Alloc(0x1500);
+    ParticlePool_Init(&gParticles, gParticlesBuf, 0x60);
+    ParticlePool_Init(&gParticlesAlt, gParticlesAltBuf, 0xC0);
+    ParticlePool_Init(&gParticlesSparks, gParticlesSparksBuf, 0x30);
 }
 
 void Particles_FreeAll(void) {
-    if (D_8014C6FC != 0) {
-        Memory_Free(D_8014C6FC);
+    if (gParticlesBuf != NULL) {
+        Memory_Free(gParticlesBuf);
     }
-    if (D_80138B10 != 0) {
-        Memory_Free(D_80138B10);
+    if (gParticlesAltBuf != NULL) {
+        Memory_Free(gParticlesAltBuf);
     }
-    if (D_801345B4 != 0) {
-        Memory_Free(D_801345B4);
+    if (gParticlesSparksBuf != NULL) {
+        Memory_Free(gParticlesSparksBuf);
     }
-    if (gParticleTexBuf != 0) {
+    if (gParticleTexBuf != NULL) {
         Memory_Free(gParticleTexBuf);
     }
-    D_8014C6FC = 0;
-    D_80138B10 = 0;
-    D_801345B4 = 0;
-    gParticleTexBuf = 0;
+    gParticlesBuf = NULL;
+    gParticlesAltBuf = NULL;
+    gParticlesSparksBuf = NULL;
+    gParticleTexBuf = NULL;
 }
 
 void ParticlePool_Init(ParticlePool *pool, Particle *buf, u32 cap) {
@@ -125,33 +114,12 @@ inline void ParticlePool_FadeOldest(ParticlePool *pool) {
     }
 }
 
-extern Vtx *gVtxHead;
-extern ParticleDef *gParticleTextures[];
-extern Vtx D_800F23C0[3]; /* template triangle */
-extern u8 D_800F23A8[];
-extern u8 D_800F2400[];
-extern u8 D_800F2418[];
-extern u8 D_800F2480[];
-extern u8 D_800F2490[];
-extern u8 D_800F24F8[];
-extern u8 D_800F2508[];
-extern u8 D_800F25B0[];
-extern u8 D_800F25C8[];
-void GfxPools_ReserveVtx(s32);
-s32 Mtx_New(f32 (*)[4]);
-u8 Frustum_TestSphere(f32 (*)[4], f32 (*)[4], f32);
-void Mtx34_Mul(f32 (*)[4], f32 (*)[4], f32 (*)[4]);
-Gfx *Gfx_LoadTexture(Gfx *, ParticleDef *);
-void Quat_FromAxisAngle(Quat *, f32, Vec3f);
-void Quat_ToMtx3(Quat, f32 (*)[3]);
-extern ParticleDef *D_800F2330[];
-
 inline void ParticlePool_Push(ParticlePool *pool, Particle *p) {
     if (pool != NULL) {
         if (!(p->flags & 0x80)) {
-            p->def = D_800F2330[p->kind];
-            p->kind = p->def->kind;
-            p->frames = p->def->frames;
+            p->anim = gParticleAnims[p->kind];
+            p->kind = p->anim->texIdx;
+            p->frames = p->anim->frames;
         } else {
             p->frames = 0;
         }
@@ -168,23 +136,24 @@ inline void ParticlePool_Push(ParticlePool *pool, Particle *p) {
     }
 }
 
-void Particles_Draw(ParticlePool *pool, f32 (*m)[4]) {
+void Particles_Draw(ParticlePool *pool, Mtx34f *cam) {
+    f32 (*m)[4] = cam->m;
     f32 a[3][4];
     f32 b[3][4];
     f32 r[3][3];
     f32 ma[3][3];
     f32 mb[3][3];
     Quat q;
-    u8 *last;
+    Gfx *last;
     s32 i;
     Particle *p;
-    ParticleDef *cur;
-    ParticleDef *tex;
+    Texture *cur;
+    Texture *tex;
     s32 k;
     s32 changed;
     s32 mtx;
-    u8 *dl;
-    u8 *dl2;
+    Gfx *dl;
+    Gfx *dl2;
     f32 c;
     f32 s;
     f32 u;
@@ -222,12 +191,12 @@ void Particles_Draw(ParticlePool *pool, f32 (*m)[4]) {
             a[2][1] = 0.0f;
             a[2][2] = 1.0f;
             a[2][3] = p->pos.z;
-            if (Frustum_TestSphere(m, a, p->f5C) != 1) {
+            if (Frustum_TestSphere(m, a, p->radius) != 1) {
                 continue;
             }
             if (p->flags & 1) {
                 b[0][1] = b[0][2] = b[1][0] = b[1][2] = b[2][0] = b[2][1] = 0.0f;
-                b[0][0] = b[1][1] = b[2][2] = p->q.x / 256.0f * p->def->scale;
+                b[0][0] = b[1][1] = b[2][2] = p->q.x / 256.0f * p->anim->scale;
                 b[0][3] = m[0][0] * a[0][3] + m[0][1] * a[1][3] + m[0][2] * a[2][3] + m[0][3];
                 b[1][3] = m[1][0] * a[0][3] + m[1][1] * a[1][3] + m[1][2] * a[2][3] + m[1][3];
                 b[2][3] = m[2][0] * a[0][3] + m[2][1] * a[1][3] + m[2][2] * a[2][3] + m[2][3];
@@ -261,7 +230,7 @@ void Particles_Draw(ParticlePool *pool, f32 (*m)[4]) {
                 a[2][1] = r[2][1];
                 a[2][2] = r[2][2];
                 a[2][3] = p->pos.z;
-                sc = p->f5C / 256.0f;
+                sc = p->radius / 256.0f;
                 a[0][0] *= sc;
                 a[0][1] *= sc;
                 a[0][2] *= sc;
@@ -297,8 +266,8 @@ void Particles_Draw(ParticlePool *pool, f32 (*m)[4]) {
                     cur = tex;
                     changed = 1;
                 }
-            } else if (cur != p->def) {
-                cur = p->def;
+            } else if (cur != (Texture *)p->anim) {
+                cur = (Texture *)p->anim;
                 changed = 1;
             }
             if (changed == 1) {
@@ -306,22 +275,22 @@ void Particles_Draw(ParticlePool *pool, f32 (*m)[4]) {
                 changed = 0;
             }
             if (p->flags & 2) {
-                dl = D_800F2490;
-                dl2 = D_800F2480;
+                dl = gParticleSkidSetupDL;
+                dl2 = gParticleQuadDrawDL;
             } else if (p->flags & 0x20) {
-                dl = D_800F2508;
-                dl2 = D_800F24F8;
+                dl = gParticleSparkSetupDL;
+                dl2 = gParticleTriDrawDL;
             } else if (p->flags & 0x40) {
-                dl = D_800F25C8;
-                dl2 = D_800F25B0;
+                dl = gParticleChipSetupDL;
+                dl2 = gParticleChipDrawDL;
             } else {
-                dl = D_800F2418;
-                dl2 = D_800F2400;
+                dl = gParticleBillboardSetupDL;
+                dl2 = gParticleQuad32DrawDL;
                 /* TODO (Bug potential):
                 Si en la primera partícula activa flags no tiene el bit 0x80 y kind es 0, cur no se inicializa (permanece NULL), provocando una desreferencia de puntero nulo al evaluar cur->kind.
                 */
-                if (cur->kind == 0x10) {
-                    dl2 = D_800F23A8;
+                if (cur->width == 16) {
+                    dl2 = gParticleQuad16DrawDL;
                 }
             }
             if (last != dl) {
@@ -337,16 +306,16 @@ void Particles_Draw(ParticlePool *pool, f32 (*m)[4]) {
                 gVtxHead += 4;
             } else if (p->flags & 0x20) {
                 GfxPools_ReserveVtx(3);
-                memcpy(gVtxHead, D_800F23C0, 3 * sizeof(Vtx));
+                memcpy(gVtxHead, gParticleQuad32Vtx, 3 * sizeof(Vtx));
                 gVtxHead[1].v.ob[0] = 1;
                 gVtxHead[0].v.ob[0] = 0;
                 gVtxHead[0].v.ob[1] = 0;
                 gVtxHead[0].v.ob[2] = 0;
                 gVtxHead[1].v.ob[1] = 1;
                 gVtxHead[1].v.ob[2] = 1;
-                gVtxHead[2].v.ob[0] = p->vx * p->q.x;
-                gVtxHead[2].v.ob[1] = p->vy * p->q.x;
-                gVtxHead[2].v.ob[2] = p->vz * p->q.x;
+                gVtxHead[2].v.ob[0] = p->vel.x * p->q.x;
+                gVtxHead[2].v.ob[1] = p->vel.y * p->q.x;
+                gVtxHead[2].v.ob[2] = p->vel.z * p->q.x;
                 gVtxHead[1].v.cn[0] = gVtxHead[0].v.cn[0] = p->r;
                 gVtxHead[1].v.cn[1] = gVtxHead[0].v.cn[1] = p->g;
                 gVtxHead[1].v.cn[2] = gVtxHead[0].v.cn[2] = p->b;
@@ -365,9 +334,6 @@ void Particles_Draw(ParticlePool *pool, f32 (*m)[4]) {
     }
 }
 
-extern ParticlePool gParticles;
-s32 rand(void);
-void Quat_FromMtx3(Quat *, f32 (*)[3]);
 /* Rotate the 3x3 part of m by angle a about the matrix's own Z, Y and X axes (post-multiply). */
 static inline void Mtx34_RotateZ(Mtx34f *m, f32 a) {
     f32 c, s, u, v;
@@ -378,6 +344,7 @@ static inline void Mtx34_RotateZ(Mtx34f *m, f32 a) {
     u = m->m[1][0] * c + m->m[1][1] * s; v = m->m[1][1] * c - m->m[1][0] * s; m->m[1][0] = u; m->m[1][1] = v;
     u = m->m[2][0] * c + m->m[2][1] * s; v = m->m[2][1] * c - m->m[2][0] * s; m->m[2][0] = u; m->m[2][1] = v;
 }
+
 static inline void Mtx34_RotateY(Mtx34f *m, f32 a) {
     f32 c, s, u, v;
 
@@ -387,6 +354,7 @@ static inline void Mtx34_RotateY(Mtx34f *m, f32 a) {
     u = m->m[1][0] * c - m->m[1][2] * s; v = m->m[1][2] * c + m->m[1][0] * s; m->m[1][0] = u; m->m[1][2] = v;
     u = m->m[2][0] * c - m->m[2][2] * s; v = m->m[2][2] * c + m->m[2][0] * s; m->m[2][0] = u; m->m[2][2] = v;
 }
+
 static inline void Mtx34_RotateX(Mtx34f *m, f32 a) {
     f32 c, s, u, v;
 
@@ -396,8 +364,6 @@ static inline void Mtx34_RotateX(Mtx34f *m, f32 a) {
     u = m->m[1][1] * c + m->m[1][2] * s; v = m->m[1][2] * c - m->m[1][1] * s; m->m[1][1] = u; m->m[1][2] = v;
     u = m->m[2][1] * c + m->m[2][2] * s; v = m->m[2][2] * c - m->m[2][1] * s; m->m[2][1] = u; m->m[2][2] = v;
 }
-
-int abs(int);
 
 void ParticlePool_Update(ParticlePool *pool) {
     u32 i;
@@ -418,10 +384,10 @@ void ParticlePool_Update(ParticlePool *pool) {
         p = &pool->buf[i];
         if (p->life != 0) {
             p->life--;
-            p->pos.x += p->vx;
-            p->pos.y += p->vy;
-            p->pos.z += p->vz;
-            p->vz += p->f58;
+            p->pos.x += p->vel.x;
+            p->pos.y += p->vel.y;
+            p->pos.z += p->vel.z;
+            p->vel.z += p->gravity;
             if (p->flags & 0x10) {
                 p->angle += p->spin;
             }
@@ -447,9 +413,9 @@ L_ok:
             if (p->frames != 0) {
                 p->frames--;
                 if (p->frames == 0) {
-                    p->def++;
-                    p->kind = p->def->kind;
-                    p->frames = p->def->frames;
+                    p->anim++;
+                    p->kind = p->anim->texIdx;
+                    p->frames = p->anim->frames;
                 }
             }
         } else {
@@ -472,8 +438,6 @@ L_ok:
     }
 }
 
-extern u8 D_800F2634[];
-
 static inline f32 maxf_sm_(f32 a, f32 b) {
     return a > b ? a : b;
 }
@@ -481,18 +445,18 @@ static inline f32 maxf_sm_(f32 a, f32 b) {
 void SkidMark_AddQuad(Vec3f p0, Vec3f p1, Vec3f p2, Vec3f p3, Vec3f center, s32 alpha, s32 surf) {
     Particle p;
 
-    surf = D_800F2634[surf];
+    surf = gSurfaceSkidKind[surf];
     p.pos = center;
     p.flags = 6;
     p.life = 0xFFFF;
-    p.vx = p.vy = p.vz = 0.0f;
-    p.f58 = 0.0f;
+    p.vel.x = p.vel.y = p.vel.z = 0.0f;
+    p.gravity = 0.0f;
     p.alpha = (alpha + 0x5A) << 8;
     p.alphaVel = -0x40;
     p.r = p.g = p.b = 0xFF;
     p.kind = surf;
 
-    memcpy(&p, D_800F23C0, 4 * sizeof(Vtx));
+    memcpy(&p, gParticleQuad32Vtx, 4 * sizeof(Vtx));
 
     p0.x -= center.x; p0.y -= center.y; p0.z -= center.z;
     p1.x -= center.x; p1.y -= center.y; p1.z -= center.z;
@@ -520,11 +484,11 @@ void SkidMark_AddQuad(Vec3f p0, Vec3f p1, Vec3f p2, Vec3f p3, Vec3f center, s32 
     ((Vtx *)&p)[3].v.ob[1] = p2.y;
     ((Vtx *)&p)[3].v.ob[2] = p2.z;
 
-    p.f5C = maxf_sm_(p0.x * p0.x + p0.y * p0.y + p0.z * p0.z, p1.x * p1.x + p1.y * p1.y + p1.z * p1.z);
-    p.f5C = maxf_sm_(p2.x * p2.x + p2.y * p2.y + p2.z * p2.z, p.f5C);
-    p.f5C = maxf_sm_(p3.x * p3.x + p3.y * p3.y + p3.z * p3.z, p.f5C);
-    p.f5C = maxf_sm_(p.f5C, 0.0f);
-    p.f5C = sqrtf(p.f5C);
+    p.radius = maxf_sm_(p0.x * p0.x + p0.y * p0.y + p0.z * p0.z, p1.x * p1.x + p1.y * p1.y + p1.z * p1.z);
+    p.radius = maxf_sm_(p2.x * p2.x + p2.y * p2.y + p2.z * p2.z, p.radius);
+    p.radius = maxf_sm_(p3.x * p3.x + p3.y * p3.y + p3.z * p3.z, p.radius);
+    p.radius = maxf_sm_(p.radius, 0.0f);
+    p.radius = sqrtf(p.radius);
 
     ParticlePool_Push(&gParticlesAlt, &p);
 }
@@ -534,10 +498,10 @@ void Particle_SpawnColored(Vec3f pos, u32 size, s32 kind, s32 r, s32 g, s32 b) {
     Particle p;
 
     p.pos = pos;
-    p.vx = (rand() & 3) + 3;
-    p.vy = (rand() & 3) + 5;
-    p.vz = rand() & 1;
-    p.f58 = 0.0f;
+    p.vel.x = (rand() & 3) + 3;
+    p.vel.y = (rand() & 3) + 5;
+    p.vel.z = rand() & 1;
+    p.gravity = 0.0f;
     p.flags = 1;
     p.q.x = (rand() & 7) + 12 + size / 5;
     p.q.y = -1.0f;
@@ -550,11 +514,10 @@ void Particle_SpawnColored(Vec3f pos, u32 size, s32 kind, s32 r, s32 g, s32 b) {
     p.r = r;
     p.g = g;
     p.b = b;
-    p.f5C = 100.0f;
+    p.radius = 100.0f;
     ParticlePool_Push(&gParticles, &p);
 }
 
-extern ParticlePool gParticlesAlt;
 /* Spawns a particle of the given kind near pos (jittered by up to 64 units), sized by size. */
 void Particle_SpawnJittered(Vec3f pos, u32 size, s32 kind) {
     Particle p;
@@ -563,10 +526,10 @@ void Particle_SpawnJittered(Vec3f pos, u32 size, s32 kind) {
     p.pos.x += (rand() & 0x7F) - 0x3F;
     p.pos.y += (rand() & 0x7F) - 0x3F;
     p.pos.z += (rand() & 0x7F) - 0x3F;
-    p.vx = 0.0f;
-    p.vy = 0.0f;
-    p.vz = rand() & 1;
-    p.f58 = 0.0f;
+    p.vel.x = 0.0f;
+    p.vel.y = 0.0f;
+    p.vel.z = rand() & 1;
+    p.gravity = 0.0f;
     p.flags = 1;
     p.q.x = (rand() & 0xF) + 42 + size / 5;
     p.q.y = -1.0f;
@@ -579,11 +542,11 @@ void Particle_SpawnJittered(Vec3f pos, u32 size, s32 kind) {
     p.r = (rand() & 0xF) + 90;
     p.g = (rand() & 0xF) + 90;
     p.b = (rand() & 0x1F) + 100;
-    p.f5C = 100.0f;
+    p.radius = 100.0f;
     ParticlePool_Push(&gParticlesAlt, &p);
 }
 
-void Particle_SpawnBurst(Vec3f pos, u32 n, ParticleDef *def, Vec3f vel) {
+void Particle_SpawnBurst(Vec3f pos, u32 n, Texture *tex, Vec3f vel) {
     Particle p;
     Mtx34f m;
     Vec3f t;
@@ -593,12 +556,12 @@ void Particle_SpawnBurst(Vec3f pos, u32 n, ParticleDef *def, Vec3f vel) {
     f32 a;
 
     p.pos = pos;
-    p.vx = vel.x;
-    p.vy = vel.y;
-    p.vz = vel.z;
-    p.f58 = -5.0f;
+    p.vel.x = vel.x;
+    p.vel.y = vel.y;
+    p.vel.z = vel.z;
+    p.gravity = -5.0f;
     p.flags = 0x98;
-    p.f5C = n + (rand() & 0xF);
+    p.radius = n + (rand() & 0xF);
     p.kind = 0;
     bits = rand();
     m.m[0][0] = m.m[0][1] = m.m[0][2] = m.m[0][3] = m.m[1][0] = m.m[1][1] = m.m[1][2] = m.m[1][3] = m.m[2][0] = m.m[2][1] = m.m[2][2] = m.m[2][3] = 0.0f;
@@ -672,7 +635,7 @@ void Particle_SpawnBurst(Vec3f pos, u32 n, ParticleDef *def, Vec3f vel) {
     p.r = 0xDC;
     p.g = 0xDC;
     p.b = 0xDC;
-    p.def = def;
+    p.anim = (ParticleAnimFrame *)tex;
     ParticlePool_Push(&gParticles, &p);
 }
 
@@ -681,10 +644,10 @@ void Particle_SpawnJitteredVel(Vec3f pos, Vec3f vel) {
     Particle p;
 
     p.pos = pos;
-    p.vx = vel.x + (rand() & 3) - 1.0f;
-    p.vy = vel.y + (rand() & 3) - 2.0f;
-    p.vz = vel.z + (rand() & 3) - 1.0f;
-    p.f58 = -3.0f;
+    p.vel.x = vel.x + (rand() & 3) - 1.0f;
+    p.vel.y = vel.y + (rand() & 3) - 2.0f;
+    p.vel.z = vel.z + (rand() & 3) - 1.0f;
+    p.gravity = -3.0f;
     p.flags = 1;
     p.q.x = (rand() & 3) + 14;
     p.q.y = 1.0f;
@@ -697,7 +660,7 @@ void Particle_SpawnJitteredVel(Vec3f pos, Vec3f vel) {
     p.r = 200;
     p.g = 200;
     p.b = 200;
-    p.f5C = 100.0f;
+    p.radius = 100.0f;
     ParticlePool_Push(&gParticles, &p);
 }
 
@@ -706,10 +669,10 @@ void Particle_SpawnWithVel(Vec3f pos, Vec3f vel) {
     Particle p;
 
     p.pos = pos;
-    p.vx = vel.x;
-    p.vy = vel.y;
-    p.vz = vel.z;
-    p.f58 = -1.0f;
+    p.vel.x = vel.x;
+    p.vel.y = vel.y;
+    p.vel.z = vel.z;
+    p.gravity = -1.0f;
     p.flags = 1;
     p.q.x = (rand() & 0xF) + 24;
     p.q.y = 2.0f;
@@ -722,6 +685,6 @@ void Particle_SpawnWithVel(Vec3f pos, Vec3f vel) {
     p.r = 200;
     p.g = 200;
     p.b = 200;
-    p.f5C = 100.0f;
+    p.radius = 100.0f;
     ParticlePool_Push(&gParticles, &p);
 }

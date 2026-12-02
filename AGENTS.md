@@ -146,8 +146,22 @@ Each task proposes the final file name in the table below; R1 applies all rename
       `ModelData_Load` with standard `gDP*`/`gSP*` calls. Preserved all 5 user
       `TODO (Clean version)` comments in `screen.c` (3) and `gfx_pools.c` (2); verified the 3
       remaining `TODO(match-debt)` items in `unit_13490.c` (2) and `unit_19D40.c` (1).
-- [ ] **L7** Models and effects: `unit_06050`, `unit_0D1F0`, `unit_1CC80`, `unit_20830`,
-      `unit_21150` (Bld; adopt `AiPath` from `include/ai.h` in `Bld_InitRacer`/`Bld_StepRacer`).
+- [x] **L7** (2026-12-02) Models and effects: `unit_06050`, `unit_0D1F0`, `unit_1CC80`, `unit_20830`,
+      `unit_21150`. 51 `D_` (49 in L7, 2 propagated to `unit_01050.c`) and 7 `unk` eliminated
+      (0 `D_`/`func_`/`unk` left across all five L7 files and `include/world.h`/`include/ai.h`);
+      unified `WorldState gWorld` (`0x8013816C`, size `0x94C`, collapsing 17 world/model/wheel/cheat
+      labels including `gTrackWorld`/`gTrackSky`/`gModels`/`gFlatTexturesMode`/`gTranslucentWorldMode`/
+      `mirroredTrack`/`bigWheels`/`bigWheelsScale`/`dt`/`anyWheelContact`), `gBldHeader` (`0x20`,
+      collapsing `gBldLapLength` and 6 inner `.BLD` header labels), `gBldData`/`gBldMirrorX`,
+      `gModelBuffers` (`0x8`, collapsing `D_80101E84`), `gModelMaxLod`/`gModelMinLod`,
+      `gSurfaceDustColors` (`0x9C`), `gWaterSplashVel` (`0xC`), `gExplosionRingDL`, `gExplosions`
+      (`0x2A80`), `gSortQueueBufs` (`0x83E0`), `gParticles`/`gParticlesAlt`/`gParticlesSparks` (`0x10`
+      each) + pool buffers and all 13 particle DL/Vtx/anim/skid tables and 8 rodata strings; added
+      `include/world.h` and `BldRespawn` in `include/ai.h`, adopted `AiPath` in `Bld_InitRacer`/
+      `Bld_StepRacer`, `Contact`/`Collider`/`RigidBody`/`Car`/`RaceSetup` in `unit_06050.c`,
+      `Texture` in `unit_0D1F0.c`/`unit_1CC80.c`, and standard F3DEX2 GBI macros in `SortQueue_Draw`;
+      verified all 7 `TODO(match-debt)` items still affect GCC 2.7.2 codegen and preserved all 3 user
+      `TODO` comments in `unit_1CC80.c`.
 - [ ] **L8** Sound driver: `unit_6E610` (692 `unk`).
 - [ ] **L9** Game audio: `unit_01050` (CarSnd), `unit_6E0C0`, `unit_6E200`, `unit_6E480`,
       `unit_6E4B0`, `unit_6E4F0`, `unit_6E530`, `unit_6E5A0`, `unit_69E80`.
@@ -198,9 +212,14 @@ Each task proposes the final file name in the table below; R1 applies all rename
 
 | Current | New |
 |---|---|
+| `src/unit_06050.c` | `src/world.c` |
+| `src/unit_0D1F0.c` | `src/effects.c` |
 | `src/unit_103B0.c` | `src/gfx.c` |
 | `src/unit_13490.c` | `src/scene.c` |
 | `src/unit_19D40.c` | `src/mesh.c` |
+| `src/unit_1CC80.c` | `src/particles.c` |
+| `src/unit_20830.c` | `src/sort_queue.c` |
+| `src/unit_21150.c` | `src/bld.c` |
 | `src/unit_22440.c` | `src/ai.c` |
 | `src/unit_28C10.c` | `src/pickup.c` |
 | `src/unit_2C6A0.c` | `src/race.c` |

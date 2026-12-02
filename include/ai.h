@@ -31,6 +31,14 @@ typedef struct {
     /* 0x84 */ f32 segTime;             /* elapsed time along current segment */
 } AiPath; /* size = 0x88 */
 
+/* Respawn record returned by Bld_FindRecord: room, track distance key, position and forward vector. */
+typedef struct {
+    /* 0x00 */ u16 room;
+    /* 0x02 */ u16 key;
+    /* 0x04 */ Vec3f pos;
+    /* 0x10 */ Vec3f dir;
+} BldRespawn; /* size = 0x1C */
+
 s32 Ai_Init(RaceSetup *cfg);
 void Ai_StartRace(void);
 s32 Ai_Shutdown(void);
