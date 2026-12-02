@@ -118,6 +118,10 @@ $(BUILD)/asm/libultra/%.o: tools/ultralib/src/%.s
 	@mkdir -p $(dir $@)
 	COMPILER_PATH=$(KMC_DIR) $(KMC_CC) $(ULTRALIB_ASFLAGS) -I$(dir $<) $< -o $@
 
+$(BUILD)/asm/libc/%.o: src/libc/%.s
+	@mkdir -p $(dir $@)
+	$(AS) $(ASFLAGS) -o $@ $<
+
 $(BUILD)/asm/%.o: asm/%.s
 	@mkdir -p $(dir $@)
 	$(AS) $(ASFLAGS) -o $@ $<

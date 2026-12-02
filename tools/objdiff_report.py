@@ -72,11 +72,17 @@ def main():
             unit["base_path"] = str(base)
             unit["metadata"]["source_path"] = "tools/ultralib/src/" + rel.removeprefix("libultra/") + ".s"
             unit["metadata"]["complete"] = True
-        elif obj in ("build/asm/libc/ll.o", "build/asm/1000.o"):
-            # Handwritten runtime assembly (KMC 64-bit arithmetic, N64 crt0 entrypoint).
+        elif obj == "build/asm/libc/ll.o":
+            # Handwritten runtime assembly (KMC 64-bit arithmetic).
             shutil.copyfile(obj, base)
             unit["base_path"] = str(base)
-            unit["metadata"]["source_path"] = obj.replace("build/", "", 1).replace(".o", ".s")
+            unit["metadata"]["source_path"] = "src/libc/ll.s"
+            unit["metadata"]["complete"] = True
+        elif obj == "build/asm/1000.o":
+            # Handwritten runtime assembly (N64 crt0 entrypoint).
+            shutil.copyfile(obj, base)
+            unit["base_path"] = str(base)
+            unit["metadata"]["source_path"] = "asm/1000.s"
             unit["metadata"]["complete"] = True
         else:
             # Other assembly segments: counted, never matched.

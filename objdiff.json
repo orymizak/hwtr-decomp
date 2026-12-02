@@ -2831,7 +2831,7 @@
         "progress_categories": [
           "libc"
         ],
-        "source_path": "asm/libc/ll.s",
+        "source_path": "src/libc/ll.s",
         "complete": true
       },
       "base_path": "build/base/asm/libc/ll.o"

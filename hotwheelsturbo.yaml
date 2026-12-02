@@ -301,7 +301,7 @@ segments:
       - [0x87FF0, c, libc/strlwr]
       - [0x88050, c, libc/tolower]
       - [0x88080, c, libc/toupper]
-      - [0x880B0, asm, libc/ll] # 64-bit arithmetic, handwritten assembly
+      - [0x880B0, hasm, libc/ll] # 64-bit arithmetic, handwritten assembly
       - [0x886A0, bin, rsp_text] # rspboot + microcódigos RSP (texto)
       - [0x90860, data]
       - [0x911F0, .data, file_table]
