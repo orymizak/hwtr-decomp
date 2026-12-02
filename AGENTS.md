@@ -88,7 +88,14 @@ Each task proposes the final file name in the table below; R1 applies all rename
       `DEBUG_NOP()` removed from `Car_GetState` (`f32 (*rot)[3]`). The user's 4
       `TODO (Clean version)` comments in `unit_4D480` remain untouched (one still cites `D_80138D38`,
       now `gTuning`).
-- [ ] **L2** AI: `unit_22440`.
+- [x] **L2** (2026-12-01) AI: `unit_22440`. 14 `D_` eliminated (0 `D_`/`func_`/`unk`/`debt`
+      left); sized `gAi` (`0xFF0`, collapsing 50+ inner BSS labels including `D_80114838`),
+      named `gAiLapLength`/`gAiLapCount`/`gAiBaseSpeedScale`/`gAiRubberMin`/`gAiRubberMax`/
+      `gAiRubberLead`/`gAiDifficulty`/`gAiRubberMargin`/`gAiLastLapBias`/`gAiRaceLaps`/
+      `gAiIsTurboCup`/`gAiRandSeed` and `sAiTurboCupName` (`"tcup"`), added `include/ai.h`
+      (`AiPath` + public `Ai_*` prototypes) and AI `TUNING_*` constants in `include/physics.h`,
+      merged local `CarD_`/`CarG_`/`BlkD_`/`BlkG_`/`PlaneAi_` stubs and dropped `AiSlot` union
+      workarounds.
 - [ ] **L3** Collision and track objects: `unit_39C90`, `unit_4FE30`, `unit_4FB80`.
 - [ ] **L4** Race: `unit_2C6A0` (RaceAudio), `unit_2F4F0` (RaceCam), `unit_482C0`
       (RaceClock), `unit_4F640` (RaceView), `unit_28C10` (Pickup, Trick).
@@ -96,7 +103,7 @@ Each task proposes the final file name in the table below; R1 applies all rename
 - [ ] **L6** Graphics core: `unit_103B0`, `unit_13490`, `unit_19D40`, `screen.c`,
       `gfx_pools.c`, `util.c`.
 - [ ] **L7** Models and effects: `unit_06050`, `unit_0D1F0`, `unit_1CC80`, `unit_20830`,
-      `unit_21150` (Bld).
+      `unit_21150` (Bld; adopt `AiPath` from `include/ai.h` in `Bld_InitRacer`/`Bld_StepRacer`).
 - [ ] **L8** Sound driver: `unit_6E610` (692 `unk`).
 - [ ] **L9** Game audio: `unit_01050` (CarSnd), `unit_6E0C0`, `unit_6E200`, `unit_6E480`,
       `unit_6E4B0`, `unit_6E4F0`, `unit_6E530`, `unit_6E5A0`, `unit_69E80`.
@@ -109,8 +116,9 @@ Each task proposes the final file name in the table below; R1 applies all rename
       `game_config.c`, `game_init.c`, `heap.c`, `lz.c`, `memory.c`, `sys_table.c`.
 - [ ] **R1** Apply the module renames (`hotwheelsturbo.yaml`, `Makefile`, `objdiff.json`,
       `asm/data` names; scratch copy first, then `make clean && make`).
-- [ ] **F1** Global pass: shared types consolidated in `include/`, `legibility_report.py`
-      meets the definition of done, `D_` left listed with reasons.
+- [ ] **F1** Global pass: shared types consolidated in `include/` (e.g., `unit_31E10` adopting
+      `include/ai.h` instead of local `AiSlotState`), `legibility_report.py` meets the
+      definition of done, `D_` left listed with reasons.
 - [ ] **F2** Docs: READMEs (en/es/pt-BR), `METRICS.md`, final `SESSION.md` summary; Spanish
       history in `SESSION.md`, `MATCH_LOG.md`, other docs and tool messages translated to English; tag
       `legacy-1.0`.
@@ -120,6 +128,7 @@ Each task proposes the final file name in the table below; R1 applies all rename
 
 | Current | New |
 |---|---|
+| `src/unit_22440.c` | `src/ai.c` |
 | `src/unit_31E10.c` | `src/car.c` |
 | `src/unit_464D0.c` | `src/debris.c` |
 | `src/unit_47B70.c` | `src/car_engine.c` |
