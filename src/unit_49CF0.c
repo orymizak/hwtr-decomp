@@ -1,56 +1,133 @@
 #include "common.h"
 #include "ultra64.h"
-#include "include_asm.h"
 #include "car.h"
 #include "race.h"
-extern u8 D_800F3B3C[];
-extern u16 gHudFlags[];
-extern u16 D_800F3B38[];
-typedef struct { u8 a[32]; } E32_;
-typedef struct { E32_ e[7]; u8 pad[16]; } E240_;
-typedef struct { s32 t; u8 a; u8 b; s8 c; u8 d; u8 e; u8 pad[3]; } E0Cb_;
-typedef struct { s16 x0; s16 x1; s16 x; u16 y; s16 h8; u16 w; u8 bC; u8 bD; u8 gap; u8 pF; } El10_;
-typedef struct { El10_ a; El10_ b; } ElPair_;
-typedef struct { u8 on; u8 p1[0x27]; } Blk28_;
-typedef struct { s32 t; s32 w4; s32 w8; s32 wC; ElPair_ el[3]; Blk28_ blk[3]; u8 pE8; u8 flag; u8 bEA; u8 bEB; u8 pEC[4]; } HudF0_;
-extern u8 gHudRacerCount;
-extern char D_80100A94[];
-extern HudF0_ D_800F3934[];
-/* Wrong-way indicator per player (same 0xF0 stride as D_800F3934). */
-typedef struct { s32 t; u8 pad[0xEC]; } HudWrongWayT_;
-typedef struct { u8 on; u8 pad[0xEF]; } HudWrongWayOn_;
-extern HudWrongWayT_ D_800F3930[];
-extern HudWrongWayOn_ D_800F3A1C[];
-void Hud_DrawSlideFromLeft(u8 *, El10_ *, u8, u8);
-void Hud_DrawSlideFromRight(Blk28_ *, El10_ *, u8, u8);
+#include "hud.h"
+
+/* Language table indices (gLangText) used by HUD overlays and results. */
+enum {
+    LANG_DEMO_MODE = 214, /* "DEMO MODE" */
+    LANG_DNF       = 215, /* "DNF" */
+    LANG_WRONG_WAY = 216, /* "WRONG WAY" */
+    LANG_POINTS    = 217, /* "Points" */
+    LANG_TIME      = 289, /* "TIME" */
+    LANG_BEST      = 290, /* "BEST" */
+    LANG_SCORE     = 291, /* "POINTS" */
+    LANG_TURBO     = 292, /* "Turbo" */
+    LANG_TURBOS    = 293  /* "Turbos" */
+};
+
+/* Sliding half-line animation state for a trick popup banner (0x10). */
+typedef struct {
+    /* 0x00 */ s16 minX;
+    /* 0x02 */ s16 maxX;
+    /* 0x04 */ s16 x;
+    /* 0x06 */ u16 y;
+    /* 0x08 */ s16 dx;
+    /* 0x0A */ u16 width;
+    /* 0x0C */ u8 centered;
+    /* 0x0D */ u8 done;
+    /* 0x0E */ u8 gap;
+    /* 0x0F */ u8 pad0F;
+} HudSlide; /* size = 0x10 */
+
+/* Interlaced left/right slide pair for one trick banner line (0x20). */
+typedef struct {
+    /* 0x00 */ HudSlide left;
+    /* 0x10 */ HudSlide right;
+} HudSlidePair; /* size = 0x20 */
+
+/* Per-player HUD overlay state: wrong-way, lap popup, and 3-line trick banner (0xF0). */
+typedef struct {
+    /* 0x00 */ s32 wrongWayTime;
+    /* 0x04 */ s32 trickHoldTime;
+    /* 0x08 */ s32 lapPopupTime;
+    /* 0x0C */ s32 lapPopupStart;
+    /* 0x10 */ s32 trickPts;
+    /* 0x14 */ HudSlidePair trickSlide[3];
+    /* 0x74 */ u8 trickLines[3][0x28];
+    /* 0xEC */ u8 wrongWayOn;
+    /* 0xED */ u8 trickActive;
+    /* 0xEE */ u8 lapPopupActive;
+    /* 0xEF */ u8 lapPopupBest;
+} HudState; /* size = 0xF0 */
+
+/* Per-player falling turbo-segment gauge animation (0xC). */
+typedef struct {
+    /* 0x00 */ s32 startTime;
+    /* 0x04 */ u8 base;
+    /* 0x05 */ u8 gained;
+    /* 0x06 */ s8 animPos;
+    /* 0x07 */ u8 flash;
+    /* 0x08 */ u8 iconLit;
+    /* 0x09 */ u8 pad09[3];
+} HudTurboAnim; /* size = 0xC */
+
+typedef struct {
+    u8 r;
+    u8 g;
+    u8 b;
+} HudRgb;
+
+typedef struct {
+    u8 order[3];
+} HudLineOrder;
+
+extern HudState gHudState[2];
+extern s32 gHudPlayerMode[2];
+extern HudTurboAnim gHudTurboAnim[2];
 extern s32 gHudTimeLimit;
-extern char D_80100A9C[];
+extern u16 gHudFlags[2];
+extern u16 gHudSavedFlags[2];
+extern u8 gHudVisBtn[2];
+extern u8 gHudStuntMode;
+extern u8 gHudCountdown;
+extern u8 gHudRacer[2];
+extern u8 gHudPlayerCount;
+extern u8 gHudRacerCount;
+extern u8 gHudLapCount;
+extern s8 gHudBestLapRacer;
+extern u8 gHudTurboBarY[2][10];
+extern HudRgb gHudTurboBarColors[10];
+
+extern s8 gHudResultOrder[6];
+extern u8 gHudRacerCar[6];
+extern char gPlayer1Name[];
+extern char gPlayer2Name[];
+extern char *gCarDisplayNames[];
+extern char *gLangText[];
+extern s32 gGameState;
+
+extern char sHudFontName[];
+extern char sHudOverlay1PName[];
+extern char sHudOverlay2PName[];
+extern char sHudIntFmt[];
+extern char sHudRatioFmt[];
+extern char sHudTimeFmt[];
+extern char sHudBlankTime[];
+extern char sHudCarHeader[];
+extern char sHudStrFmt[];
+extern HudLineOrder sHudLineOrder;
+extern char sHudPtsFmt[];
+extern char sHudTurbosFmt[];
+
+extern u8 (*svcFontLoad)(s32, char *);
+extern s32 (*svcFontFree)(s32);
+extern s32 (*svcFontGetCharWidth)(s32, u8);
 extern s32 (*svcFontDrawChar)(s32, s32, u16, u16, s32);
 extern void (*svcDraw2DSetColor)(s32, s32, s32);
-extern E0Cb_ D_800F3B18[];
-extern u8 gHudPlayerCount;
-extern E240_ D_800F3951[];
-extern E240_ D_800F3961[];
-extern s32 (*svcFontFree)(s32);
-s32 RaceClock_Get(s32);
-extern u8 D_800F3938;
-extern u8 D_800F393C;
-extern u8 D_800F3A1E;
-extern u8 D_800F3A1F;
-extern s8 D_8011F68F;
-extern u8 D_800F3B10;
-extern u8 gHudRacer;
+extern s32 (*audSfxPlay)(s32, s32, f32, f32);
 
-extern s8 D_800F3B45;
+s32 RaceClock_Get(void);
 s8 Font_GetKerning(u8 font, u8 a, u8 b);
+void Trick_GetName(u16 id, u8 *buf);
+u32 strlen(const char *);
+char *strcpy(char *dst, const char *src);
 
-extern u8 gHudLapCount;
-extern u8 gHudCountdown;
-extern u8 D_800F3B3E;
-extern u8 (*svcFontLoad)(s32, char *);
-extern char D_80100A70[];
-extern char D_80100A78[];
-extern char D_80100A84[];
+void Hud_DrawSlideFromLeft(u8 *text, HudSlide *e, u8 mod, u8 cnt);
+void Hud_DrawSlideFromRight(u8 *text, HudSlide *e, u8 mod, u8 cnt);
+void Hud_DrawResults(void);
+void Hud_DrawScoreboard(void);
 
 /* Sets up the HUD for a race: player count, visible elements and fonts. Returns 0 if a font failed to load. */
 u8 Hud_Init(RaceSetup *cfg) {
@@ -71,13 +148,13 @@ u8 Hud_Init(RaceSetup *cfg) {
     }
     gHudRacerCount = cfg->count;
     if (cfg->flags & 2) {
-        D_800F3B3E = 1;
-        flags |= 0x220;
+        gHudStuntMode = 1;
+        flags |= HUD_FLAG_STUNT | HUD_FLAG_TURBOS;
     } else {
-        D_800F3B3E = 0;
+        gHudStuntMode = 0;
         flags |= 0x62;
         if (!(cfg->flags & 8)) {
-            flags |= 0xC;
+            flags |= HUD_FLAG_POSITION | HUD_FLAG_LAPS;
             gHudLapCount = cfg->f19;
         }
     }
@@ -87,30 +164,30 @@ u8 Hud_Init(RaceSetup *cfg) {
     } else {
         gHudCountdown = 0;
     }
-    memset(D_800F3B18, 0, 0x18);
+    memset(gHudTurboAnim, 0, sizeof(gHudTurboAnim));
     for (i = 0; i < 2; i++) {
-        D_800F3B18[i].c = -1;
-        ((s32 *)&D_800F3B10)[i] = 0;
+        gHudTurboAnim[i].animPos = -1;
+        gHudPlayerMode[i] = 0;
         gHudFlags[i] = flags;
-        D_800F3B38[i] = flags;
-        D_800F3B3C[i] = 0;
+        gHudSavedFlags[i] = flags;
+        gHudVisBtn[i] = 0;
     }
     for (i = 0; i < 6; i++) {
-        (&D_8011F68F + 1)[i] = -1;
-        (&D_8011F68F + 7)[i] = cfg->p[i].car;
+        gHudResultOrder[i] = -1;
+        gHudRacerCar[i] = cfg->p[i].car;
     }
-    D_800F3B45 = -1;
+    gHudBestLapRacer = -1;
     load = &svcFontLoad;
-    ok = (*load)(0, D_80100A70);
+    ok = (*load)(0, sHudFontName);
     if (ok) {
         if (gHudPlayerCount == 1) {
-            ok = (*load)(1, D_80100A78);
+            ok = (*load)(1, sHudOverlay1PName);
         } else {
-            ok = (*load)(1, D_80100A84);
+            ok = (*load)(1, sHudOverlay2PName);
         }
     }
     if (ok) {
-        memset(D_800F3930, 0, 0x1E0);
+        memset(gHudState, 0, sizeof(gHudState));
         return 1;
     }
     return 0;
@@ -123,13 +200,10 @@ s32 Hud_Shutdown(void) {
     return a & (*fp)(1);
 }
 
-
-typedef struct { u8 pad[0xBC]; f32 spd; u8 pad2[0x7C]; u8 flag; } CarA_;
-extern char D_80100A90[];
 void Hud_DrawSpeed(u8 arg0, u8 arg1) {
     u8 buf[0x50];
     u8 idx;
-    CarA_ *c;
+    Car *c;
     u16 x;
     u16 y;
     f32 f;
@@ -139,7 +213,7 @@ void Hud_DrawSpeed(u8 arg0, u8 arg1) {
     u8 *p;
 
     idx = arg0;
-    c = (CarA_ *)Car_Get((&gHudRacer)[idx]);
+    c = Car_Get(gHudRacer[idx]);
     svcDraw2DSetColor(0xFF, 0xFF, 0xFF);
     if (!arg1) {
         x = 0;
@@ -150,7 +224,7 @@ void Hud_DrawSpeed(u8 arg0, u8 arg1) {
     }
     svcFontDrawChar(1, 0, x, y, 2);
     svcDraw2DSetColor(0, 0xFF, 0xFF);
-    f = c->spd;
+    f = c->speed;
     f *= 0.056818184f;
     if (f <= 80.0f) {
         f *= 100.0f;
@@ -167,8 +241,8 @@ void Hud_DrawSpeed(u8 arg0, u8 arg1) {
     } else {
         v = t;
     }
-    v = c->flag == 0 ? v : 0;
-    sprintf((char *)buf, D_80100A90, (u16)v);
+    v = c->b13C == 0 ? v : 0;
+    sprintf((char *)buf, sHudIntFmt, (u16)v);
     len = strlen((char *)buf);
     if (!arg1) {
         x = 0x24 - (((s8)len * 12) | 1) / 2;
@@ -196,7 +270,7 @@ void Hud_DrawPosition(u8 idx, u8 flag) {
     s32 y;
     s32 pos;
 
-    p = Car_Get((&gHudRacer)[idx]);
+    p = Car_Get(gHudRacer[idx]);
     if (p->flags & 0x4000) {
         return;
     }
@@ -218,7 +292,7 @@ void Hud_DrawPosition(u8 idx, u8 flag) {
     } else {
         svcDraw2DSetColor(0, 0xFF, 0);
     }
-    sprintf(buf, D_80100A94, pos + 1, gHudRacerCount);
+    sprintf((char *)buf, sHudRatioFmt, pos + 1, gHudRacerCount);
     if (flag == 0) {
         x = 0x108;
         y = 0xD4;
@@ -244,37 +318,37 @@ void Hud_DrawTimeLeft(u8 idx, u8 flag) {
     Car *p;
     u8 *c;
     s32 x;
-    s32 color;
+    s32 y;
     s32 t;
 
-    p = Car_Get((&gHudRacer)[idx]);
+    p = Car_Get(gHudRacer[idx]);
     svcDraw2DSetColor(0xFF, 0xFF, 0xFF);
     if (flag == 0) {
         x = 0xCB;
-        color = 0x15;
+        y = 0x15;
     } else {
         x = 0xCB;
-        color = (-(idx != 0) & 0x7F) | 0x15;
+        y = (-(idx != 0) & 0x7F) | 0x15;
     }
-    svcFontDrawChar(1, 1, x, color, 2);
+    svcFontDrawChar(1, 1, x, y, 2);
     svcDraw2DSetColor(0, 0xFF, 0);
-    t = gHudTimeLimit - (((s32 (*)(void))RaceClock_Get)() - p->raceStartTime);
+    t = gHudTimeLimit - (RaceClock_Get() - p->raceStartTime);
     if (t < 0) {
         t = 0;
     }
-    sprintf(buf, D_80100A9C, t / 60000, (u32)(t % 60000) / 1000, ((u32)(t % 60000) % 1000) / 100, (((u32)(t % 60000) % 1000) % 100) / 10);
+    sprintf((char *)buf, sHudTimeFmt, t / 60000, (u32)(t % 60000) / 1000, ((u32)(t % 60000) % 1000) / 100, (((u32)(t % 60000) % 1000) % 100) / 10);
     if (flag == 0) {
         x = 0xCF;
-        color = 0x12;
+        y = 0x12;
     } else {
         x = 0xCF;
-        color = 0x7C;
+        y = 0x7C;
         if (idx == 0) {
-            color = 0x12;
+            y = 0x12;
         }
     }
     for (c = buf; *c != 0; c++) {
-        svcFontDrawChar(1, *c, x, color, 1);
+        svcFontDrawChar(1, *c, x, y, 1);
         if (*c < '0' || *c > '9') {
             x += 7;
         } else {
@@ -288,34 +362,34 @@ void Hud_DrawLapTimer(u8 idx, u8 flag) {
     Car *p;
     u8 *c;
     s32 x;
-    s32 color;
+    s32 y;
     u32 t;
 
-    p = Car_Get((&gHudRacer)[idx]);
+    p = Car_Get(gHudRacer[idx]);
     svcDraw2DSetColor(0xFF, 0xFF, 0xFF);
     if (flag == 0) {
         x = 0xCB;
-        color = 0x15;
+        y = 0x15;
     } else {
         x = 0xCB;
-        color = (-(idx != 0) & 0x7F) | 0x15;
+        y = (-(idx != 0) & 0x7F) | 0x15;
     }
-    svcFontDrawChar(1, 1, x, color, 2);
+    svcFontDrawChar(1, 1, x, y, 2);
     svcDraw2DSetColor(0, 0xFF, 0);
-    t = ((s32 (*)(void))RaceClock_Get)() - p->lapStart[p->lap - 1];
-    sprintf(buf, D_80100A9C, t / 60000, (t % 60000) / 1000, ((t % 60000) % 1000) / 100, (((t % 60000) % 1000) % 100) / 10);
+    t = RaceClock_Get() - p->lapStart[p->lap - 1];
+    sprintf((char *)buf, sHudTimeFmt, t / 60000, (t % 60000) / 1000, ((t % 60000) % 1000) / 100, (((t % 60000) % 1000) % 100) / 10);
     if (flag == 0) {
         x = 0xCF;
-        color = 0x12;
+        y = 0x12;
     } else {
         x = 0xCF;
-        color = 0x7C;
+        y = 0x7C;
         if (idx == 0) {
-            color = 0x12;
+            y = 0x12;
         }
     }
     for (c = buf; *c != 0; c++) {
-        svcFontDrawChar(1, *c, x, color, 1);
+        svcFontDrawChar(1, *c, x, y, 1);
         if (*c < '0' || *c > '9') {
             x += 7;
         } else {
@@ -329,50 +403,50 @@ u8 Hud_DrawLapTimePopup(u8 idx, u8 flag) {
     u8 buf[80];
     u8 *c;
     s32 x;
-    s32 color;
+    s32 y;
     u8 show;
     u32 t;
 
-    if (D_800F3934[idx].bEA == 0) {
+    if (gHudState[idx].lapPopupActive == 0) {
         return 0;
     }
-    if ((u32)(((s32 (*)(void))RaceClock_Get)() - D_800F3934[idx].w8) > 5000) {
-        D_800F3934[idx].bEA = 0;
+    if ((u32)(RaceClock_Get() - gHudState[idx].lapPopupStart) > 5000) {
+        gHudState[idx].lapPopupActive = 0;
         return 0;
     }
-    show = ((u32)(((s32 (*)(void))RaceClock_Get)() - D_800F3934[idx].w8) / 500 & 1) ^ 1;
+    show = ((u32)(RaceClock_Get() - gHudState[idx].lapPopupStart) / 500 & 1) ^ 1;
     svcDraw2DSetColor(0xFF, 0xFF, 0xFF);
     if (flag == 0) {
         x = 0xCB;
-        color = 0x23;
+        y = 0x23;
     } else {
         x = 0xCB;
-        color = 0x8D;
+        y = 0x8D;
         if (idx == 0) {
-            color = 0x23;
+            y = 0x23;
         }
     }
-    svcFontDrawChar(1, 1, x, color, 2);
+    svcFontDrawChar(1, 1, x, y, 2);
     if (show) {
-        if (D_800F3934[idx].bEB) {
+        if (gHudState[idx].lapPopupBest) {
             svcDraw2DSetColor(0xFF, 0xFF, 0);
         } else {
             svcDraw2DSetColor(0xFF, 0, 0);
         }
-        t = D_800F3934[idx].w4;
-        sprintf(buf, D_80100A9C, t / 60000, (t % 60000) / 1000, ((t % 60000) % 1000) / 100, (((t % 60000) % 1000) % 100) / 10);
+        t = gHudState[idx].lapPopupTime;
+        sprintf((char *)buf, sHudTimeFmt, t / 60000, (t % 60000) / 1000, ((t % 60000) % 1000) / 100, (((t % 60000) % 1000) % 100) / 10);
         if (flag == 0) {
             x = 0xCF;
-            color = 0x20;
+            y = 0x20;
         } else {
             x = 0xCF;
-            color = 0x8A;
+            y = 0x8A;
             if (idx == 0) {
-                color = 0x20;
+                y = 0x20;
             }
         }
         for (c = buf; *c != 0; c++) {
-            svcFontDrawChar(1, *c, x, color, 1);
+            svcFontDrawChar(1, *c, x, y, 1);
             if (*c < '0' || *c > '9') {
                 x += 7;
             } else {
@@ -382,9 +456,6 @@ u8 Hud_DrawLapTimePopup(u8 idx, u8 flag) {
     }
     return 1;
 }
-
-extern char D_80100A90[];
-u32 strlen(const char *);
 
 /* Draws car idx's trick score right-aligned on the HUD. */
 void Hud_DrawScore(u8 idx, u8 flag) {
@@ -407,7 +478,7 @@ void Hud_DrawScore(u8 idx, u8 flag) {
     }
     svcFontDrawChar(1, 1, x, y, 2);
     svcDraw2DSetColor(0xFF, 0, 0);
-    sprintf(buf, D_80100A90, Car_Get((&gHudRacer)[idx])->score);
+    sprintf((char *)buf, sHudIntFmt, Car_Get(gHudRacer[idx])->score);
     if (flag == 0) {
         x = 0x11E;
         y = 0x20;
@@ -418,7 +489,7 @@ void Hud_DrawScore(u8 idx, u8 flag) {
             y = 0x20;
         }
     }
-    i = strlen(buf) - 1;
+    i = strlen((char *)buf) - 1;
     for (c = &buf[i]; i >= 0; i--, c--) {
         svcFontDrawChar(1, *c, x, y, 1);
         if (*c < '0' || *c > '9') {
@@ -437,7 +508,7 @@ void Hud_DrawLaps(u8 idx, u8 flag) {
     u16 x;
     u16 y;
 
-    p = Car_Get((&gHudRacer)[idx]);
+    p = Car_Get(gHudRacer[idx]);
     svcDraw2DSetColor(0xFF, 0xFF, 0xFF);
     if (flag == 0) {
         x = 0xDC;
@@ -462,7 +533,7 @@ void Hud_DrawLaps(u8 idx, u8 flag) {
         }
     }
     svcFontDrawChar(1, 4, x, y, 1);
-    sprintf(buf, D_80100A94, (u8)(p->lap + 1), gHudLapCount);
+    sprintf((char *)buf, sHudRatioFmt, (u8)(p->lap + 1), gHudLapCount);
     if (flag == 0) {
         x = 0x108;
         y = 0x20;
@@ -483,12 +554,6 @@ void Hud_DrawLaps(u8 idx, u8 flag) {
     }
 }
 
-typedef struct { u8 flag; u8 pad[9]; u8 y[2][10]; } Hud3B3E_;
-typedef struct { u8 r; u8 g; u8 b; } Rgb3_49CF0_;
-extern Rgb3_49CF0_ D_800F3B5C[];
-extern u8 D_800F3B1C[];
-extern s32 (*audSfxPlay)(s32, s32, f32, f32);
-
 void Hud_DrawTurbos(u8 idx, u8 two) {
     Car *car;
     u16 x;
@@ -499,7 +564,7 @@ void Hud_DrawTurbos(u8 idx, u8 two) {
     u8 turbos;
     u8 i;
 
-    car = Car_Get((&gHudRacer)[idx]);
+    car = Car_Get(gHudRacer[idx]);
     svcDraw2DSetColor(0xFF, 0xFF, 0xFF);
     if (!two) {
         x = 0x1E;
@@ -515,27 +580,27 @@ void Hud_DrawTurbos(u8 idx, u8 two) {
     svcFontDrawChar(1, 0x3C, x, y, 3);
     x = 0x1E;
 
-    /* TODO(match-debt): reading base/count via flat D_800F3B1C[] and expressing -1 via p1 - p2
-     * reproduces the 3 extra dead combine (use (reg:SI ...)) slots (+24 B in _alter_reg after
-     * turbos at 0x1F($sp), frame 0x68, vars=40) with zero extra instructions. */
-    pos = D_800F3B18[idx].c;
-    base = D_800F3B1C[idx * 12 + 0];
-    count = D_800F3B1C[idx * 12 + 1];
+    /* TODO(match-debt): expressing the three -1 constants as pointer diffs reproduces the 3 dead
+     * combine (use (reg:SI ...)) slots (+24 B in _alter_reg after turbos at 0x1F($sp), frame 0x68). */
+    pos = gHudTurboAnim[idx].animPos;
+    base = gHudTurboAnim[idx].base;
+    count = gHudTurboAnim[idx].gained;
     turbos = car->turbos;
     {
-        u8 *p1 = D_800F3B1C + 3;
-        u8 *p2 = D_800F3B1C + 4;
-        if (pos != (p1 - p2) && turbos <= base + count) {
+        u8 *a1 = (u8 *)gHudState + 3, *a2 = (u8 *)gHudState + 4;
+        if (pos != (a1 - a2) && turbos <= base + count) {
             if (count == 0 || turbos - base <= 0) {
-                D_800F3B18[idx].c = -1;
+                u8 *b1 = (u8 *)gHudPlayerMode + 3, *b2 = (u8 *)gHudPlayerMode + 4;
+                gHudTurboAnim[idx].animPos = (b1 - b2);
                 goto reset;
             }
             if (turbos < base + count) {
-                count = (D_800F3B18[idx].b = turbos - base);
+                count = (gHudTurboAnim[idx].gained = turbos - base);
             }
-            pos -= ((u32)(((s32 (*)(void))RaceClock_Get)() - D_800F3B18[idx].t) / 100) % 10;
+            pos -= ((u32)(RaceClock_Get() - gHudTurboAnim[idx].startTime) / 100) % 10;
             if (pos <= base) {
-                D_800F3B18[idx].c = -1;
+                u8 *c1 = (u8 *)gHudSavedFlags + 3, *c2 = (u8 *)gHudSavedFlags + 4;
+                gHudTurboAnim[idx].animPos = (c1 - c2);
                 base = turbos;
                 count = 0;
                 pos = 0;
@@ -549,25 +614,25 @@ void Hud_DrawTurbos(u8 idx, u8 two) {
     }
     for (i = 0; i < base && i < 10; i++) {
         if (!two) {
-            y = ((Hud3B3E_ *)&D_800F3B3E)->y[gHudPlayerCount - 1][i] + 0x9F;
+            y = gHudTurboBarY[gHudPlayerCount - 1][i] + 0x9F;
         } else if (idx == 0) {
-            y = ((Hud3B3E_ *)&D_800F3B3E)->y[gHudPlayerCount - 1][i] + 0x43;
+            y = gHudTurboBarY[gHudPlayerCount - 1][i] + 0x43;
         } else {
-            y = ((Hud3B3E_ *)&D_800F3B3E)->y[gHudPlayerCount - 1][i] + 0xAF;
+            y = gHudTurboBarY[gHudPlayerCount - 1][i] + 0xAF;
         }
-        svcDraw2DSetColor(D_800F3B5C[i].r, D_800F3B5C[i].g, D_800F3B5C[i].b);
+        svcDraw2DSetColor(gHudTurboBarColors[i].r, gHudTurboBarColors[i].g, gHudTurboBarColors[i].b);
         svcFontDrawChar(1, (u8)(i + 0x3D), x, y, 2);
     }
 
     for (i = 0; i < count && i + pos < 10; i++) {
         if (!two) {
-            y = ((Hud3B3E_ *)&D_800F3B3E)->y[gHudPlayerCount - 1][i + pos] + 0x9F;
+            y = gHudTurboBarY[gHudPlayerCount - 1][i + pos] + 0x9F;
         } else if (idx == 0) {
-            y = ((Hud3B3E_ *)&D_800F3B3E)->y[gHudPlayerCount - 1][i + pos] + 0x43;
+            y = gHudTurboBarY[gHudPlayerCount - 1][i + pos] + 0x43;
         } else {
-            y = ((Hud3B3E_ *)&D_800F3B3E)->y[gHudPlayerCount - 1][i + pos] + 0xAF;
+            y = gHudTurboBarY[gHudPlayerCount - 1][i + pos] + 0xAF;
         }
-        svcDraw2DSetColor(D_800F3B5C[i + pos].r, D_800F3B5C[i + pos].g, D_800F3B5C[i + pos].b);
+        svcDraw2DSetColor(gHudTurboBarColors[i + pos].r, gHudTurboBarColors[i + pos].g, gHudTurboBarColors[i + pos].b);
         svcFontDrawChar(1, (u8)(i + (pos + 0x3D)), x, y, 2);
     }
 
@@ -583,16 +648,16 @@ void Hud_DrawTurbos(u8 idx, u8 two) {
         }
     }
     svcDraw2DSetColor(0xFF, 0xFF, 0xFF);
-    if ((turbos == 10 || (D_800F3B18[idx].d && (u32)(((s32 (*)(void))RaceClock_Get)() - D_800F3B18[idx].t) < 1000)) &&
-        (((u32)(((s32 (*)(void))RaceClock_Get)() - D_800F3B18[idx].t) / 250) & 1) == 0) {
-        if (turbos == 10 && D_800F3B18[idx].e == 0) {
+    if ((turbos == 10 || (gHudTurboAnim[idx].flash && (u32)(RaceClock_Get() - gHudTurboAnim[idx].startTime) < 1000)) &&
+        (((u32)(RaceClock_Get() - gHudTurboAnim[idx].startTime) / 250) & 1) == 0) {
+        if (turbos == 10 && gHudTurboAnim[idx].iconLit == 0) {
             audSfxPlay(0x3C, 1, 1.0f, 1.0f);
         }
         svcFontDrawChar(1, 0x48, x, y, 1);
-        D_800F3B18[idx].e = 1;
+        gHudTurboAnim[idx].iconLit = 1;
     } else {
         svcFontDrawChar(1, 0x47, x, y, 1);
-        D_800F3B18[idx].e = 0;
+        gHudTurboAnim[idx].iconLit = 0;
     }
 }
 
@@ -607,11 +672,11 @@ s32 Hud_DrawPlayer(u8 idx) {
     two = gHudPlayerCount == 2;
     svcDraw2DSetColor(0xFF, 0xFF, 0xFF);
     done = 0;
-    if (gHudFlags[idx] & 1) {
+    if (gHudFlags[idx] & HUD_FLAG_SPEED) {
         Hud_DrawSpeed(idx, two);
     }
-    if (gHudFlags[idx] & 0x10) {
-        p = Car_Get((&gHudRacer)[idx]);
+    if (gHudFlags[idx] & HUD_FLAG_PICKUP) {
+        p = Car_Get(gHudRacer[idx]);
         svcDraw2DSetColor(0xFF, 0xFF, 0xFF);
         if (p->pickupIcon != 0) {
             if ((u8)two == 0) {
@@ -627,7 +692,7 @@ s32 Hud_DrawPlayer(u8 idx) {
             svcFontDrawChar(1, (u8)(p->pickupIcon + 10), x, y, 2);
         }
     }
-    if (gHudFlags[idx] & 2) {
+    if (gHudFlags[idx] & HUD_FLAG_TIMER) {
         if (gHudCountdown != 0) {
             Hud_DrawTimeLeft(idx, two);
         } else {
@@ -635,26 +700,24 @@ s32 Hud_DrawPlayer(u8 idx) {
         }
         done = Hud_DrawLapTimePopup(idx, two);
     }
-    if (gHudFlags[idx] & 0x200) {
+    if (gHudFlags[idx] & HUD_FLAG_STUNT) {
         Hud_DrawTimeLeft(idx, two);
         Hud_DrawScore(idx, two);
     }
-    if (gHudFlags[idx] & 8) {
+    if (gHudFlags[idx] & HUD_FLAG_POSITION) {
         Hud_DrawPosition(idx, two);
     }
-    if (((gHudFlags[idx] & 4) != 0) & (done == 0)) {
+    if (((gHudFlags[idx] & HUD_FLAG_LAPS) != 0) & (done == 0)) {
         Hud_DrawLaps(idx, two);
     }
-    if (gHudFlags[idx] & 0x20) {
+    if (gHudFlags[idx] & HUD_FLAG_TURBOS) {
         Hud_DrawTurbos(idx, two);
     }
     return 1;
 }
 
-extern s32 (*svcFontGetCharWidth)(s32, u8);
-
-void Hud_DrawSlideFromLeft(u8 *arg0, El10_ *e, u8 mod, u8 cnt) {
-    u8 *s = arg0;
+void Hud_DrawSlideFromLeft(u8 *text, HudSlide *e, u8 mod, u8 cnt) {
+    u8 *s = text;
     u16 x = e->x;
     u8 c = cnt;
     u16 y = e->y;
@@ -662,11 +725,11 @@ void Hud_DrawSlideFromLeft(u8 *arg0, El10_ *e, u8 mod, u8 cnt) {
     s32 w;
 
     while (*s != 0) {
-        if ((s16)x > e->x1) {
+        if ((s16)x > e->maxX) {
             break;
         }
         c++;
-        if ((s16)x >= e->x0) {
+        if ((s16)x >= e->minX) {
             if ((u8)c % mod == 0) {
                 w = svcFontDrawChar(0, *s, x, y, 1);
             } else {
@@ -680,18 +743,18 @@ void Hud_DrawSlideFromLeft(u8 *arg0, El10_ *e, u8 mod, u8 cnt) {
         /* TODO(match-debt): empty loop acts as a GCC 2.7.2 scheduling barrier between subu and lbu *s. */
         while (0) {}
     }
-    if ((s16)x <= e->x0) {
-        e->bD = 1;
-    } else if (e->bC == 0 && (s16)e->x + (e->w >> 1) + e->h8 <= (e->x0 + e->x1) / 2) {
-        e->bC = 1;
-        e->x = -(e->w >> 1) + (e->x0 + e->x1) / 2;
+    if ((s16)x <= e->minX) {
+        e->done = 1;
+    } else if (e->centered == 0 && (s16)e->x + (e->width >> 1) + e->dx <= (e->minX + e->maxX) / 2) {
+        e->centered = 1;
+        e->x = -(e->width >> 1) + (e->minX + e->maxX) / 2;
     } else {
-        e->x = e->x + e->h8;
+        e->x = e->x + e->dx;
     }
 }
 
-void Hud_DrawSlideFromRight(Blk28_ *b, El10_ *e, u8 mod, u8 cnt) {
-    u8 *s = (u8 *)b;
+void Hud_DrawSlideFromRight(u8 *text, HudSlide *e, u8 mod, u8 cnt) {
+    u8 *s = text;
     u16 x = e->x;
     u8 c = cnt;
     u16 y = e->y;
@@ -699,11 +762,11 @@ void Hud_DrawSlideFromRight(Blk28_ *b, El10_ *e, u8 mod, u8 cnt) {
     s32 w;
 
     while (*s != 0) {
-        if ((s16)x > e->x1) {
+        if ((s16)x > e->maxX) {
             break;
         }
         c++;
-        if ((s16)x >= e->x0) {
+        if ((s16)x >= e->minX) {
             if ((u8)c % mod == 0) {
                 w = svcFontDrawChar(0, *s, x, y, 1);
             } else {
@@ -717,28 +780,15 @@ void Hud_DrawSlideFromRight(Blk28_ *b, El10_ *e, u8 mod, u8 cnt) {
         /* TODO(match-debt): empty loop acts as a GCC 2.7.2 scheduling barrier between subu and lbu *s. */
         while (0) {}
     }
-    if (e->x >= e->x1) {
-        e->bD = 1;
-    } else if (e->bC == 0 && e->x + (e->w >> 1) - e->h8 >= (e->x0 + e->x1) / 2) {
-        e->bC = 1;
-        e->x = (e->x0 + e->x1) / 2 - (e->w >> 1);
+    if (e->x >= e->maxX) {
+        e->done = 1;
+    } else if (e->centered == 0 && e->x + (e->width >> 1) - e->dx >= (e->minX + e->maxX) / 2) {
+        e->centered = 1;
+        e->x = (e->minX + e->maxX) / 2 - (e->width >> 1);
     } else {
-        e->x = e->x - e->h8;
+        e->x = e->x - e->dx;
     }
 }
-
-extern char D_80100ABC[];
-extern char D_80100AC0[];
-extern char D_80100AB0[];
-extern char *D_80141564;
-extern char *D_80141568;
-extern char *D_8014156C;
-extern char *D_8014143C;
-extern s8 D_8011F690[];
-extern u8 D_8011F696[];
-extern char D_80138D20[];
-extern char D_801345B8[];
-extern char *D_800FA180[];
 
 static inline void Hud_DrawKernedText(u8 *c, u16 x, u16 y) {
     s32 one;
@@ -769,50 +819,50 @@ void Hud_DrawResults(void) {
 
     svcDraw2DSetColor(0, 0xFF, 0xFF);
     y = 0x3C;
-    sprintf((char *)buf, D_80100ABC);
+    sprintf((char *)buf, sHudCarHeader);
     Hud_DrawKernedTextLoop(buf, 30, y);
     if (gHudCountdown == 0) {
-        sprintf((char *)buf, D_80100AC0, D_80141564);
+        sprintf((char *)buf, sHudStrFmt, gLangText[LANG_TIME]);
         Hud_DrawKernedTextLoop(buf, 200, y);
     } else {
-        sprintf((char *)buf, D_80100AC0, D_80141568);
+        sprintf((char *)buf, sHudStrFmt, gLangText[LANG_BEST]);
         Hud_DrawKernedTextLoop(buf, 200, y);
     }
     svcDraw2DSetColor(0xFF, 0xFF, 0xFF);
     y = 0x50;
     for (i = 0; i < gHudRacerCount; y += 20, i++) {
-        if (D_8011F690[i] == -1) {
+        if (gHudResultOrder[i] == -1) {
             continue;
         }
-        p = Car_Get(D_8011F690[i]);
+        p = Car_Get(gHudResultOrder[i]);
         if (p->flags & 1) {
             svcDraw2DSetColor(0, 0xFF, 0);
             if (p->id == 0) {
-                sprintf((char *)buf, D_80100AC0, D_80138D20);
+                sprintf((char *)buf, sHudStrFmt, gPlayer1Name);
             } else {
-                sprintf((char *)buf, D_80100AC0, D_801345B8);
+                sprintf((char *)buf, sHudStrFmt, gPlayer2Name);
             }
         } else {
             svcDraw2DSetColor(0xFF, 0xFF, 0xFF);
-            sprintf((char *)buf, D_80100AC0, D_800FA180[D_8011F696[D_8011F690[i]]]);
+            sprintf((char *)buf, sHudStrFmt, gCarDisplayNames[gHudRacerCar[gHudResultOrder[i]]]);
         }
         Hud_DrawKernedTextLoop(buf, 30, y);
         if (gHudCountdown == 0) {
-            t = *(u32 *)((u8 *)p + (gHudLapCount << 2) + 0x44C);
+            t = p->lapStart[gHudLapCount - 1];
             b = buf;
             if (t == 0) {
-                sprintf((char *)b, D_8014143C);
+                sprintf((char *)b, gLangText[LANG_DNF]);
             } else {
-                sprintf((char *)b, D_80100A9C, t / 60000, (t % 60000) / 1000, ((t % 60000) % 1000) / 100, (((t % 60000) % 1000) % 100) / 10);
+                sprintf((char *)b, sHudTimeFmt, t / 60000, (t % 60000) / 1000, ((t % 60000) % 1000) / 100, (((t % 60000) % 1000) % 100) / 10);
             }
             Hud_DrawKernedTextLoop(buf, 200, y);
         } else {
             t = p->bestLap;
             b = buf;
             if (t == 0) {
-                sprintf((char *)b, D_80100AB0);
+                sprintf((char *)b, sHudBlankTime);
             } else {
-                sprintf((char *)b, D_80100A9C, t / 60000, (t % 60000) / 1000, ((t % 60000) % 1000) / 100, (((t % 60000) % 1000) % 100) / 10);
+                sprintf((char *)b, sHudTimeFmt, t / 60000, (t % 60000) / 1000, ((t % 60000) % 1000) / 100, (((t % 60000) % 1000) % 100) / 10);
             }
             Hud_DrawKernedTextLoop(buf, 200, y);
         }
@@ -839,16 +889,16 @@ void Hud_DrawScoreboard(void) {
     } else {
         cars[1] = NULL;
     }
-    t = ((s32 (*)(void))RaceClock_Get)() - cars[0]->raceStartTime;
+    t = RaceClock_Get() - cars[0]->raceStartTime;
     if (t < gHudTimeLimit) {
         gHudTimeLimit = t;
     }
     svcDraw2DSetColor(0, 0xFF, 0xFF);
     y = 0x3C;
-    sprintf(buf, D_80100ABC);
+    sprintf((char *)buf, sHudCarHeader);
     x = 0x1E;
     Hud_DrawKernedText(buf, x, y);
-    sprintf(buf, D_80100AC0, D_8014156C);
+    sprintf((char *)buf, sHudStrFmt, gLangText[LANG_SCORE]);
     x = 0xC8;
     Hud_DrawKernedText(buf, x, y);
     svcDraw2DSetColor(0xFF, 0xFF, 0xFF);
@@ -859,9 +909,9 @@ void Hud_DrawScoreboard(void) {
             y += 0x14;
         }
         if (cars[i]->id == 0) {
-            sprintf(buf, D_80100AC0, D_80138D20);
+            sprintf((char *)buf, sHudStrFmt, gPlayer1Name);
         } else {
-            sprintf(buf, D_80100AC0, D_801345B8);
+            sprintf((char *)buf, sHudStrFmt, gPlayer2Name);
         }
         x = 0x1E;
         c = buf;
@@ -871,7 +921,7 @@ void Hud_DrawScoreboard(void) {
                 x += Font_GetKerning(0, *c++, *c);
             } while (*c != 0);
         }
-        sprintf(buf, D_80100A90, cars[i]->score);
+        sprintf((char *)buf, sHudIntFmt, cars[i]->score);
         c = buf;
         x = 0xC8;
         if (*c != 0) {
@@ -888,8 +938,6 @@ void Hud_DrawScoreboard(void) {
     }
 }
 
-extern char *D_80141440;
-
 /* Blinks the "wrong way" text (500 ms phases) until 200 ms after the car stops driving the wrong way. */
 void Hud_DrawWrongWay(u8 idx) {
     u8 buf[24];
@@ -900,23 +948,23 @@ void Hud_DrawWrongWay(u8 idx) {
     u8 split;
     s32 phase;
 
-    if (Car_Get((&gHudRacer)[idx])->wrongWay) {
-        D_800F3A1C[idx].on = 1;
-        D_800F3930[idx].t = ((s32 (*)(void))RaceClock_Get)();
+    if (Car_Get(gHudRacer[idx])->wrongWay) {
+        gHudState[idx].wrongWayOn = 1;
+        gHudState[idx].wrongWayTime = RaceClock_Get();
     }
-    if (D_800F3A1C[idx].on == 0) {
+    if (gHudState[idx].wrongWayOn == 0) {
         return;
     }
-    if ((u32)(((s32 (*)(void))RaceClock_Get)() - D_800F3930[idx].t) > 200) {
-        D_800F3A1C[idx].on = 0;
+    if ((u32)(RaceClock_Get() - gHudState[idx].wrongWayTime) > 200) {
+        gHudState[idx].wrongWayOn = 0;
         return;
     }
-    phase = (u32)((s32 (*)(void))RaceClock_Get)() / 500 & 1;
+    phase = (u32)RaceClock_Get() / 500 & 1;
     if (phase == 1) {
         return;
     }
     split = gHudPlayerCount == 2;
-    sprintf(buf, D_80141440);
+    sprintf((char *)buf, gLangText[LANG_WRONG_WAY]);
     if (split == 0) {
         x = 0x4A;
         y = 0x12;
@@ -940,80 +988,75 @@ void Hud_DrawWrongWay(u8 idx) {
 }
 
 void Hud_DrawTrickPopup(u8 p) {
-    El10_ *e0;
-    El10_ *e1;
-    El10_ *e2;
-    El10_ *e3;
-    El10_ *e4;
-    El10_ *e5;
+    HudSlide *e0;
+    HudSlide *e1;
+    HudSlide *e2;
+    HudSlide *e3;
+    HudSlide *e4;
+    HudSlide *e5;
 
-    e0 = &D_800F3934[p].el[0].a;
+    e0 = &gHudState[p].trickSlide[0].left;
     e1 = e0 + 1;
     e2 = e0 + 2;
     e3 = e0 + 3;
     e4 = e0 + 4;
     e5 = e0 + 5;
-    if (D_800F3934[p].flag == 0) {
+    if (gHudState[p].trickActive == 0) {
         return;
     }
-    if (e0->bD && e2->bD && e4->bD && e1->bD && e3->bD && e5->bD) {
-        D_800F3934[p].flag = 0;
+    if (e0->done && e2->done && e4->done && e1->done && e3->done && e5->done) {
+        gHudState[p].trickActive = 0;
         return;
     }
-    if (D_800F3934[p].t == 0) {
-        if (e0->bC || e2->bC || e4->bC || e1->bC || e3->bC || e5->bC) {
-            D_800F3934[p].t = ((s32 (*)(void))RaceClock_Get)();
-            e0->h8 = 0;
-            e2->h8 = 0;
-            e4->h8 = 0;
-            e1->h8 = 0;
-            e3->h8 = 0;
-            e5->h8 = 0;
+    if (gHudState[p].trickHoldTime == 0) {
+        if (e0->centered || e2->centered || e4->centered || e1->centered || e3->centered || e5->centered) {
+            gHudState[p].trickHoldTime = RaceClock_Get();
+            e0->dx = 0;
+            e2->dx = 0;
+            e4->dx = 0;
+            e1->dx = 0;
+            e3->dx = 0;
+            e5->dx = 0;
         }
-    } else if ((u32)(((s32 (*)(void))RaceClock_Get)() - D_800F3934[p].t) > 1000) {
-        e0->h8 = -20;
-        e2->h8 = -20;
-        e4->h8 = -20;
-        e1->bD = 1;
-        e3->bD = 1;
-        e5->bD = 1;
+    } else if ((u32)(RaceClock_Get() - gHudState[p].trickHoldTime) > 1000) {
+        e0->dx = -20;
+        e2->dx = -20;
+        e4->dx = -20;
+        e1->done = 1;
+        e3->done = 1;
+        e5->done = 1;
     }
     svcDraw2DSetColor(0xFF, 0xFF, 0);
-    if (D_800F3934[p].blk[0].on) {
-        if (!e0->bD && !e1->bD) {
-            Hud_DrawSlideFromLeft(&D_800F3934[p].blk[0], e0, 2, 1);
-            Hud_DrawSlideFromRight(&D_800F3934[p].blk[0], e1, 2, 0);
+    if (gHudState[p].trickLines[0][0]) {
+        if (!e0->done && !e1->done) {
+            Hud_DrawSlideFromLeft(gHudState[p].trickLines[0], e0, 2, 1);
+            Hud_DrawSlideFromRight(gHudState[p].trickLines[0], e1, 2, 0);
         } else {
-            Hud_DrawSlideFromLeft(&D_800F3934[p].blk[0], e0, 1, 0);
+            Hud_DrawSlideFromLeft(gHudState[p].trickLines[0], e0, 1, 0);
         }
     }
-    if (D_800F3934[p].blk[1].on) {
-        if (!e0->bD && !e1->bD) {
-            Hud_DrawSlideFromLeft(&D_800F3934[p].blk[1], e2, 2, 1);
-            Hud_DrawSlideFromRight(&D_800F3934[p].blk[1], e3, 2, 0);
+    if (gHudState[p].trickLines[1][0]) {
+        if (!e0->done && !e1->done) {
+            Hud_DrawSlideFromLeft(gHudState[p].trickLines[1], e2, 2, 1);
+            Hud_DrawSlideFromRight(gHudState[p].trickLines[1], e3, 2, 0);
         } else {
-            Hud_DrawSlideFromLeft(&D_800F3934[p].blk[1], e2, 1, 0);
+            Hud_DrawSlideFromLeft(gHudState[p].trickLines[1], e2, 1, 0);
         }
     }
-    if (D_800F3934[p].blk[2].on) {
-        if (!e0->bD && !e1->bD) {
-            Hud_DrawSlideFromLeft(&D_800F3934[p].blk[2], e4, 2, 1);
-            Hud_DrawSlideFromRight(&D_800F3934[p].blk[2], e5, 2, 0);
+    if (gHudState[p].trickLines[2][0]) {
+        if (!e0->done && !e1->done) {
+            Hud_DrawSlideFromLeft(gHudState[p].trickLines[2], e4, 2, 1);
+            Hud_DrawSlideFromRight(gHudState[p].trickLines[2], e5, 2, 0);
         } else {
-            Hud_DrawSlideFromLeft(&D_800F3934[p].blk[2], e4, 1, 0);
+            Hud_DrawSlideFromLeft(gHudState[p].trickLines[2], e4, 1, 0);
         }
     }
 }
 
-void Hud_SetPlayer(u8 i, s32 v, s8 id) {
-    ((s32 *)&D_800F3B10)[i] = v;
-    (&gHudRacer)[i] = id;
+void Hud_SetPlayer(u8 idx, s32 mode, s8 racerId) {
+    gHudPlayerMode[idx] = mode;
+    gHudRacer[idx] = racerId;
 }
-
-extern s32 gGameState;
-extern char *D_80141438;
-void Hud_DrawResults(void);
-void Hud_DrawScoreboard(void);
 
 /* Draws every player's HUD, the results once all of them finished, and the blinking banner in demo mode. */
 void Hud_Draw(void) {
@@ -1028,10 +1071,10 @@ void Hud_Draw(void) {
     finished = 0;
     if (gGameState != 1) {
         for (i = 0; i < gHudPlayerCount; i++) {
-            switch (((s32 *)&D_800F3B10)[i]) {
+            switch (gHudPlayerMode[i]) {
             case 1:
                 Hud_DrawPlayer(i);
-                if (gHudFlags[i] & 0x400) {
+                if (gHudFlags[i] & HUD_FLAG_TRICK_POPUP) {
                     Hud_DrawTrickPopup(i);
                 }
                 Hud_DrawWrongWay(i);
@@ -1044,7 +1087,7 @@ void Hud_Draw(void) {
     }
     if (finished == gHudPlayerCount) {
         if (gHudPlayerCount != 0) {
-            if (D_800F3B3E) {
+            if (gHudStuntMode) {
                 Hud_DrawScoreboard();
             } else {
                 Hud_DrawResults();
@@ -1052,11 +1095,11 @@ void Hud_Draw(void) {
         }
     }
     if (gHudPlayerCount == 0) {
-        if (((u32)((s32 (*)(void))RaceClock_Get)() / 750 & 1) != 0) {
+        if (((u32)RaceClock_Get() / 750 & 1) != 0) {
             return;
         }
         svcDraw2DSetColor(0xFF, 0, 0);
-        c = D_80141438;
+        c = (u8 *)gLangText[LANG_DEMO_MODE];
         x = 0x5E;
         if ((ch = *c) != 0) {
             one = 1;
@@ -1069,33 +1112,22 @@ void Hud_Draw(void) {
     }
 }
 
-void Hud_SetResultRacer(s8 arg0, s32 arg1) {
-    *(u8 *)(&D_8011F68F + (arg1 & 0xFF)) = arg0;
+void Hud_SetResultRacer(s8 racerId, u8 place) {
+    gHudResultOrder[place - 1] = racerId;
 }
 
-void Hud_SetBestLapRacer(s8 arg0) {
-    D_800F3B45 = arg0;
+void Hud_SetBestLapRacer(s8 racerId) {
+    gHudBestLapRacer = racerId;
 }
 
-void Hud_ShowLapTime(u8 i, s32 v, s8 b) {
-    D_800F3934[i].bEB = b;
-    D_800F3934[i].bEA = 1;
-    D_800F3934[i].w4 = v;
-    D_800F3934[i].w8 = RaceClock_Get(i);
+void Hud_ShowLapTime(u8 idx, s32 lapTimeMs, s8 isBest) {
+    gHudState[idx].lapPopupBest = isBest;
+    gHudState[idx].lapPopupActive = 1;
+    gHudState[idx].lapPopupTime = lapTimeMs;
+    gHudState[idx].lapPopupStart = RaceClock_Get();
 }
 
-extern s32 (*svcFontGetCharWidth)(s32, u8);
-typedef struct { u8 a[3]; } Order3_49CF0_;
-extern Order3_49CF0_ D_80100AC4;
-extern char D_80100AC8[];
-extern char D_80100AD0[];
-extern char *D_80141444;
-extern char *D_80141570;
-extern char *D_80141574;
-void Trick_GetName(u16 id, u8 *buf);
-char *strcpy(char *dst, const char *src);
-
-static inline u16 MeasureText_49CF0_(u8 *s, u8 gap) {
+static inline u16 Hud_MeasureText(u8 *s, u8 gap) {
     u16 w = 0;
     while (*s != '\0') {
         w += svcFontGetCharWidth(0, *s);
@@ -1113,97 +1145,97 @@ void Hud_ShowTrick(u8 idx, s32 pts, u16 trickId, u8 turbos) {
     u8 *t0;
     u8 *t1;
 
-    *(Order3_49CF0_ *)order = D_80100AC4;
+    *(HudLineOrder *)order = sHudLineOrder;
 
-    t0 = &D_800F3934[idx].blk[0].on;
-    t1 = &D_800F3934[idx].blk[1].on;
+    t0 = gHudState[idx].trickLines[0];
+    t1 = gHudState[idx].trickLines[1];
     noPts = (pts == 0);
-    D_800F3B18[idx].t = ((s32 (*)(void))RaceClock_Get)();
-    D_800F3B18[idx].a = Car_Get((&gHudRacer)[idx])->turbos;
-    D_800F3B18[idx].b = turbos;
-    if (D_800F3B18[idx].a + turbos > 10) {
-        D_800F3B18[idx].b = 10 - D_800F3B18[idx].a;
+    gHudTurboAnim[idx].startTime = RaceClock_Get();
+    gHudTurboAnim[idx].base = Car_Get(gHudRacer[idx])->turbos;
+    gHudTurboAnim[idx].gained = turbos;
+    if (gHudTurboAnim[idx].base + turbos > 10) {
+        gHudTurboAnim[idx].gained = 10 - gHudTurboAnim[idx].base;
     }
-    D_800F3B18[idx].c = 9;
-    D_800F3B18[idx].d = 1;
-    D_800F3B18[idx].e = 0;
+    gHudTurboAnim[idx].animPos = 9;
+    gHudTurboAnim[idx].flash = 1;
+    gHudTurboAnim[idx].iconLit = 0;
 
     memset(t0, 0, 0x28);
     memset(t1, 0, 0x28);
     memset(t0 + 0x50, 0, 0x28);
 
-    D_800F3934[idx].flag = 1;
-    D_800F3934[idx].el[0].a.bC = 0;
-    D_800F3934[idx].el[0].a.bD = 0;
-    D_800F3934[idx].el[0].a.gap = 0;
-    D_800F3934[idx].el[1].a.bC = 0;
-    D_800F3934[idx].el[1].a.bD = 0;
-    D_800F3934[idx].el[1].a.gap = 0;
-    D_800F3934[idx].el[2].a.bC = 0;
-    D_800F3934[idx].el[2].a.bD = 0;
-    D_800F3934[idx].el[2].a.gap = 0;
+    gHudState[idx].trickActive = 1;
+    gHudState[idx].trickSlide[0].left.centered = 0;
+    gHudState[idx].trickSlide[0].left.done = 0;
+    gHudState[idx].trickSlide[0].left.gap = 0;
+    gHudState[idx].trickSlide[1].left.centered = 0;
+    gHudState[idx].trickSlide[1].left.done = 0;
+    gHudState[idx].trickSlide[1].left.gap = 0;
+    gHudState[idx].trickSlide[2].left.centered = 0;
+    gHudState[idx].trickSlide[2].left.done = 0;
+    gHudState[idx].trickSlide[2].left.gap = 0;
 
-    D_800F3934[idx].el[0].a.h8 = -20;
-    D_800F3934[idx].el[1].a.h8 = -20;
-    D_800F3934[idx].el[2].a.h8 = -20;
-    D_800F3934[idx].wC = pts;
-    D_800F3934[idx].t = 0;
+    gHudState[idx].trickSlide[0].left.dx = -20;
+    gHudState[idx].trickSlide[1].left.dx = -20;
+    gHudState[idx].trickSlide[2].left.dx = -20;
+    gHudState[idx].trickPts = pts;
+    gHudState[idx].trickHoldTime = 0;
 
     if (gHudPlayerCount != 2) {
-        D_800F3934[idx].el[0].a.x0 = 0x41;
-        D_800F3934[idx].el[0].a.x1 = 0xE4;
-        D_800F3934[idx].el[0].a.x = 0xE4;
-        D_800F3934[idx].el[0].a.y = 0xA0;
-        D_800F3934[idx].el[1].a.x0 = 0x41;
-        D_800F3934[idx].el[1].a.x1 = 0xE4;
-        D_800F3934[idx].el[1].a.x = 0xE4;
-        D_800F3934[idx].el[1].a.y = 0xB4;
-        D_800F3934[idx].el[2].a.x0 = 0x41;
-        D_800F3934[idx].el[2].a.x1 = 0xE4;
-        D_800F3934[idx].el[2].a.x = 0xE4;
-        D_800F3934[idx].el[2].a.y = 0xC8;
+        gHudState[idx].trickSlide[0].left.minX = 0x41;
+        gHudState[idx].trickSlide[0].left.maxX = 0xE4;
+        gHudState[idx].trickSlide[0].left.x = 0xE4;
+        gHudState[idx].trickSlide[0].left.y = 0xA0;
+        gHudState[idx].trickSlide[1].left.minX = 0x41;
+        gHudState[idx].trickSlide[1].left.maxX = 0xE4;
+        gHudState[idx].trickSlide[1].left.x = 0xE4;
+        gHudState[idx].trickSlide[1].left.y = 0xB4;
+        gHudState[idx].trickSlide[2].left.minX = 0x41;
+        gHudState[idx].trickSlide[2].left.maxX = 0xE4;
+        gHudState[idx].trickSlide[2].left.x = 0xE4;
+        gHudState[idx].trickSlide[2].left.y = 0xC8;
     } else {
-        D_800F3934[idx].el[0].a.x0 = 0x41;
-        D_800F3934[idx].el[0].a.x1 = 0xE4;
-        D_800F3934[idx].el[0].a.x = 0xE4;
-        D_800F3934[idx].el[1].a.x0 = 0x41;
-        D_800F3934[idx].el[1].a.x1 = 0xE4;
-        D_800F3934[idx].el[1].a.x = 0xE4;
-        D_800F3934[idx].el[2].a.x0 = 0x41;
-        D_800F3934[idx].el[2].a.x1 = 0xE4;
-        D_800F3934[idx].el[2].a.x = 0xE4;
+        gHudState[idx].trickSlide[0].left.minX = 0x41;
+        gHudState[idx].trickSlide[0].left.maxX = 0xE4;
+        gHudState[idx].trickSlide[0].left.x = 0xE4;
+        gHudState[idx].trickSlide[1].left.minX = 0x41;
+        gHudState[idx].trickSlide[1].left.maxX = 0xE4;
+        gHudState[idx].trickSlide[1].left.x = 0xE4;
+        gHudState[idx].trickSlide[2].left.minX = 0x41;
+        gHudState[idx].trickSlide[2].left.maxX = 0xE4;
+        gHudState[idx].trickSlide[2].left.x = 0xE4;
         if (idx == 0) {
-            D_800F3934[0].el[0].a.y = 0x36;
-            D_800F3934[0].el[1].a.y = 0x4A;
-            D_800F3934[0].el[2].a.y = 0x5E;
+            gHudState[0].trickSlide[0].left.y = 0x36;
+            gHudState[0].trickSlide[1].left.y = 0x4A;
+            gHudState[0].trickSlide[2].left.y = 0x5E;
         } else {
-            D_800F3934[idx].el[0].a.y = 0xA0;
-            D_800F3934[idx].el[1].a.y = 0xB4;
-            D_800F3934[idx].el[2].a.y = 0xC8;
+            gHudState[idx].trickSlide[0].left.y = 0xA0;
+            gHudState[idx].trickSlide[1].left.y = 0xB4;
+            gHudState[idx].trickSlide[2].left.y = 0xC8;
         }
     }
 
     Trick_GetName(trickId, t1);
-    if (D_800F3934[idx].blk[2].on != '\0') {
-        strcpy((char *)&D_800F3934[idx].blk[0].on, (char *)&D_800F3934[idx].blk[1].on);
-        strcpy((char *)&D_800F3934[idx].blk[1].on, (char *)&D_800F3934[idx].blk[2].on);
+    if (gHudState[idx].trickLines[2][0] != '\0') {
+        strcpy((char *)gHudState[idx].trickLines[0], (char *)gHudState[idx].trickLines[1]);
+        strcpy((char *)gHudState[idx].trickLines[1], (char *)gHudState[idx].trickLines[2]);
     }
     if (!noPts) {
-        sprintf((char *)&D_800F3934[idx].blk[2].on, D_80100AC8, (s16)pts, D_80141444);
+        sprintf((char *)gHudState[idx].trickLines[2], sHudPtsFmt, (s16)pts, gLangText[LANG_POINTS]);
     } else if (turbos == 1) {
-        sprintf((char *)&D_800F3934[idx].blk[2].on, D_80100AD0, (s16)turbos, D_80141570);
+        sprintf((char *)gHudState[idx].trickLines[2], sHudTurbosFmt, (s16)turbos, gLangText[LANG_TURBO]);
     } else {
-        sprintf((char *)&D_800F3934[idx].blk[2].on, D_80100AD0, (s16)turbos, D_80141574);
+        sprintf((char *)gHudState[idx].trickLines[2], sHudTurbosFmt, (s16)turbos, gLangText[LANG_TURBOS]);
     }
 
     for (i = 0; i < 3; i++) {
-        D_800F3934[idx].el[i].a.w = MeasureText_49CF0_(&D_800F3934[idx].blk[i].on, D_800F3934[idx].el[i].a.gap);
+        gHudState[idx].trickSlide[i].left.width = Hud_MeasureText(gHudState[idx].trickLines[i], gHudState[idx].trickSlide[i].left.gap);
     }
 
     do {
         swapped = 0;
         for (i = 0; i < 2; i++) {
-            if (D_800F3934[idx].el[order[i]].a.w < D_800F3934[idx].el[order[i + 1]].a.w) {
+            if (gHudState[idx].trickSlide[order[i]].left.width < gHudState[idx].trickSlide[order[i + 1]].left.width) {
                 swapped = 1;
                 tmp = order[i];
                 order[i] = order[i + 1];
@@ -1212,55 +1244,53 @@ void Hud_ShowTrick(u8 idx, s32 pts, u16 trickId, u8 turbos) {
         }
     } while (swapped);
 
-    D_800F3934[idx].el[order[1]].a.x += (s32)(D_800F3934[idx].el[order[0]].a.w - D_800F3934[idx].el[order[1]].a.w) / 2;
-    D_800F3934[idx].el[order[2]].a.x += (s32)(D_800F3934[idx].el[order[0]].a.w - D_800F3934[idx].el[order[2]].a.w) / 2;
+    gHudState[idx].trickSlide[order[1]].left.x += (s32)(gHudState[idx].trickSlide[order[0]].left.width - gHudState[idx].trickSlide[order[1]].left.width) / 2;
+    gHudState[idx].trickSlide[order[2]].left.x += (s32)(gHudState[idx].trickSlide[order[0]].left.width - gHudState[idx].trickSlide[order[2]].left.width) / 2;
 
     for (i = 0; i < 3; i++) {
-        D_800F3934[idx].el[i].b = D_800F3934[idx].el[i].a;
-        D_800F3934[idx].el[i].b.x = (D_800F3934[idx].el[i].a.x0 - D_800F3934[idx].el[i].a.w) -
-                                    (D_800F3934[idx].el[i].a.x - D_800F3934[idx].el[i].a.x1);
+        gHudState[idx].trickSlide[i].right = gHudState[idx].trickSlide[i].left;
+        gHudState[idx].trickSlide[i].right.x = (gHudState[idx].trickSlide[i].left.minX - gHudState[idx].trickSlide[i].left.width) -
+                                               (gHudState[idx].trickSlide[i].left.x - gHudState[idx].trickSlide[i].left.maxX);
     }
 
     if (gHudPlayerCount == 2) {
-        D_800F3934[idx].blk[0].on = '\0';
-        D_800F3934[idx].blk[1].on = '\0';
+        gHudState[idx].trickLines[0][0] = '\0';
+        gHudState[idx].trickLines[1][0] = '\0';
         if (noPts) {
-            D_800F3934[idx].blk[2].on = '\0';
+            gHudState[idx].trickLines[2][0] = '\0';
         }
     }
 }
 
-void Hud_ShowTurbosGained(u8 i, s32 n) {
-    if (i < gHudPlayerCount) {
-        D_800F3B18[i].t = ((s32 (*)(void))RaceClock_Get)();
-        D_800F3B18[i].a = Car_Get((&gHudRacer)[i])->turbos;
-        D_800F3B18[i].b = n;
-        if (D_800F3B18[i].a + (u8)n >= 11) {
-            D_800F3B18[i].b = 10 - D_800F3B18[i].a;
+void Hud_ShowTurbosGained(u8 idx, s32 count) {
+    if (idx < gHudPlayerCount) {
+        gHudTurboAnim[idx].startTime = RaceClock_Get();
+        gHudTurboAnim[idx].base = Car_Get(gHudRacer[idx])->turbos;
+        gHudTurboAnim[idx].gained = count;
+        if (gHudTurboAnim[idx].base + (u8)count >= 11) {
+            gHudTurboAnim[idx].gained = 10 - gHudTurboAnim[idx].base;
         }
-        D_800F3B18[i].c = 9;
-        D_800F3B18[i].d = 1;
+        gHudTurboAnim[idx].animPos = 9;
+        gHudTurboAnim[idx].flash = 1;
     }
 }
 
-
-void Hud_SetVisible(u8 i, u8 v) {
+void Hud_SetVisible(u8 idx, u8 pressed) {
     u8 j;
 
-    if (D_800F3B3C[i] == v) {
+    if (gHudVisBtn[idx] == pressed) {
         return;
     }
-    if (v != 0) {
-        if (gHudFlags[i] != D_800F3B38[i]) {
-            gHudFlags[i] = D_800F3B38[i];
+    if (pressed != 0) {
+        if (gHudFlags[idx] != gHudSavedFlags[idx]) {
+            gHudFlags[idx] = gHudSavedFlags[idx];
         } else {
-            gHudFlags[i] = 0;
+            gHudFlags[idx] = 0;
         }
     }
-    D_800F3B3C[i] = v;
+    gHudVisBtn[idx] = pressed;
     for (j = 0; j < 3; j++) {
-        D_800F3951[i].e[j].a[0] = 1;
-        D_800F3961[i].e[j].a[0] = 1;
+        gHudState[idx].trickSlide[j].left.done = 1;
+        gHudState[idx].trickSlide[j].right.done = 1;
     }
 }
-

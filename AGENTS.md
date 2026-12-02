@@ -120,7 +120,18 @@ Each task proposes the final file name in the table below; R1 applies all rename
       `Contact`, `Car`, `RaceSetup` and `RaceResult.unlockedCars` and added steer/cam `TUNING_*`
       enums in `include/physics.h`. All 10 user `TODO` comments remain untouched (one in
       `unit_2C6A0` still cites `D_801184C8`/`D_801184C1`/`D_801184C2`).
-- [ ] **L5** HUD: `unit_49CF0`.
+- [x] **L5** (2026-12-02) HUD: `unit_49CF0`. 47 `D_` eliminated (44 in `unit_49CF0.c`, 3
+      propagated to `unit_53B30.c`; 0 `D_`/`func_`/`unk` left in `unit_49CF0.c` and
+      `include/hud.h`); sized `gHudState` (`0x1E0`, collapsing 40+ inner labels into 2x `0xF0`
+      per-player overlay state), `gHudTurboAnim` (`0x18`), `gHudTurboBarY` (`0x14`),
+      `gHudTurboBarColors` (`0x1E`), `gDebris` (`0xE20`, eliminating phantom `D_8011F68F`),
+      `gHudResultOrder`/`gHudRacerCar`, `gCarDisplayNames` (`0xA8`), `gPlayer1Name`/`gPlayer2Name`,
+      and all 12 HUD rodata symbols; replaced `D_80141438`..`D_80141574` with `gLangText[LANG_*]`,
+      added `include/hud.h`, adopted `Car` (`c->speed`, `c->b13C`, `p->lapStart[gHudLapCount - 1]`)
+      and `RaceClock_Get(void)`, and reviewed all 7 `TODO(match-debt)` items (simplified
+      `Hud_DrawTurbos` to clean struct reads for `base`/`gained` while keeping the 3 `-1`
+      pointer-diff dead slots, plus the verified `Hud_DrawSlideFromLeft`/`Right` and
+      `Font_GetKerning(0, *c++, *c)` reasons).
 - [ ] **L6** Graphics core: `unit_103B0`, `unit_13490`, `unit_19D40`, `screen.c`,
       `gfx_pools.c`, `util.c`.
 - [ ] **L7** Models and effects: `unit_06050`, `unit_0D1F0`, `unit_1CC80`, `unit_20830`,
@@ -132,7 +143,8 @@ Each task proposes the final file name in the table below; R1 applies all rename
 - [ ] **L11** Menus, part 2: `unit_53B30` second half.
 - [ ] **L12** Menus, pause, input and save: `unit_50510`, `unit_68D10`, `unit_699E0`,
       `unit_6ADC0`, `unit_6AE90`, `unit_6C240`, `unit_0B140`, `unit_277E0`, `unit_27950`,
-      `unit_27A40`.
+      `unit_27A40` (size `gLangText` to `0x4B0` once L10/L11 drop direct `D_80141xxx` refs in
+      `unit_53B30`, and fold `gJukeboxDefaultStr` into `gLangText[218]`).
 - [ ] **L13** System files: `anim_track.c`, `debug_text.c`, `file_table.c`, `font.c`,
       `game_config.c`, `game_init.c`, `heap.c`, `lz.c`, `memory.c`, `sys_table.c`.
 - [ ] **R1** Apply the module renames (`hotwheelsturbo.yaml`, `Makefile`, `objdiff.json`,
@@ -160,6 +172,7 @@ Each task proposes the final file name in the table below; R1 applies all rename
 | `src/unit_482C0.c` | `src/race_clock.c` |
 | `src/unit_48B00.c` | `src/containers.c` |
 | `src/unit_48FA0.c` | `src/quat.c` |
+| `src/unit_49CF0.c` | `src/hud.c` |
 | `src/unit_4D480.c` | `src/rigid_body.c` |
 | `src/unit_4F640.c` | `src/race_view.c` |
 | `src/unit_4FB80.c` | `src/replay.c` |

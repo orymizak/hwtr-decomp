@@ -13,7 +13,7 @@ typedef struct {
 
 /* Race description built by the menus (gRaceSetup) and passed to Race_Init. */
 typedef struct {
-    /* 0x00 */ s32 flags;      /* bit 0: demo, bit 2: time limit, 0x10/0x40: cheats, 0x100: subtitle */
+    /* 0x00 */ s32 flags;      /* bit 0: demo, bit 1: stunt/airtime, bit 2: time limit, bit 3: no laps, 0x10/0x40: cheats, 0x100: subtitle */
     /* 0x04 */ char name[9];   /* track name */
     /* 0x0D */ char sub[9];
     /* 0x16 */ u8 cup;

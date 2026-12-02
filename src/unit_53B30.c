@@ -542,8 +542,8 @@ extern s8 D_80124D08;
 extern s8 D_80124D09;
 extern s32 (*sysRandRange)(s32);
 s32 strcpy(s32 *, s32);
-extern s32 D_801345B8;
-extern s32 D_80138D20;
+extern s32 gPlayer2Name;
+extern s32 gPlayer1Name;
 
 extern u32 D_800F6050[];
 extern s32 (*sysTimeGetMillis)();
@@ -2842,7 +2842,7 @@ void MainMenu_LayoutTexts(void) {
     Menu_LayoutTexts(D_800F5F28);
 }
 
-extern s32 *D_800FA180[];
+extern s32 *gCarDisplayNames[];
 extern s32 *D_800F9FE0[][3];
 extern u16 gProfileChoiceText[];
 extern s32 *D_80141298;
@@ -2855,7 +2855,7 @@ void MainMenu_SetupTexts(void) {
 
     p = &D_800F5F28;
     Menu_SetText(*p, 0, (s32 *)gProfileP1->name, 286, 122, 0, 0, 1, 0, 255, 255, 255);
-    Menu_SetText(*p, 2, D_800FA180[gProfileP1->car], 289, 238, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(*p, 2, gCarDisplayNames[gProfileP1->car], 289, 238, 0, 0, 1, 1, 255, 255, 255);
     c = gProfileP1->track;
     Menu_SetText(*p, 4, D_800F9FE0[(u8)(c / 3)][(u8)(c % 3)], 384, 270, 0, 0, 1, 0, 255, 255, 255);
     Menu_SetText(*p, 5, ((s32 **)&gGameModeNames)[gActiveSave->gameMode], 76, 407, 0, 1, 0, 1, 127, 127, 127);
@@ -2867,7 +2867,7 @@ void MainMenu_SetupTexts(void) {
     }
     if (gNumPlayers == 2) {
         Menu_SetText(gMenuObjs[8], 1, (s32 *)gProfileP2->name, 492, 122, 0, 0, 1, 0, 255, 255, 255);
-        Menu_SetText(gMenuObjs[8], 3, D_800FA180[gProfileP2->car], 490, 238, 0, 0, 1, 1, 255, 255, 255);
+        Menu_SetText(gMenuObjs[8], 3, gCarDisplayNames[gProfileP2->car], 490, 238, 0, 0, 1, 1, 255, 255, 255);
     } else {
         Menu_SetText(gMenuObjs[8], 1, D_80141260, 500, 185, 0, 0, 1, 1, 255, 255, 255);
         Menu_SetText(gMenuObjs[8], 3, (s32 *)&D_80100CC8, 490, 238, 0, 0, 1, 1, 255, 255, 255);
@@ -3621,7 +3621,7 @@ void Championship_SetupTexts(void) {
     p = &D_800F5F2C;
     t = D_800F60D4[gProfileP1->cup][gProfileP1->cupRace];
     Menu_SetText(*p, 0, (s32 *)gProfileP1->name, 286, 122, 0, 0, 1, 0, 255, 255, 255);
-    Menu_SetText(*p, 2, D_800FA180[gProfileP1->car], 282, 238, 0, 0, 1, 1, 255, 255, 255);
+    Menu_SetText(*p, 2, gCarDisplayNames[gProfileP1->car], 282, 238, 0, 0, 1, 1, 255, 255, 255);
     Menu_SetText(*p, 4, D_800F9FE0[t / 3][t % 3], 384, 270, 0, 0, 1, 0, 255, 255, 255);
     Menu_SetText(*p, 5, ((s32 **)&D_8012406C)[gProfileP1->cup], 76, 407, 0, 1, 0, 1, 127, 127, 127);
     Menu_SetText(*p, 6, (s32 *)gLangText[gProfileChoiceText[gChampProfileChoice]], 76, 305, 0, 1, 0, 1, 127, 127, 127);
@@ -3920,7 +3920,7 @@ void CupResults_SetupTexts(void) {
             if (i == 0) {
                 sprintf(buf1, (char *)&D_80100CA0, gProfileP1->name);
             } else {
-                sprintf(buf1, (char *)&D_80100CA0, D_800FA180[gRaceSetup.p[i].car]);
+                sprintf(buf1, (char *)&D_80100CA0, gCarDisplayNames[gRaceSetup.p[i].car]);
             }
             pos = Cup_GetPosition(i);
             sprintf(buf2, (char *)&D_80100EE0, Cup_GetPositionNoTies(i) + 1, buf1);
@@ -3941,7 +3941,7 @@ void CupResults_SetupTexts(void) {
             if (i == 0) {
                 sprintf(buf1, (char *)&D_80100CA0, gProfileP1->name);
             } else {
-                sprintf(buf1, (char *)&D_80100CA0, D_800FA180[gRaceSetup.p[i].car]);
+                sprintf(buf1, (char *)&D_80100CA0, gCarDisplayNames[gRaceSetup.p[i].car]);
             }
             pos = Cup_GetPosition(i);
             sprintf(buf2, (char *)&D_80100EE0, Cup_GetPositionNoTies(i) + 1, buf1);
@@ -4397,7 +4397,7 @@ void Garage_Animate(void) {
 }
 
 extern s32 *D_80141264;
-extern s32 *D_800FA180[];
+extern s32 *gCarDisplayNames[];
 
 void Garage_SetupTexts(void) {
     u8 cur;
@@ -4435,19 +4435,19 @@ void Garage_SetupTexts(void) {
         if (ok == 0) {
             tPrev = D_80141264;
         } else {
-            tPrev = D_800FA180[prev];
+            tPrev = gCarDisplayNames[prev];
         }
         ok = Car_IsUnlocked(cur, gProfileP1);
         if (ok == 0) {
             tCur = D_80141264;
         } else {
-            tCur = D_800FA180[cur];
+            tCur = gCarDisplayNames[cur];
         }
         ok = Car_IsUnlocked(next, gProfileP1);
         if (ok == 0) {
             tNext = D_80141264;
         } else {
-            tNext = D_800FA180[next];
+            tNext = gCarDisplayNames[next];
         }
         Menu_SetText(*((Ls2C_ **)(&D_800F5F40)), 0, tPrev, 0xCC, 0x168, 0, 0, 1, 1, dim, dim, dim);
         Menu_SetText(*((Ls2C_ **)(&D_800F5F40)), 1, tCur, 0xCC, 0x181, 0, 0, 1, 1, 255, 255, 255);
@@ -4485,19 +4485,19 @@ void Garage_SetupTexts(void) {
     if (ok == 0) {
         tPrev = D_80141264;
     } else {
-        tPrev = D_800FA180[prev];
+        tPrev = gCarDisplayNames[prev];
     }
     ok = Car_IsUnlocked(cur, gProfileP2);
     if (ok == 0) {
         tCur = D_80141264;
     } else {
-        tCur = D_800FA180[cur];
+        tCur = gCarDisplayNames[cur];
     }
     ok = Car_IsUnlocked(next, gProfileP2);
     if (ok == 0) {
         tNext = D_80141264;
     } else {
-        tNext = D_800FA180[next];
+        tNext = gCarDisplayNames[next];
     }
     Menu_SetText(*((Ls2C_ **)(&D_800F5F44)), 0, tPrev, 0x1BC, 0x168, 0, 0, 1, 1, dim, dim, dim);
     Menu_SetText(*((Ls2C_ **)(&D_800F5F44)), 1, tCur, 0x1BC, 0x181, 0, 0, 1, 1, 255, 255, 255);
@@ -6870,7 +6870,7 @@ void Unlocks_ShowNext(void) {
         Unlocks_ShowCar(D_80124CFD);
         Menu_SetText(gMenuObjs[32], 0, (s32 *)gProfileP1->name, 0x140, 0x12C, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
         Menu_SetText(gMenuObjs[32], 1, (s32 *)D_8014149C, 0x140, 0x154, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
-        Menu_SetText(gMenuObjs[32], 2, (s32 *)D_800FA180[D_80124CFD], 0x140, 0x17C, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
+        Menu_SetText(gMenuObjs[32], 2, (s32 *)gCarDisplayNames[D_80124CFD], 0x140, 0x17C, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
         Fsm_Trigger(&gMenuFsm, 0x86);
     } else if (D_80124CF4 != 0) {
         D_80124CFE = Bits_PopLowest((u32 *)&D_80124CF4);
@@ -6888,7 +6888,7 @@ void Unlocks_ShowNext(void) {
         Unlocks_ShowCar(D_80124CFF);
         Menu_SetText(gMenuObjs[32], 0, (s32 *)gProfileP2->name, 0x140, 0x12C, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
         Menu_SetText(gMenuObjs[32], 1, (s32 *)D_8014149C, 0x140, 0x154, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
-        Menu_SetText(gMenuObjs[32], 2, (s32 *)D_800FA180[D_80124CFF], 0x140, 0x17C, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
+        Menu_SetText(gMenuObjs[32], 2, (s32 *)gCarDisplayNames[D_80124CFF], 0x140, 0x17C, 0, 2, 1, 1, 0xFF, 0xFF, 0xFF);
         Fsm_Trigger(&gMenuFsm, 0x86);
     } else if (D_80124CF8 != 0) {
         D_80124D00 = Bits_PopLowest((u32 *)&D_80124CF8);
@@ -7193,8 +7193,8 @@ void Demo_RunRace(void) {
 
 
 void Race_CopyPlayerNames(void) {
-    strcpy(&D_80138D20, gProfileP1->name);
-    strcpy(&D_801345B8, gProfileP2->name);
+    strcpy(&gPlayer1Name, gProfileP1->name);
+    strcpy(&gPlayer2Name, gProfileP2->name);
 }
 
 s32 Cheat_GetColorShiftFlag(u32 arg0) {
