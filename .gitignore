@@ -31,6 +31,7 @@ tools/*
 !tools/check_no_asm.py
 !tools/prune_undefined_syms.py
 !tools/check_shiftability.py
+!tools/legibility_report.py
 !tools/match/
 tools/match/*
 !tools/match/verify_funcs.py

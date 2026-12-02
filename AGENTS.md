@@ -24,7 +24,8 @@ history: its patterns live in `tools/match/PATTERNS.md` and `MATCH_LOG.md`.
 - No `func_80xxxxxx`, no `unkXXX` fields in the shared structs, no `src/unit_*.c` file names.
 - `D_80xxxxxx` only for data whose use is unclear, each with a comment saying what is known.
 - Every `TODO(match-debt)` reviewed: simplified, or kept with a one-line reason.
-- Comments in English (existing Spanish text may stay where it documents history).
+- Everything in English: comments, docs, logs and commit messages. Only the translated
+  READMEs (`README.es.md`, `README.pt-BR.md`) stay in their languages.
 - Optional last task: absolute zero (every symbol and field named or explicitly defined).
 
 ## Session protocol (one task per session; `/clear` between tasks)
@@ -37,7 +38,7 @@ Trigger: "continúa el cierre de HWTR" (or similar).
    down in that task's line instead of doing it.
 3. **End:** run the verification below and `python3 tools/legibility_report.py` (from L0
    on), write the `SESSION.md` entry, tick the task with the date, summarize in a few lines,
-   run `say "listo"`, and wait for the user's `make clean && make` before committing.
+   run `make clean && make` (SHA-1 OK), commit, and run `say "listo"`.
 4. **Too big:** if a task does not fit in one session, split it here (`L4a`, `L4b`…), finish
    a coherent part, and leave the tree building and verified.
 
@@ -50,7 +51,7 @@ struct members can change GCC's aliasing (`MEM_IN_STRUCT`): test a struct change
 Each task proposes the final file name in the table below; R1 applies all renames at once.
 
 - [x] **C0** Commit the shiftability work and the new rules (user: `make clean && make`). (2026-12-01)
-- [ ] **L0** `tools/legibility_report.py`: counts per file of `D_`, `func_`, `unk`,
+- [x] **L0** (2026-12-01) `tools/legibility_report.py`: counts per file of `D_`, `func_`, `unk`,
       `TODO(match-debt)`, `TODO`, Spanish comments; tracked as a verification tool.
 - [ ] **K1** libc batch 1 (`srand`, `rand`, `tolower`, `toupper`, `strlwr`, `ldiv`,
       `strcasecmp`, `memset`, `strcat`, `strcpy`, `strcmp`): compare with ultralib first.
@@ -82,10 +83,11 @@ Each task proposes the final file name in the table below; R1 applies all rename
 - [ ] **L13** System files: `anim_track.c`, `debug_text.c`, `file_table.c`, `font.c`,
       `game_config.c`, `game_init.c`, `heap.c`, `lz.c`, `memory.c`, `sys_table.c`.
 - [ ] **R1** Apply the module renames (`hotwheelsturbo.yaml`, `Makefile`, `objdiff.json`,
-      `asm/data` names; scratch copy first; user runs `make clean`).
+      `asm/data` names; scratch copy first, then `make clean && make`).
 - [ ] **F1** Global pass: shared types consolidated in `include/`, `legibility_report.py`
       meets the definition of done, `D_` left listed with reasons.
-- [ ] **F2** Docs: READMEs (en/es/pt-BR), `METRICS.md`, final `SESSION.md` summary; tag
+- [ ] **F2** Docs: READMEs (en/es/pt-BR), `METRICS.md`, final `SESSION.md` summary; Spanish
+      history in `SESSION.md`, `MATCH_LOG.md`, other docs and tool messages translated to English; tag
       `legacy-1.0`.
 - [ ] **F3** (optional) Absolute zero.
 
@@ -106,16 +108,18 @@ python3 tools/match/verify_funcs.py
 python3 tools/check_no_asm.py
 python3 tools/check_shiftability.py --fail-on medium
 python3 tools/objdiff_report.py              # never below the previous percentage
+python3 tools/legibility_report.py --nonzero  # counts left per file (from L0 on)
 ```
 
 After changing `symbol_addrs.txt` or `hotwheelsturbo.yaml`: try `make split` in a scratch
 copy first, then run `rm -rf asm/nonmatchings asm/data && make split` in the tree.
 
-Only the user runs `make clean`.
+Before each commit the agent runs `make clean && make` itself (approved by the user on
+2026-12-01); the commit needs no further confirmation.
 
 ## Commits
 
-- One commit per finished task, after the user's `make clean && make`.
+- One commit per finished task, after `make clean && make` passes.
 - English messages; trailer `Co-Authored-By: Claude <noreply@anthropic.com>`; author
   Orymizak.
 - Stage files by name. Never commit `tools/` except the build and verification scripts

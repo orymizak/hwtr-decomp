@@ -1,5 +1,12 @@
 # Sesión de Decompilación HWTR
 
+## Session 83 (2026-12-01): L0, legibility report (ROM unchanged, **98.35 % objdiff**)
+- **C0:** committed as `469bd32` after the user's `make clean && make`.
+- **Tool:** new `tools/legibility_report.py` (tracked in `.gitignore`, added to the verification block in `AGENTS.md`). Per file in `src/` and `include/`: distinct `D_`, `func_` and `unk` names in code (comments and strings ignored), `TODO(match-debt)`, other `TODO`s and Spanish comments (heuristic: accents or 3+ Spanish words). Options `--sort`, `--nonzero`, `--json`, `--check` (fails while any `func_`, `src/unit_*.c` or `unk` in `include/` remains).
+- **Baseline:** 234 files; 931 `D_`, 15 `func_`, 228 `unk`, 52 `TODO(match-debt)`, 88 other `TODO`, 9 Spanish comments (`unit_0B140`, `unit_1CC80`, `anim_track`, `game_config`); 206 files still `src/unit_*.c`; 35 `unk` in `include/` (33 in `car.h`). Counts are distinct names per file (e.g. `unit_6E610` has 100 distinct `unk` over ~600 uses).
+- **Rules (user, 2026-12-01):** everything in English (only the translated READMEs stay in Spanish/Portuguese; history translated in F2); the agent runs `make clean && make` and commits without asking.
+- **Verification:** `make clean && make` (SHA-1 OK), `verify_funcs.py` (1,817 fn / 499,912 B), `check_no_asm.py`, `check_shiftability.py --fail-on medium`, `objdiff_report.py` (98.35 %).
+
 ## Session 82 (2026-12-01): closing stage starts, shiftability fixed (ROM unchanged, **98.35 % objdiff**)
 - **Tag:** `v1.0-game-100pct` on `b37050b` (game, audio and system 100 %).
 - **Rules:** `AGENTS.md` rewritten for the closing stage (approved by the user): ROM never changes on `main`, no new fixed addresses, libc in scope, libultra frozen, non-matching branches only after `v1.1-clean-legacy`, one agent.
