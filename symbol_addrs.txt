@@ -180,6 +180,7 @@ sprintf = 0x800DDE60; // type:func
 osSyncPrintf = 0x800DDEF0; // type:func
 _Printf = 0x800E41E0; // type:func
 memset = 0x800E6B50; // type:func
+setmem = 0x800E6BF0; // type:func
 rand = 0x800E6C20; // type:func
 srand = 0x800E6C54; // type:func
 strcat = 0x800E70D0; // type:func
@@ -190,6 +191,7 @@ strlwr = 0x800E73F0; // type:func
 tolower = 0x800E7450; // type:func
 toupper = 0x800E7480; // type:func
 __muldi3 = 0x800E74B4; // type:func
+__divdi3 = 0x800E76B0; // type:func
 __udivdi3 = 0x800E7820; // type:func
 
 // libultra: datos

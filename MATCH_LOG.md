@@ -1301,3 +1301,9 @@ Nota de entorno: `rea` no está disponible en `PATH` en esta sesión (análisis 
 - **Bytes recuperados:** +1,304 B oficiales.
 
 **Session 81 result:** 1 exact match (`Password_Decode` **+1,304 B**, unidad `unit_50510` 100 % completa); **objdiff 98.35 % (543,616 / 552,756 B, 1,852 / 1,910 functions, 195 / 221 complete units)**. **100.00 % de las funciones del juego (`1373/1373`), audio (`188/188`) y sistema (`87/87`) completadas** (solo restan rutinas ASM puras de libultra/libc fuera de alcance). Verificación final (`make`, SHA-1 `94913a07e49005ffd43dfdfa16ff5862bdb93748`, `verify_funcs.py`, `check_no_asm.py`, `objdiff_report.py`, `progress.py --readme`) OK. Borradores en `.scratch/s81/`.
+
+## libc batch 1 (session 84, 2026-12-01): 13 exact matches, +1,712 B
+- **`ldiv`, `lldiv`** (`src/libc/ldiv.c`, 0x1C0 B with padding): ultralib `src/libc/ldiv.c` unchanged, `-O2` (`-O1` does not match).
+- **KMC libc, `-O1`:** `memset` + `setmem` (`src/libc/memset.c`), `rand` + `srand` (`src/libc/rand.c`; at `-O2` the scheduler moves the seed store after the return value, 12/16 words), `strcat`, `strcmp`, `strcpy`, `strcasecmp`, `strlwr`, `tolower`, `toupper` (one file each).
+- **Shapes that mattered:** `strcmp` reuses the difference variable `d` as the byte mask and tests the low byte as `w1 << 24`; byte loops are `for (;;) { ...; if (d != 0 || c == 0) return d; }`. `strcat` uses two `for` loops (alignment, then word scan) and `goto copy`. `strlwr` needs a `char c` local (`lbu` + `sll`/`sra`).
+

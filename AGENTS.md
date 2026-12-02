@@ -53,10 +53,14 @@ Each task proposes the final file name in the table below; R1 applies all rename
 - [x] **C0** Commit the shiftability work and the new rules (user: `make clean && make`). (2026-12-01)
 - [x] **L0** (2026-12-01) `tools/legibility_report.py`: counts per file of `D_`, `func_`, `unk`,
       `TODO(match-debt)`, `TODO`, Spanish comments; tracked as a verification tool.
-- [ ] **K1** libc batch 1 (`srand`, `rand`, `tolower`, `toupper`, `strlwr`, `ldiv`,
+- [x] **K1** (2026-12-01) libc batch 1 (`srand`, `rand`, `tolower`, `toupper`, `strlwr`, `ldiv`,
       `strcasecmp`, `memset`, `strcat`, `strcpy`, `strcmp`): compare with ultralib first.
-- [ ] **K2** libc batch 2 (`lldiv`, `sin`, `cos`, `tan`, `__sincos`, `__muldi3`,
-      `__udivdi3`, `__umoddi3`, `func_800E6BF0`, `func_800E74E8`…`func_800E79A0`).
+      Done in `src/libc/`, one file per object; also `lldiv` (same object as `ldiv`) and
+      `setmem` (was `func_800E6BF0`, same object as `memset`). KMC libc builds with `-O1`.
+- [ ] **K2** libc batch 2 (`asm/libc/math.s`: `sin`, `cos`, `tan`, `__sincos`;
+      `asm/libc/ll.s`: `__muldi3`, `__divdi3` (was `func_800E76B0`), `__udivdi3`, `__umoddi3`,
+      `func_800E74E8`, `func_800E75E4`, `func_800E7880`, `func_800E79A0`). Try `-O1` first.
+      Name the libc data: `D_800FCA20` (ctype table) and `D_801345A0` (rand seed).
 - [ ] **U1** libultra: identify `func_800E2D40`…`func_800E2D90`; replace the 32
       `INCLUDE_ASM` functions with ultralib's original `.s` files; objdiff counts them.
 - [ ] **U2** Library names: the 123 `D_`, 22 `unk` and 6 `func_` left in `src/unit_7*`–`8*`

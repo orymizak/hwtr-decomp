@@ -48,19 +48,22 @@ def main():
     for addr, obj in text_objects():
         zone = next(z for z, lo, hi in ZONES if lo <= addr < hi)
         stem = Path(obj).stem
+        # Path below src/ without the extension, e.g. "unit_01050" or "libc/strcmp".
+        rel = Path(obj).relative_to("build/src").with_suffix("").as_posix() if obj.startswith("build/src/") else stem
         target = Path("build/expected") / Path(obj).relative_to("build")
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(obj, target)
-        unit = {"name": f"{zone}/{stem}", "target_path": str(target), "metadata": {"progress_categories": [zone]}}
+        name = rel if rel.startswith(zone + "/") else f"{zone}/{rel}"
+        unit = {"name": name, "target_path": str(target), "metadata": {"progress_categories": [zone]}}
         if obj.startswith("build/src/"):
             base = Path("build/base") / Path(obj).relative_to("build")
             base.parent.mkdir(parents=True, exist_ok=True)
-            code, err = cc.compile_c(opt(stem), f"src/{stem}.c", base, db)
+            code, err = cc.compile_c(opt(rel), f"src/{rel}.c", base, db)
             if code:
-                sys.exit(f"src/{stem}.c: {err[:400]}")
+                sys.exit(f"src/{rel}.c: {err[:400]}")
             unit["base_path"] = str(base)
-            unit["metadata"]["source_path"] = f"src/{stem}.c"
-            unit["metadata"]["complete"] = "INCLUDE_ASM(" not in Path(f"src/{stem}.c").read_text()
+            unit["metadata"]["source_path"] = f"src/{rel}.c"
+            unit["metadata"]["complete"] = "INCLUDE_ASM(" not in Path(f"src/{rel}.c").read_text()
         else:
             # Segment kept as handwritten assembly: counted, never matched.
             unit["metadata"]["source_path"] = obj.replace("build/", "", 1).replace(".o", ".s")

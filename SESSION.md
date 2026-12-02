@@ -1,5 +1,12 @@
 # Sesión de Decompilación HWTR
 
+## Session 84 (2026-12-01): K1, libc batch 1 in C (ROM unchanged, **98.64 % objdiff**)
+- **Layout:** the `libc` asm segment split into one segment per object: `src/libc/{ldiv,memset,rand,strcat,strcmp,strcpy,strcasecmp,strlwr,tolower,toupper}.c`, with `asm/libc/math.s` (`__sincos`, `sin`, `cos`, `tan`) and `asm/libc/ll.s` (64-bit helpers) left for K2. Tested with `make split` + `make` in a scratch copy first.
+- **Matches (13 functions, +1,712 B):** `ldiv`/`lldiv` are ultralib's `src/libc/ldiv.c` verbatim (`-O2`). The rest is KMC libc built with `-O1` (`rand` only matches at `-O1`: the seed store comes before the return value): `memset` + `setmem` (`func_800E6BF0`, named from KMC's `<memory.h>`), `rand`/`srand`, word-at-a-time `strcat`/`strcmp`/`strcpy`, `strcasecmp`, `strlwr`, `tolower`, `toupper` (table `D_800FCA20`: 0x02 upper, 0x04 lower).
+- **Symbols:** `setmem` (0x800E6BF0) and `__divdi3` (0x800E76B0, called by `lldiv`) added to `symbol_addrs.txt`.
+- **Tools:** `verify_funcs.py` scans `src/` recursively; `objdiff_report.py` handles subfolders of `src/` (unit names such as `libc/strcmp`).
+- **Verification:** `make clean && make` (SHA-1 OK), `verify_funcs.py` (1,830 fn / 501,624 B), `check_no_asm.py`, `check_shiftability.py --fail-on medium`, `objdiff_report.py` (**98.64 %**, 545,252 / 552,760 B, 1,865 / 1,911 fn, 205 / 232 complete units), `progress.py --readme` (libc 13/26).
+
 ## Session 83 (2026-12-01): L0, legibility report (ROM unchanged, **98.35 % objdiff**)
 - **C0:** committed as `469bd32` after the user's `make clean && make`.
 - **Tool:** new `tools/legibility_report.py` (tracked in `.gitignore`, added to the verification block in `AGENTS.md`). Per file in `src/` and `include/`: distinct `D_`, `func_` and `unk` names in code (comments and strings ignored), `TODO(match-debt)`, other `TODO`s and Spanish comments (heuristic: accents or 3+ Spanish words). Options `--sort`, `--nonzero`, `--json`, `--check` (fails while any `func_`, `src/unit_*.c` or `unk` in `include/` remains).

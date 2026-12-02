@@ -2643,13 +2643,143 @@
       "base_path": "build/base/src/unit_87570.o"
     },
     {
-      "name": "libc/libc",
-      "target_path": "build/expected/asm/libc.o",
+      "name": "libc/ldiv",
+      "target_path": "build/expected/src/libc/ldiv.o",
       "metadata": {
         "progress_categories": [
           "libc"
         ],
-        "source_path": "asm/libc.s"
+        "source_path": "src/libc/ldiv.c",
+        "complete": true
+      },
+      "base_path": "build/base/src/libc/ldiv.o"
+    },
+    {
+      "name": "libc/memset",
+      "target_path": "build/expected/src/libc/memset.o",
+      "metadata": {
+        "progress_categories": [
+          "libc"
+        ],
+        "source_path": "src/libc/memset.c",
+        "complete": true
+      },
+      "base_path": "build/base/src/libc/memset.o"
+    },
+    {
+      "name": "libc/rand",
+      "target_path": "build/expected/src/libc/rand.o",
+      "metadata": {
+        "progress_categories": [
+          "libc"
+        ],
+        "source_path": "src/libc/rand.c",
+        "complete": true
+      },
+      "base_path": "build/base/src/libc/rand.o"
+    },
+    {
+      "name": "libc/math",
+      "target_path": "build/expected/asm/libc/math.o",
+      "metadata": {
+        "progress_categories": [
+          "libc"
+        ],
+        "source_path": "asm/libc/math.s"
+      }
+    },
+    {
+      "name": "libc/strcat",
+      "target_path": "build/expected/src/libc/strcat.o",
+      "metadata": {
+        "progress_categories": [
+          "libc"
+        ],
+        "source_path": "src/libc/strcat.c",
+        "complete": true
+      },
+      "base_path": "build/base/src/libc/strcat.o"
+    },
+    {
+      "name": "libc/strcmp",
+      "target_path": "build/expected/src/libc/strcmp.o",
+      "metadata": {
+        "progress_categories": [
+          "libc"
+        ],
+        "source_path": "src/libc/strcmp.c",
+        "complete": true
+      },
+      "base_path": "build/base/src/libc/strcmp.o"
+    },
+    {
+      "name": "libc/strcpy",
+      "target_path": "build/expected/src/libc/strcpy.o",
+      "metadata": {
+        "progress_categories": [
+          "libc"
+        ],
+        "source_path": "src/libc/strcpy.c",
+        "complete": true
+      },
+      "base_path": "build/base/src/libc/strcpy.o"
+    },
+    {
+      "name": "libc/strcasecmp",
+      "target_path": "build/expected/src/libc/strcasecmp.o",
+      "metadata": {
+        "progress_categories": [
+          "libc"
+        ],
+        "source_path": "src/libc/strcasecmp.c",
+        "complete": true
+      },
+      "base_path": "build/base/src/libc/strcasecmp.o"
+    },
+    {
+      "name": "libc/strlwr",
+      "target_path": "build/expected/src/libc/strlwr.o",
+      "metadata": {
+        "progress_categories": [
+          "libc"
+        ],
+        "source_path": "src/libc/strlwr.c",
+        "complete": true
+      },
+      "base_path": "build/base/src/libc/strlwr.o"
+    },
+    {
+      "name": "libc/tolower",
+      "target_path": "build/expected/src/libc/tolower.o",
+      "metadata": {
+        "progress_categories": [
+          "libc"
+        ],
+        "source_path": "src/libc/tolower.c",
+        "complete": true
+      },
+      "base_path": "build/base/src/libc/tolower.o"
+    },
+    {
+      "name": "libc/toupper",
+      "target_path": "build/expected/src/libc/toupper.o",
+      "metadata": {
+        "progress_categories": [
+          "libc"
+        ],
+        "source_path": "src/libc/toupper.c",
+        "complete": true
+      },
+      "base_path": "build/base/src/libc/toupper.o"
+    },
+    {
+      "name": "libc/ll",
+      "target_path": "build/expected/asm/libc/ll.o",
+      "metadata": {
+        "progress_categories": [
+          "libc"
+        ],
+        "source_path": "asm/libc/ll.s"
       }
     }
   ],

@@ -14,7 +14,7 @@ R = lambda v: v - 0x80060400 + 0x1000
 
 def c_functions():
     names = set()
-    for path in glob.glob("src/*.c"):
+    for path in glob.glob("src/**/*.c", recursive=True):
         text = re.sub(r"/\*.*?\*/", "", Path(path).read_text(), flags=re.S)
         names.update(re.findall(r"^[\w* ]*?\b(\w+)\([^;{\n]*\) \{$", text, re.M))
     return names
