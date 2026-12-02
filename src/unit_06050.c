@@ -108,7 +108,6 @@ typedef struct {
 } ModelSlotState_;
 extern ModelSlotState_ D_80138190;
 extern s32 D_80138A90[];
-extern u8 gColorShift;
 void ParticlePool_Push(void *, Pt94_ *);
 extern Fade65_ D_80138A78;
 extern u8 D_80138AAC;
@@ -160,18 +159,11 @@ typedef struct {
 } ModelAll_;
 extern ModelAll_ gModels;
 s32 Model_Draw(u8);
-/* Camera block from screen.c: view matrix followed by draw state; 0x4C is passed to ModelData_Draw. */
-typedef struct {
-    Mtx34f view;
-    u8 pad30[0x1C];
-    s32 f4C;
-} CameraState_;
-extern CameraState_ D_800F2138;
-s32 Gfx_SetLookAt(CameraState_ *);
+s32 Gfx_SetLookAt(Mtx34f *);
 
 extern u8 D_80138AAD;
-extern u8 D_80138AAE;
-extern u8 D_80138AAF;
+extern u8 gFlatTexturesMode;
+extern u8 gTranslucentWorldMode;
 extern u8 D_80138AB0;
 extern u8 D_80138AB1;
 extern f32 D_80138AB4;
@@ -193,8 +185,8 @@ s32 World_Init(void) {
         Model_ResetSlot(i);
     }
     D_80138AAD = 0;
-    D_80138AAE = 0;
-    D_80138AAF = 0;
+    gFlatTexturesMode = 0;
+    gTranslucentWorldMode = 0;
     D_80138AB0 = 0;
     D_80138AB1 = 0;
     D_80138AB4 = 2.0f;
@@ -309,7 +301,7 @@ void Track_LoadSky(char *name, u8 variant) {
         g = (f64)(s32)((cc >> 3) & 0xF8);
         b = (f64)((c << 2) & 0xF8);
     }
-    Screen_SetClearColor(r >> gColorShift, g >> gColorShift, b >> gColorShift);
+    Screen_SetClearColor(r >> gScreen.colorShift, g >> gScreen.colorShift, b >> gScreen.colorShift);
     EnvMap_Apply(*wp);
 }
 
@@ -424,7 +416,7 @@ void SceneNode_Draw(void *, Mtx34f *, s32, s32);
 void Clouds_Draw(Mtx34f *, Vec3f *);
 u8 Model_GetVariant(s32);
 void Gfx_SetAllLightColors(u8, u8, u8);
-void ModelData_Draw(Model_ *, CameraState_ *, s32, u8, u8, u8, u8);
+void ModelData_Draw(Model_ *, Mtx34f *, s32, u8, u8, u8, u8);
 void Explosions_Draw(Mtx34f *, s32);
 void Particles_Draw(void *, Mtx34f *);
 void SortQueue_Flush(void);
@@ -500,7 +492,7 @@ s32 World_Draw(Vec3f *eye, Vec3f *a, Vec3f *b, Vec3f *c) {
     out.m[0][3] += out.m[0][0] * -eye->x + out.m[0][1] * -eye->y + out.m[0][2] * -eye->z;
     out.m[1][3] += out.m[1][0] * -eye->x + out.m[1][1] * -eye->y + out.m[1][2] * -eye->z;
     out.m[2][3] += out.m[2][0] * -eye->x + out.m[2][1] * -eye->y + out.m[2][2] * -eye->z;
-    Gfx_SetLookAt((CameraState_ *)&out);
+    Gfx_SetLookAt(&out);
     Gfx_SetPerspective(0);
     if (gTrackSky != NULL) {
         r.m[0][0] = out.m[0][0];
@@ -518,7 +510,7 @@ s32 World_Draw(Vec3f *eye, Vec3f *a, Vec3f *b, Vec3f *c) {
         r.m[0][3] = zero;
         r.m[1][3] = zero;
         r.m[2][3] = zero;
-        SceneNode_Draw(((Scn5_ *)gTrackSky)->items, &r, D_800F2138.f4C, ((Scn5_ *)gTrackSky)->p34);
+        SceneNode_Draw(((Scn5_ *)gTrackSky)->items, &r, gScreen.frameCount, ((Scn5_ *)gTrackSky)->p34);
         Clouds_Draw(&out, eye);
     }
     Gfx_SetPerspective(1);
@@ -530,13 +522,13 @@ s32 World_Draw(Vec3f *eye, Vec3f *a, Vec3f *b, Vec3f *c) {
                 col >>= 4;
             }
             Gfx_SetAllLightColors(col, col, col);
-            gx = D_800F2138.f4C;
-            ModelData_Draw((Model_ *)*(((G5_ *)&gModels)->ids + i), (CameraState_ *)&out, gx, D_80138150[i], D_80138156[i], *(((G5_ *)&gModels)->mode + i), flag);
+            gx = gScreen.frameCount;
+            ModelData_Draw((Model_ *)*(((G5_ *)&gModels)->ids + i), &out, gx, D_80138150[i], D_80138156[i], *(((G5_ *)&gModels)->mode + i), flag);
         }
     }
     Gfx_SetAllLightColors(100, 100, 100);
     for (i = 0; i < ((Scn5_ *)gTrackWorld)->n; i++) {
-        SceneNode_Draw(((Scn5_ *)gTrackWorld)->items + i * 0x54, &out, D_800F2138.f4C, ((Scn5_ *)gTrackWorld)->p34);
+        SceneNode_Draw(((Scn5_ *)gTrackWorld)->items + i * 0x54, &out, gScreen.frameCount, ((Scn5_ *)gTrackWorld)->p34);
     }
     for (i = 0; i < 6; i++) {
         if (Model_GetVariant(*(((G5_ *)&gModels)->ids + i)) != 0xFF) {
@@ -545,8 +537,8 @@ s32 World_Draw(Vec3f *eye, Vec3f *a, Vec3f *b, Vec3f *c) {
                 col >>= 4;
             }
             Gfx_SetAllLightColors(col, col, col);
-            gx = D_800F2138.f4C;
-            ModelData_Draw((Model_ *)*(((G5_ *)&gModels)->ids + i), (CameraState_ *)&out, gx, D_80138150[i], D_80138156[i], *(((G5_ *)&gModels)->mode + i), flag);
+            gx = gScreen.frameCount;
+            ModelData_Draw((Model_ *)*(((G5_ *)&gModels)->ids + i), &out, gx, D_80138150[i], D_80138156[i], *(((G5_ *)&gModels)->mode + i), flag);
         }
     }
     Gfx_SetAllLightColors(100, 100, 100);
@@ -556,7 +548,7 @@ s32 World_Draw(Vec3f *eye, Vec3f *a, Vec3f *b, Vec3f *c) {
     Particles_Draw(&D_80145488, &out);
     SortQueue_Flush();
     scn = (void **)&gTrackWorld;
-    gp = &D_800F2138.f4C;
+    gp = &gScreen.frameCount;
     WorldData_TrimMaterialCache(*scn, *gp);
     WorldData_TrimNodeCache(*scn, *gp);
     return 0;
@@ -772,7 +764,7 @@ s32 Model_Unload(u8 id) {
 }
 
 void Model_DrawWithLookAt(s32 arg0) {
-    Gfx_SetLookAt(&D_800F2138);
+    Gfx_SetLookAt(&gScreen.viewMtx);
     Model_Draw(arg0 & 0xFF);
 }
 
@@ -807,7 +799,7 @@ void World_SetupLod(s32 a, s32 b) {
 
 void Light_Reset(void);
 void Gfx_UpdateLights(void);
-void ModelData_Draw(Model_ *, CameraState_ *, s32, u8, u8, u8, u8);
+void ModelData_Draw(Model_ *, Mtx34f *, s32, u8, u8, u8, u8);
 
 s32 Model_Draw(u8 idx) {
     if (gModels.models[idx] != NULL) {
@@ -815,7 +807,7 @@ s32 Model_Draw(u8 idx) {
         Gfx_UpdateLights();
         GFX_RESERVE(1);
         gDPSetTexturePersp(gDisplayListHead++, G_TP_PERSP);
-        ModelData_Draw(gModels.models[idx], &D_800F2138, D_800F2138.f4C, D_80138150[idx], D_80138156[idx], 0, 0);
+        ModelData_Draw(gModels.models[idx], &gScreen.viewMtx, gScreen.frameCount, D_80138150[idx], D_80138156[idx], 0, 0);
     }
     return 0;
 }
@@ -1465,9 +1457,9 @@ void Fx_SpawnPaintChips(u8 **car, f32 speed, Vec3f pos, Vec3f vel) {
     pt.s6C = 0xFF00;
     pt.s6E = 0;
     r = (rand() % 21) / 100.0;
-    pt.c[2] = (u8)((0.8 - r) * o->c[2]) >> gColorShift;
-    pt.c[1] = (u8)((0.8 - r) * o->c[1]) >> gColorShift;
-    pt.c[0] = (u8)((0.8 - r) * o->c[0]) >> gColorShift;
+    pt.c[2] = (u8)((0.8 - r) * o->c[2]) >> gScreen.colorShift;
+    pt.c[1] = (u8)((0.8 - r) * o->c[1]) >> gScreen.colorShift;
+    pt.c[0] = (u8)((0.8 - r) * o->c[0]) >> gScreen.colorShift;
     if (D_80138190.wrecked[**(u8 **)(*car + 0x64)] == 1) {
         pt.c[0] >>= 4;
         pt.c[2] >>= 4;

@@ -230,7 +230,7 @@ void Explosion_Update(Explosion *p, s32 dt) {
     }
 }
 
-extern void *D_801380C8[];
+extern void *gParticleTextures[];
 extern u8 D_800F2418[];
 extern u8 D_800F0550[];
 s32 Mtx_New(Mtx34f *);
@@ -262,7 +262,7 @@ s32 Explosion_Draw(s32 *ep, s32 cam, s32 pass) {
     }
     if (e->ring.mode != 2 && e->timer > 600) {
         GFX_RESERVE(13);
-        gDisplayListHead = Gfx_LoadTexture(gDisplayListHead, D_801380C8[e->ring.p238]);
+        gDisplayListHead = Gfx_LoadTexture(gDisplayListHead, gParticleTextures[e->ring.p238]);
         Mtx34_Mul(cam, &e->ring.m, &m);
         if ((fabsf(m.m[0][3]) < 32767.0f) & (fabsf(m.m[1][3]) < 32767.0f) & (fabsf(m.m[2][3]) < 32767.0f)) {
             mtx = Mtx_New(&m);

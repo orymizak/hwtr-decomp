@@ -132,8 +132,20 @@ Each task proposes the final file name in the table below; R1 applies all rename
       `Hud_DrawTurbos` to clean struct reads for `base`/`gained` while keeping the 3 `-1`
       pointer-diff dead slots, plus the verified `Hud_DrawSlideFromLeft`/`Right` and
       `Font_GetKerning(0, *c++, *c)` reasons).
-- [ ] **L6** Graphics core: `unit_103B0`, `unit_13490`, `unit_19D40`, `screen.c`,
-      `gfx_pools.c`, `util.c`.
+- [x] **L6** (2026-12-02) Graphics core: `unit_103B0`, `unit_13490`, `unit_19D40`, `screen.c`,
+      `gfx_pools.c`, `util.c`, `include/gfx.h`. 124 `D_` (113 in L6, 11 propagated), 2 `unk`
+      (`GfxPool.pad31C`, `Texture.pad03`) and 2 `TODO(match-debt)` (`Screen_EndFrame`,
+      `Mesh_ApplyPointLights`) eliminated (0 `D_`/`func_`/`unk` left across L6 files and
+      `include/gfx.h`); unified `ScreenState gScreen` (`0x800F20F4`, size `0x94`, collapsing 27
+      screen/camera/frustum/stats labels and 7 local wrapper structs), `Lights7 gLights`
+      (`0x800F1DE0`, size `0x78`), `osViModeTable` (`0x1180`, collapsing `D_800FB6F0`/`920`/`9C0`
+      into `osViModeTable[gViModeIndex + OS_VI_NTSC_*]`), `gGfxPools`/`gVtxPools`/`gMtxPools`,
+      `gGfxTasks`, `gPointLights`, `gWorldSlots`, `gPakNoteStates` (`OSPfsState[16]`),
+      `gParticleTextures` (`0x7C`), and `gGfxInitDLPhys`/`gModelBoostDLPhys`/`gModelShadowDLPhys`/
+      `gVtxSegment`; decoded all N64 Controller Pak strings and replaced expanded GBI macros in
+      `ModelData_Load` with standard `gDP*`/`gSP*` calls. Preserved all 5 user
+      `TODO (Clean version)` comments in `screen.c` (3) and `gfx_pools.c` (2); verified the 3
+      remaining `TODO(match-debt)` items in `unit_13490.c` (2) and `unit_19D40.c` (1).
 - [ ] **L7** Models and effects: `unit_06050`, `unit_0D1F0`, `unit_1CC80`, `unit_20830`,
       `unit_21150` (Bld; adopt `AiPath` from `include/ai.h` in `Bld_InitRacer`/`Bld_StepRacer`).
 - [ ] **L8** Sound driver: `unit_6E610` (692 `unk`).
@@ -157,10 +169,38 @@ Each task proposes the final file name in the table below; R1 applies all rename
       `legacy-1.0`.
 - [ ] **F3** (optional) Absolute zero.
 
+### After `legacy-1.0`
+
+- [ ] **T1** Refresh the local track editor (`tools/track_editor/`, not committed) from the
+      final decomp names. Fixed on 2026-12-02: room origins, curved-quad rooms, delta
+      waypoint drags, room flag labels 0x100/0x800, event deletion, WLD node matrices
+      (absolute, not composed with the parent: `SceneNode_Draw`), prop OBBs (stored vector is
+      the full size, node rotation; animated props and flag-1 sound markers follow their
+      path; event-started paths rest at key 0), 3D track sounds (props, events and markers use
+      `SndSrc_Play`'s per-track table, not `gSfxTable`); `verify_codecs.py` now
+      checks room containment and WLD node placement. Pending:
+      - `track_meta.py`: replace guessed names with names from the source (surface types:
+        the source only gives meaning to 3, 4 (car flags 0x2000/0x1000) and 6 (off-road
+        drag); track names; car flags set by room flags; link/event flags) and drop the
+        "verified from source" claims that are not; name the `SFX_TABLE` (car/menu) sounds and
+        `D_800EFD88.extra` (per-track 3D sounds) after L9.
+      - `bld_codec.py`: the op 0 `remDist` field is a time (×0.1 s, `Bld_StepRacer`), not a
+        distance; check `rightW`/`leftW` and the respawn record fields (L7, `AiPath`).
+      - `scn_codec.py`: "spawns" are camera points (`CamSpawnPoint`, `race_cam.c`); name the
+        event bytes after `seekKey` from L9 (`unit_69E80`, `TrackSfx_Trigger`).
+      - New rooms (`createScnRoomBox`): connect them with portals and split neighbours
+        (see `Coll_UpdateRooms`); until then the menu marks it as not working in-game.
+      - WLD additions (pickups, props, sounds, cameras) change the file size: test in an
+        emulator before removing the "experimental" marks; also check that nothing in the
+        kept prefix points into the rewritten tail (`WorldData_Relocate`).
+
 ### Module names (filled in by each L task, applied by R1)
 
 | Current | New |
 |---|---|
+| `src/unit_103B0.c` | `src/gfx.c` |
+| `src/unit_13490.c` | `src/scene.c` |
+| `src/unit_19D40.c` | `src/mesh.c` |
 | `src/unit_22440.c` | `src/ai.c` |
 | `src/unit_28C10.c` | `src/pickup.c` |
 | `src/unit_2C6A0.c` | `src/race.c` |

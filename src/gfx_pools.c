@@ -3,30 +3,9 @@
 #include "PR/os_convert.h"
 #include "include_asm.h"
 
-
-typedef struct {
-    /* 0x00 */ Vtx *ptr;
-    /* 0x04 */ Vtx *end;
-    /* 0x08 */ Vtx *chunks[0x20];
-    /* 0x88 */ u32 capacity;
-    /* 0x8C */ u32 chunkCount;
-} VtxPool; /* size = 0x90 */
-
-typedef struct {
-    /* 0x00 */ Mtx *ptr;
-    /* 0x04 */ Mtx *end;
-    /* 0x08 */ Mtx *chunks[0x20];
-    /* 0x88 */ u32 capacity;
-    /* 0x8C */ u32 chunkCount;
-} MtxPool; /* size = 0x90 */
-
-extern VtxPool gVtxPools[2];
-extern MtxPool gMtxPools[2];
-extern Gfx D_80134FD0[2][0x301];
-extern Vtx D_801347C0[2][0x40];
-extern Mtx D_801480A0[2][0x80];
-extern Vtx *gVtxHead;
-extern Mtx *gMtxHead;
+extern Gfx gGfxPoolBufs[2][0x301];
+extern Vtx gVtxPoolBufs[2][0x40];
+extern Mtx gMtxPoolBufs[2][0x80];
 
 void *Memory_Alloc(u32 size);
 void Memory_Free(void *ptr);
@@ -181,12 +160,12 @@ inline void MtxPool_Reset(MtxPool *pool) {
 }
 
 void GfxPools_Init(void) {
-    GfxPool_Init(&gGfxPools[0], 0x300, D_80134FD0[0]);
-    GfxPool_Init(&gGfxPools[1], 0x300, D_80134FD0[1]);
-    VtxPool_Init(&gVtxPools[0], 0x40, D_801347C0[0]);
-    VtxPool_Init(&gVtxPools[1], 0x40, D_801347C0[1]);
-    MtxPool_Init(&gMtxPools[0], 0x80, D_801480A0[0]);
-    MtxPool_Init(&gMtxPools[1], 0x80, D_801480A0[1]);
+    GfxPool_Init(&gGfxPools[0], 0x300, gGfxPoolBufs[0]);
+    GfxPool_Init(&gGfxPools[1], 0x300, gGfxPoolBufs[1]);
+    VtxPool_Init(&gVtxPools[0], 0x40, gVtxPoolBufs[0]);
+    VtxPool_Init(&gVtxPools[1], 0x40, gVtxPoolBufs[1]);
+    MtxPool_Init(&gMtxPools[0], 0x80, gMtxPoolBufs[0]);
+    MtxPool_Init(&gMtxPools[1], 0x80, gMtxPoolBufs[1]);
     gGfxPoolIndex = 0;
     gDisplayListHead = gGfxPools[0].ptr;
     gVtxHead = gVtxPools[0].ptr;

@@ -34,8 +34,8 @@ typedef struct { s32 w; u8 p4[0x10]; } E14s_;
 typedef struct { u32 f0; u8 p4[0x14]; u8 n18; u8 p19[3]; u32 f1C; u8 p20[0x10]; E14s_ e[1]; } Cfg9_;
 f32 Snd3D_GetDoppler(void *pos, void *vel);
 s32 Snd3D_GetPan(void *);
-extern u8 D_80138AAE;
-extern u8 D_80138AAF;
+extern u8 gFlatTexturesMode;
+extern u8 gTranslucentWorldMode;
 extern u8 D_80138AB1;
 void Video_EnterRaceMode(void);
 void Particles_Init(void);
@@ -410,14 +410,14 @@ u8 Game_StartRace(Cfg9_ *c) {
         }
     }
     if (c->f1C & 8) {
-        D_80138AAE = 1;
+        gFlatTexturesMode = 1;
     } else {
-        D_80138AAE = 0;
+        gFlatTexturesMode = 0;
     }
     if (c->f1C & 1) {
-        D_80138AAF = 1;
+        gTranslucentWorldMode = 1;
     } else {
-        D_80138AAF = 0;
+        gTranslucentWorldMode = 0;
     }
     if (c->f1C & 0x20) {
         D_80138AB1 = 1;

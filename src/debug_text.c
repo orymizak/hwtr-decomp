@@ -12,7 +12,7 @@ extern FontRange_ D_800F01D0[];
 #define SHADOW_OFFSET_PIXELS (SCREEN_WIDTH + 1) /* one pixel down and right */
 
 extern u16 *D_8014EB38;
-extern u16 *D_80138E38;
+extern u16 *gDebugTextCursor;
 
 void Debug_InitFont(u16 *buf) {
     u32 *rom = (u32 *)0xB0000B74;
@@ -104,12 +104,12 @@ inline void Debug_DrawChar(s32 c, u16 color, u16 shadow) {
     s32 bit;
 
     if (c == CHAR_SPACE) {
-        D_80138E38 += 5;
+        gDebugTextCursor += 5;
     } else {
         if ((u32)(c - CHAR_FIRST) >= CHAR_COUNT) {
             c = CHAR_UNKNOWN;
         }
-        pixel = D_80138E38;
+        pixel = gDebugTextCursor;
         glyph = D_8014EB38 + (c - CHAR_FIRST) * GLYPH_WIDTH;
         for (row = 0; row < GLYPH_WIDTH; row++) {
             for (bit = GLYPH_WIDTH - 1; bit >= 0; bit--) {
@@ -122,7 +122,7 @@ inline void Debug_DrawChar(s32 c, u16 color, u16 shadow) {
             pixel += SCREEN_WIDTH - GLYPH_WIDTH;
             glyph++;
         }
-        D_80138E38 += GLYPH_WIDTH;
+        gDebugTextCursor += GLYPH_WIDTH;
     }
 }
 

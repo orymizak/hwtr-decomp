@@ -1,4 +1,5 @@
 #include "common.h"
+#include "gfx.h"
 #include "include_asm.h"
 extern char D_800FF790[];
 
@@ -32,8 +33,6 @@ typedef struct {
 } FontTable;
 
 extern FontTable D_801415C0;
-extern u16 gScreenWidth;
-extern u16 gScreenHeight;
 
 void *Memory_Alloc(u32 size);
 void Memory_Free(void *ptr);
@@ -127,8 +126,8 @@ s32 Font_DrawCharScaled(u8 id, u8 c, f32 x, f32 y, f32 scale) {
         if (index != 0xFF) {
             glyph = font->glyphs[index];
             FONT_ASSERT(glyph != NULL);
-            x = (x - UI_CENTER) * gScreenWidth * UI_SCALE_X / UI_SIZE + gScreenWidth / 2;
-            y = (UI_CENTER - y) * gScreenHeight * UI_SCALE_Y / UI_SIZE + gScreenHeight / 2;
+            x = (x - UI_CENTER) * gScreen.width * UI_SCALE_X / UI_SIZE + gScreen.width / 2;
+            y = (UI_CENTER - y) * gScreen.height * UI_SCALE_Y / UI_SIZE + gScreen.height / 2;
             Draw2D_Begin();
             Image_DrawRGBA16Scaled(x, y, glyph->data, glyph->width, glyph->height, scale, scale);
         }

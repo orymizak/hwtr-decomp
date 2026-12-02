@@ -1,18 +1,11 @@
 #include "common.h"
 #include "ultra64.h"
+#include "gfx.h"
 #include "include_asm.h"
 
-typedef struct {
-    /* 0x00 */ u8 width;
-    /* 0x01 */ u8 height;
-    /* 0x02 */ u8 format;
-    /* 0x03 */ u8 unk03;
-    /* 0x04 */ void *data;
-} Texture; /* size = 0x8 */
-
-extern s32 D_800F2190;
-extern s32 D_800F2194;
-extern s32 D_800F2198;
+extern s32 gGfxTaskLimit;
+extern s32 gGfxTaskLimitRace;
+extern s32 gGfxTaskLimitMenu;
 
 void srand(u32 seed);
 u32 rand(void);
@@ -41,7 +34,7 @@ u32 Rand_Range(u32 max) {
 }
 
 s32 Video_EnterRaceMode(void) {
-    D_800F2190 = D_800F2194;
+    gGfxTaskLimit = gGfxTaskLimitRace;
     Video_SetLowRes();
     Memory_EnableSecondary();
     srand(osGetCount());
@@ -49,7 +42,7 @@ s32 Video_EnterRaceMode(void) {
 }
 
 s32 Video_LeaveRaceMode(void) {
-    D_800F2190 = D_800F2198;
+    gGfxTaskLimit = gGfxTaskLimitMenu;
     GfxPools_Shutdown();
     Memory_DisableSecondary();
     Video_SetHighRes();
@@ -85,7 +78,7 @@ Texture *Texture_Create(s32 width, s32 height) {
     texture->width = width;
     texture->height = height;
     texture->format = 0;
-    texture->unk03 = 0;
+    texture->pad03 = 0;
     texture->data = texture + 1;
     return texture;
 }
@@ -120,9 +113,8 @@ Gfx *Gfx_LoadTexture(Gfx *g, Texture *t) {
     return g;
 }
 
-typedef struct { u8 w; u8 h; u8 fmt; u8 pad; void *data; } Img7F_;
 /* Fills an image with one of its texels (the first one for 16-bit images). */
-void Image_FillSolid(Img7F_ *img) {
+void Image_FillSolid(Texture *img) {
     u32 n;
     u32 mid;
     u32 i;
@@ -130,9 +122,9 @@ void Image_FillSolid(Img7F_ *img) {
     if (img == NULL || img->data == NULL) {
         return;
     }
-    n = img->w * img->h;
-    mid = (n + img->h) / 4;
-    switch (img->fmt) {
+    n = img->width * img->height;
+    mid = (n + img->height) / 4;
+    switch (img->format) {
         case 0: {
             u16 *p = img->data;
             u16 v = p[0];

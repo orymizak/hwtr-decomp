@@ -33,7 +33,7 @@ typedef struct {
 typedef struct { u32 cap; s32 tail; s32 head; Particle *buf; } ParticlePool;
 
 s32 Memory_Free(s32);
-extern s32 D_800F2630;
+extern s32 gParticleTexBuf;
 extern s32 D_801345B4;
 extern s32 D_80138B10;
 extern s32 D_8014C6FC;
@@ -41,7 +41,7 @@ extern s32 D_8014C6FC;
 /* Particle texture: width, height, format (0 16-bit, 1 8-bit, 3 32-bit) and pixel data. */
 typedef struct { u8 w; u8 h; u8 fmt; u8 pad3; u8 *data; } ParticleTex;
 extern char D_800FF9E0[];
-extern ParticleDef *D_801380C8[];
+extern ParticleDef *gParticleTextures[];
 extern ParticlePool gParticles;
 extern ParticlePool gParticlesAlt;
 extern ParticlePool D_80145488;
@@ -57,12 +57,12 @@ void Particles_Init(void) {
     u32 i;
 
     t = Memory_Alloc(File_GetSize(D_800FF9E0));
-    D_800F2630 = (s32)t;
+    gParticleTexBuf = (s32)t;
     File_Load(D_800FF9E0, t);
-    D_801380C8[0] = NULL;
+    gParticleTextures[0] = NULL;
     for (i = 1; i < 31; i++) {
         Texture_Relocate(t);
-        D_801380C8[i] = (ParticleDef *)t;
+        gParticleTextures[i] = (ParticleDef *)t;
         if (t->fmt == 3) {
             t = (ParticleTex *)(t->data + t->w * t->h * 4);
         } else if (t->fmt == 0) {
@@ -93,13 +93,13 @@ void Particles_FreeAll(void) {
     if (D_801345B4 != 0) {
         Memory_Free(D_801345B4);
     }
-    if (D_800F2630 != 0) {
-        Memory_Free(D_800F2630);
+    if (gParticleTexBuf != 0) {
+        Memory_Free(gParticleTexBuf);
     }
     D_8014C6FC = 0;
     D_80138B10 = 0;
     D_801345B4 = 0;
-    D_800F2630 = 0;
+    gParticleTexBuf = 0;
 }
 
 void ParticlePool_Init(ParticlePool *pool, Particle *buf, u32 cap) {
@@ -126,7 +126,7 @@ inline void ParticlePool_FadeOldest(ParticlePool *pool) {
 }
 
 extern Vtx *gVtxHead;
-extern ParticleDef *D_801380C8[];
+extern ParticleDef *gParticleTextures[];
 extern Vtx D_800F23C0[3]; /* template triangle */
 extern u8 D_800F23A8[];
 extern u8 D_800F2400[];
@@ -292,7 +292,7 @@ void Particles_Draw(ParticlePool *pool, f32 (*m)[4]) {
             gDPPipeSync(gDisplayListHead++);
             if (!(p->flags & 0x80)) {
                 k = p->kind;
-                tex = D_801380C8[k];
+                tex = gParticleTextures[k];
                 if (cur != tex && k != 0) {
                     cur = tex;
                     changed = 1;

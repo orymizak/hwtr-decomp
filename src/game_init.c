@@ -15,9 +15,9 @@ typedef struct {
 } ViMode;
 
 extern s32 osTvType; /* osTvType */
-extern ViMode D_800FB920[];
+extern OSViMode osViModeTable[];
 extern s32 gViModeIndex;
-extern s32 D_800F2190;
+extern s32 gGfxTaskLimit;
 
 s32 FileTable_Init(void);
 void Memory_InitMain(void);
@@ -62,7 +62,7 @@ inline void Video_Init(void) {
     */
     osViSwapBuffer(FRAMEBUFFER);
     osViGetCurrentMode();
-    osViSetMode(&D_800FB920[gViModeIndex]);
+    osViSetMode(&osViModeTable[gViModeIndex + OS_VI_NTSC_HPF1]);
     osViBlack(1);
 }
 
@@ -100,7 +100,7 @@ void Game_Init(void) {
 }
 
 void Gfx_FrameCallback(s32 arg0) {
-    if (arg0 < D_800F2190) {
+    if (arg0 < gGfxTaskLimit) {
         Game_MenuFrame();
     }
 }
