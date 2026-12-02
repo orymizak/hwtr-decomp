@@ -4,10 +4,9 @@ typedef struct { u32 w0; u32 w1; } Acmd_;
 typedef struct ALFilt2_ { struct ALFilt2_ *source; Acmd_ *(*handler)(void *, s16 *, s32, s32, Acmd_ *); s32 (*setParam)(void *, s32, void *); } ALFilt2_;
 typedef struct { ALFilt2_ filter; u8 padC[8]; s32 sourceCount; s32 maxSources; ALFilt2_ **sources; } ALBus2_;
 typedef struct Filt_ { struct Filt_ *source; Acmd_ *(*handler)(struct Filt_ *, s16 *, s32, s32, Acmd_ *); } Filt_;
-typedef struct { Filt_ *source; u8 p4[0x10]; u32 state; f32 ratio; s32 upitch; f32 delta; s32 first; } Resampler_;
+typedef struct { Filt_ *source; u8 p4[0x10]; u32 state; f32 ratio; s32 upitch; f32 delta; s32 first; void *ctrlList; void *ctrlTail; s32 motion; } Resampler_;
 u32 osVirtualToPhysical(u32);
 typedef struct ALFilter_ { struct ALFilter_ *source; void *handler; s32 (*setParam)(void *, s32, void *); } ALFilter_;
-typedef struct { u8 pad0[0x18]; void *ctrlList; s32 unk1C; s32 unk20; s32 unk24; u8 pad28[8]; s32 unk30; } ALMix_;
 
 Acmd_ *alMainBusPull(void *filter, s16 *outp, s32 outCount, s32 sampleOffset, Acmd_ *p) {
     Acmd_ *ptr = p;
@@ -87,32 +86,37 @@ Acmd_ *alResamplePull(Resampler_ *f, u16 *outp, s32 outCount, s32 sampleOffset, 
 
 s32 alResampleParam(void *filter, s32 param, void *value) {
     ALFilter_ *f = filter;
-    ALMix_ *e = filter;
+    Resampler_ *r = filter;
+    union {
+        f32 f;
+        s32 i;
+    } data;
 
     switch (param) {
     case 1:
         f->source = value;
         break;
     case 4:
-        e->unk20 = 0;
-        e->unk24 = 1;
-        e->unk30 = 0;
-        e->unk1C = 0;
+        r->delta = 0.0;
+        r->first = 1;
+        r->motion = 0;
+        r->upitch = 0;
         if (f->source != NULL) {
             f->source->setParam(f->source, 4, NULL);
         }
         break;
     case 9:
-        e->unk30 = 1;
+        r->motion = 1;
         if (f->source != NULL) {
             f->source->setParam(f->source, 9, NULL);
         }
         break;
     case 7:
-        e->ctrlList = value;
+        data.i = (s32)value;
+        r->ratio = data.f;
         break;
     case 8:
-        e->unk1C = 1;
+        r->upitch = 1;
         break;
     default:
         if (f->source != NULL) {

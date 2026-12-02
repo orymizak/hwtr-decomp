@@ -66,10 +66,15 @@ Each task proposes the final file name in the table below; R1 applies all rename
       functions (and `__osPopThread` match-debt) with 22 original `.s` files built directly
       from `tools/ultralib/src/` (`VERSION_J`, `_FINALROM`). `objdiff_report.py` counts
       ultralib `.s`, `asm/libc/ll.s` and `asm/1000.s` as complete (**100.00 % objdiff**).
-- [ ] **U2** Library names: the 123 `D_`, 22 `unk` and 6 `func_` left in `src/unit_7*`–`8*`
-      (libultra, nusys, n_audio), named after ultralib/nusys sources. Note from U1:
-      `D_8000030C`/`D_8000031C` are `osResetType`/`osAppNMIBuffer` (already defined by
-      `parameters.s`); `D_80101BE0` is `__libm_qnan_f` (`tools/ultralib/src/gu/libm_vals.s`).
+- [x] **U2a** (2026-12-01) libultra/libaudio names from ultralib in `unit_78D70`–`unit_86870`:
+      50 `D_` and 4 `unk` (`__Dom1SpeedParam`/`__Dom2SpeedParam` fields, `osClockRate`,
+      `__osFinalrom`, `osResetType`, `osAppNMIBuffer`, `eqpower`, `__osPfsPifRam.pifstatus`,
+      xprintf/xldtob tables, cosf/sinf statics as `cosf_*`/`sinf_*`, `ALResampler` fields;
+      function-local statics as `<function>_<name>`). The user's `TODO (Clean version)` in
+      `unit_7AA80` still says `D_800FB490` (now `eqpower`, not `alGlobals` pan table).
+- [ ] **U2b** nusys and n_audio names: the `D_` and `unk` left in `unit_726E0`–`unit_78510`
+      (AudDma/SndHeap/Snd manager, `nuSc*`, `nuGfx*`, `nuCont*`, `nuSi*`, `n_al*`), plus the
+      6 `func_` the U2 line counted (now none in these files; check `legibility_report.py`).
 - [ ] **L1** Car physics: `unit_31E10` (Car), `include/car.h`, `unit_47B70`, `unit_4D480`
       (RigidBody), `unit_48FA0` (Quat), `unit_48B00` (Array/RefList), `unit_464D0` (Debris).
 - [ ] **L2** AI: `unit_22440`.

@@ -2,7 +2,7 @@
 #include "include_asm.h"
 typedef struct PiHandle2_ { struct PiHandle2_ *next; u8 type; u8 latency; u8 pageSize; u8 relDuration; u8 pulse; u8 domain; u8 pad[2]; u32 baseAddress; u32 speed; u8 transferInfo[0x60]; } PiHandle2_;
 extern PiHandle2_ __CartRomHandle;
-extern s32 D_800FB2D0;
+extern s32 osCartRomInit_first;
 extern PiHandle2_ *__osPiTable;
 void __osPiGetAccess(void);
 void __osPiRelAccess(void);
@@ -22,11 +22,11 @@ PiHandle2_ *osCartRomInit(void) {
     u32 relDuration;
 
     __osPiGetAccess();
-    if (!D_800FB2D0) {
+    if (!osCartRomInit_first) {
         __osPiRelAccess();
         return &__CartRomHandle;
     }
-    D_800FB2D0 = 0;
+    osCartRomInit_first = 0;
     __CartRomHandle.type = 0;
     __CartRomHandle.baseAddress = 0xB0000000;
     __CartRomHandle.domain = 0;

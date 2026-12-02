@@ -5,7 +5,7 @@ typedef struct { u8 b[0x18]; } MesgQueueV_;
 typedef struct { u16 state; u16 retraceCount; void *framep; void *modep; u32 control; void *msgq; void *msg; } ViCtxM_;
 typedef struct { s32 active; void *thread; void *cmdQueue; void *evtQueue; void *acsQueue; void *dma; void *edma; } DevMgrV_;
 typedef struct { u16 type; } MesgHdrV_;
-extern u16 D_80133280;
+extern u16 viMgrMain_retrace;
 extern u32 __osViIntrCount;
 extern u64 __osCurrentTime;
 extern u32 __osBaseCounter;
@@ -89,9 +89,9 @@ void viMgrMain(void *arg) {
     mb = NULL;
     first = 0;
     vc = __osViGetCurrentContext();
-    D_80133280 = vc->retraceCount;
-    if (D_80133280 == 0) {
-        D_80133280 = 1;
+    viMgrMain_retrace = vc->retraceCount;
+    if (viMgrMain_retrace == 0) {
+        viMgrMain_retrace = 1;
     }
     dm = (DevMgrV_ *)arg;
     while (1) {
@@ -99,13 +99,13 @@ void viMgrMain(void *arg) {
         switch (mb->type) {
         case 13:
             __osViSwapContext();
-            D_80133280--;
-            if (D_80133280 == 0) {
+            viMgrMain_retrace--;
+            if (viMgrMain_retrace == 0) {
                 vc = __osViGetCurrentContext();
                 if (vc->msgq != NULL) {
                     osSendMesg(vc->msgq, vc->msg, 0);
                 }
-                D_80133280 = vc->retraceCount;
+                viMgrMain_retrace = vc->retraceCount;
             }
             __osViIntrCount++;
             if (first) {

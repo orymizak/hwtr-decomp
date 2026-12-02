@@ -1,13 +1,15 @@
 #include "common.h"
 #include "include_asm.h"
+#include "PR/os_pi.h"
+#include "PR/rcp.h"
 typedef struct { u32 inst1; u32 inst2; u32 inst3; u32 inst4; } ExcVecI_;
 extern ExcVecI_ __osExceptionPreamble;
-extern u32 D_8014C6F8;
-extern u64 D_800FC7F0;
+extern u32 __osFinalrom;
+extern u64 osClockRate;
 extern s32 osViClock;
-extern s32 D_8000030C;
+extern s32 osResetType;
 extern s32 osTvType;
-extern u8 D_8000031C[];
+extern u8 osAppNMIBuffer[];
 u32 __osGetSR(void);
 void __osSetSR(u32);
 void __osSetFpcCsr(u32);
@@ -20,16 +22,8 @@ void osUnmapTLBAll(void);
 void osMapTLBRdb(void);
 void bzero(void *, s32);
 u32 __osGetCause(void);
-extern s8 D_80138024;
-extern s8 D_80138025;
-extern s8 D_80138026;
-extern s8 D_80138027;
-extern s8 D_80138028;
-extern s8 D_801417C4;
-extern s8 D_801417C5;
-extern s8 D_801417C6;
-extern s8 D_801417C7;
-extern s8 D_801417C8;
+extern OSPiHandle __Dom1SpeedParam;
+extern OSPiHandle __Dom2SpeedParam;
 
 
 
@@ -59,7 +53,7 @@ void __createSpeedParam(void);
 void osInitialize(void) {
     u32 pifdata;
 
-    D_8014C6F8 = 1;
+    __osFinalrom = 1;
     __osSetSR(__osGetSR() | 0x20000000);
     __osSetFpcCsr(0x01000800);
     __osSetWatchLo(0x04900000);
@@ -76,9 +70,9 @@ void osInitialize(void) {
     __createSpeedParam();
     osUnmapTLBAll();
     osMapTLBRdb();
-    D_800FC7F0 = D_800FC7F0 * 3 / 4;
-    if (D_8000030C == 0) {
-        bzero(D_8000031C, 0x40);
+    osClockRate = osClockRate * 3 / 4;
+    if (osResetType == 0) {
+        bzero(osAppNMIBuffer, 0x40);
     }
     if (osTvType == 0) {
         osViClock = 0x2F5B2D2;
@@ -97,14 +91,14 @@ void osInitialize(void) {
 }
 
 void __createSpeedParam(void) {
-    D_801417C4 = 7;
-    D_80138024 = 7;
-    D_801417C5 = (s8) *(volatile s32 *)0xA4600014;
-    D_801417C8 = (s8) *(volatile s32 *)0xA4600018;
-    D_801417C6 = (s8) *(volatile s32 *)0xA460001C;
-    D_801417C7 = (s8) *(volatile s32 *)0xA4600020;
-    D_80138025 = (s8) *(volatile s32 *)0xA4600024;
-    D_80138028 = (s8) *(volatile s32 *)0xA4600028;
-    D_80138026 = (s8) *(volatile s32 *)0xA460002C;
-    D_80138027 = (s8) *(volatile s32 *)0xA4600030;
+    __Dom1SpeedParam.type = DEVICE_TYPE_INIT;
+    __Dom2SpeedParam.type = DEVICE_TYPE_INIT;
+    __Dom1SpeedParam.latency = IO_READ(PI_BSD_DOM1_LAT_REG);
+    __Dom1SpeedParam.pulse = IO_READ(PI_BSD_DOM1_PWD_REG);
+    __Dom1SpeedParam.pageSize = IO_READ(PI_BSD_DOM1_PGS_REG);
+    __Dom1SpeedParam.relDuration = IO_READ(PI_BSD_DOM1_RLS_REG);
+    __Dom2SpeedParam.latency = IO_READ(PI_BSD_DOM2_LAT_REG);
+    __Dom2SpeedParam.pulse = IO_READ(PI_BSD_DOM2_PWD_REG);
+    __Dom2SpeedParam.pageSize = IO_READ(PI_BSD_DOM2_PGS_REG);
+    __Dom2SpeedParam.relDuration = IO_READ(PI_BSD_DOM2_RLS_REG);
 }

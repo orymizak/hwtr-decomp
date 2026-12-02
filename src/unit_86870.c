@@ -2,10 +2,10 @@
 #include "include_asm.h"
 typedef struct { s32 quot; s32 rem; } ldiv_t_;
 extern const f64 pows[];
-extern char D_80101DB8[];
-extern char D_80101DBC[];
+extern char _Ldtob_NaN[];
+extern char _Ldtob_Inf[];
 ldiv_t_ ldiv(s32 num, s32 denom);
-extern u8 D_80101DD0[];
+extern u8 _Genld_zero[];
 typedef struct { union { s64 ll; f64 ld; } v; u8 *s; s32 n0; s32 nz0; s32 n1; s32 nz1; s32 n2; s32 nz2; s32 prec; s32 width; u32 nchar; u32 flags; char qual; } Pft_;
 typedef struct { s64 quot; s64 rem; } lldiv_t_;
 extern char ldigs[];
@@ -70,7 +70,7 @@ void _Ldtob(Pft_ *px, char code) {
     }
     err = _Ldunscale(&xexp, &px->v.ld);
     if (err > 0) {
-        memcpy(px->s, err == 2 ? D_80101DB8 : D_80101DBC, px->n1 = 3);
+        memcpy(px->s, err == 2 ? _Ldtob_NaN : _Ldtob_Inf, px->n1 = 3);
         return;
     } else if (err == 0) {
         nsig = 0;
@@ -175,7 +175,7 @@ void _Genld(Pft_ *px, char code, u8 *p, s16 nsig, s16 xexp) {
     const u8 point = '.';
 
     if (nsig <= 0) {
-        nsig = 1, p = D_80101DD0;
+        nsig = 1, p = _Genld_zero;
     }
     if (code == 'f' || (code == 'g' || code == 'G') && xexp >= -4 && xexp < px->prec) {
         xexp++;

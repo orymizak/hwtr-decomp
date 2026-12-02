@@ -29,10 +29,6 @@ s32 alLink(s32, void *);
 s32 alUnlink(s32);
 
 extern void *alGlobals;
-extern f64 D_80101A30;
-extern f64 D_80101A38;
-extern f64 D_80101A40;
-extern f64 D_80101A48;
 
 void alSynNew(ALSynth5_ *drvr, SynConfig5_ *c) {
     s32 i;
@@ -170,14 +166,14 @@ void _freePVoice(s32 arg0, s32 arg1) {
 }
 
 s32 _timeToSamplesNoRound(ALSynth5_ *synth, s32 micros) {
-    f32 tmp = (f32)micros * synth->outputRate / D_80101A30 + D_80101A38;
+    f32 tmp = (f32)micros * synth->outputRate / 1000000.0 + 0.5;
 
     return (s32)tmp;
 }
 
 s32 _timeToSamples(ALSynth5_ *synth, s32 micros) {
     /* _timeToSamplesNoRound inlined, with its own copies of the constants. */
-    f32 tmp = (f32)micros * synth->outputRate / D_80101A40 + D_80101A48;
+    f32 tmp = (f32)micros * synth->outputRate / 1000000.0 + 0.5;
 
     return (s32)tmp & ~0xF;
 }

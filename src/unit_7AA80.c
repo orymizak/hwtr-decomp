@@ -38,7 +38,7 @@ typedef struct { ALFilt3_ filter; u8 padC[8]; s32 state; s16 pan; s16 volume; u8
 
 
 
-extern s16 D_800FB490[];
+extern s16 eqpower[];
 extern void *alGlobals;
 Acmd8_ *_pullSubFrame(void *filter, s16 *inp, s16 *outp, s32 outCount, s32 sampleOffset, Acmd8_ *p);
 f32 _getVol(f32 ivol, s32 samples, s16 ratem, u16 ratel);
@@ -118,14 +118,14 @@ Acmd8_ *alEnvmixerPull(void *filter, s16 *outp, s32 outCount, s32 sampleOffset, 
                     tmp = ((s32)param->volume * (s32)param->volume) >> 15;
                     e->volume = (s16)tmp;
                     e->pan = param->pan;
-                    e->dryamt = D_800FB490[param->fxMix];
-                    e->wetamt = D_800FB490[128 - param->fxMix - 1];
+                    e->dryamt = eqpower[param->fxMix];
+                    e->wetamt = eqpower[128 - param->fxMix - 1];
                     if (param->samples) {
                         e->cvolL = 1;
                         e->cvolR = 1;
                     } else {
-                        e->cvolL = (e->volume * D_800FB490[e->pan]) >> 15;
-                        e->cvolR = (e->volume * D_800FB490[128 - e->pan - 1]) >> 15;
+                        e->cvolL = (e->volume * eqpower[e->pan]) >> 15;
+                        e->cvolR = (e->volume * eqpower[128 - e->pan - 1]) >> 15;
                     }
                     if (f->source) {
                         union {
@@ -142,8 +142,8 @@ Acmd8_ *alEnvmixerPull(void *filter, s16 *outp, s32 outCount, s32 sampleOffset, 
             case 11:
                 ptr = _pullSubFrame(e, &inp, &loutp, samples, sampleOffset, ptr);
                 if (e->delta >= e->segEnd) {
-                    e->ltgt = (e->volume * D_800FB490[e->pan]) >> 15;
-                    e->rtgt = (e->volume * D_800FB490[128 - e->pan - 1]) >> 15;
+                    e->ltgt = (e->volume * eqpower[e->pan]) >> 15;
+                    e->rtgt = (e->volume * eqpower[128 - e->pan - 1]) >> 15;
                     e->delta = e->segEnd;
                     e->cvolL = e->ltgt;
                     e->cvolR = e->rtgt;
@@ -163,8 +163,8 @@ Acmd8_ *alEnvmixerPull(void *filter, s16 *outp, s32 outCount, s32 sampleOffset, 
                     e->segEnd = e->ctrlList->moredata.i;
                 }
                 if (e->ctrlList->type == 16) {
-                    e->dryamt = D_800FB490[e->ctrlList->data.i];
-                    e->wetamt = D_800FB490[128 - e->ctrlList->data.i - 1];
+                    e->dryamt = eqpower[e->ctrlList->data.i];
+                    e->wetamt = eqpower[128 - e->ctrlList->data.i - 1];
                 }
                 e->first = 1;
                 break;
@@ -259,7 +259,7 @@ s32 alEnvmixerParam(void *filter, s32 paramID, void *param) {
 }
 
 
-extern s16 D_800FB490[];
+extern s16 eqpower[];
 s16 _getRate(f64 vol, f64 tgt, s32 count, u16 *ratel);
 u32 osVirtualToPhysical(void *);
     /* TODO (Clean version):
@@ -309,9 +309,9 @@ Acmd8_ *_pullSubFrame(void *filter, s16 *inp, s16 *outp, s32 outCount, s32 sampl
     { Acmd8_ *_a = ptr++; _a->w0 = (8 << 24) | (8 << 16) | ((1408 + *outp) & 0xFFFF); _a->w1 = (((1728 + *outp) & 0xFFFF) << 16) | ((2048 + *outp) & 0xFFFF); }
     if (e->first) {
         e->first = 0;
-        e->ltgt = (e->volume * D_800FB490[e->pan]) >> 15;
+        e->ltgt = (e->volume * eqpower[e->pan]) >> 15;
         e->lratm = _getRate((f64)e->cvolL, (f64)e->ltgt, e->segEnd, &(e->lratl));
-        e->rtgt = (e->volume * D_800FB490[128 - e->pan - 1]) >> 15;
+        e->rtgt = (e->volume * eqpower[128 - e->pan - 1]) >> 15;
         e->rratm = _getRate((f64)e->cvolR, (f64)e->rtgt, e->segEnd, &(e->rratl));
         { Acmd8_ *_a = ptr++; _a->w0 = (9 << 24) | ((2 | 4) << 16) | (e->cvolL & 0xFFFF); _a->w1 = 0; }
         { Acmd8_ *_a = ptr++; _a->w0 = (9 << 24) | ((0 | 4) << 16) | (e->cvolR & 0xFFFF); _a->w1 = 0; }

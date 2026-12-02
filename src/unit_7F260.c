@@ -6,7 +6,7 @@ void osWritebackDCacheAll(void);
 void osSpTaskLoad(void *task);
 void osSpTaskStartGo(void *task);
 s32 osDpSetNextBuffer(void *bufPtr, u64 size);
-extern s32 D_800FB5EC;
+extern s32 __scTaskComplete_firsttime;
 s32 osSendMesg(void *mq, void *msg, s32 flag);
 void osViBlack(u8 active);
 void osViSwapBuffer(void *frameBufPtr);
@@ -221,9 +221,9 @@ s32 __scTaskComplete(void *sc, OSScTask_ *t) {
         rv = osSendMesg(t->msgQ, t->msg, 1);
         if (t->type == 1) {
             if ((t->flags & 0x40) && (t->flags & 0x20)) {
-                if (D_800FB5EC) {
+                if (__scTaskComplete_firsttime) {
                     osViBlack(0);
-                    D_800FB5EC = 0;
+                    __scTaskComplete_firsttime = 0;
                 }
                 osViSwapBuffer(t->framebuffer);
             }

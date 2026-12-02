@@ -4,15 +4,13 @@ void guMtxF2L(f32 (*)[4], s32);
 
 
 
-extern const f64 D_80101A58;
-extern const f64 D_80101A60;
-extern const f64 D_80101A68;
-extern const f64 D_80101A70;
-extern const f64 D_80101A78;
-extern const f64 D_80101A80;
-extern const f64 D_80101A88;
-extern const f32 D_80101A90;
-extern const f32 D_80101BE0;
+/* cosf.c statics: P[] polynomial, 1/pi, pi split in two, zero. */
+extern const f64 cosf_P[5];
+extern const f64 cosf_rpi;
+extern const f64 cosf_pihi;
+extern const f64 cosf_pilo;
+extern const f32 cosf_zero;
+extern const f32 __libm_qnan_f;
 f32 cosf(f32 x) {
     f32 absx;
     f64 dx, xsq, poly;
@@ -27,23 +25,23 @@ f32 cosf(f32 x) {
     if (xpt < 0x136) {
         absx = (x > 0) ? x : -x;
         dx = absx;
-        dn = dx * D_80101A78 + 0.5;
+        dn = dx * cosf_rpi + 0.5;
         n = (s32)((dn >= 0.0) ? (dn + 0.5) : (dn - 0.5));
         dn = n;
         dn -= 0.5;
-        dx = dx - dn * D_80101A80;
-        dx = dx - dn * D_80101A88;
+        dx = dx - dn * cosf_pihi;
+        dx = dx - dn * cosf_pilo;
         xsq = dx * dx;
-        poly = ((D_80101A70 * xsq + D_80101A68) * xsq + D_80101A60) * xsq + D_80101A58;
+        poly = ((cosf_P[4] * xsq + cosf_P[3]) * xsq + cosf_P[2]) * xsq + cosf_P[1];
         result = dx + (dx * xsq) * poly;
         if ((n & 1) == 0)
             return ((f32)result);
         return (-(f32)result);
     }
     if (x != x) {
-        return (D_80101BE0);
+        return (__libm_qnan_f);
     }
-    return (D_80101A90);
+    return (cosf_zero);
 }
 
 typedef struct { u8 col[3]; char pad1; u8 colc[3]; char pad2; s8 dir[3]; char pad3; s32 padC; } LightT_;

@@ -6,11 +6,11 @@ typedef struct { InodeUnit3_ inode_page[128]; } Inode3_;
 typedef struct { Inode3_ inode; u8 bank; u8 map[256]; } InodeCache_;
 typedef struct { u32 game_code; u16 company_code; InodeUnit3_ start_page; u8 status; s8 reserved; u16 data_sum; u8 ext_name[4]; u8 game_name[16]; } Dir3_;
 typedef struct { u8 dummy; u8 txsize; u8 rxsize; u8 cmd; u8 typeh; u8 typel; u8 status; u8 dummy1; } ReqFormat_;
-extern u32 D_8014C73C;
 extern u8 __osContLastCmd;
 void __osPfsRequestData(u8 cmd);
 typedef struct { u16 type; u8 status; u8 errnum; } ContStatus_;
-extern u8 __osPfsPifRam;
+typedef struct { u32 ramarray[15]; u32 pifstatus; } PifRam_;
+extern PifRam_ __osPfsPifRam;
 extern u8 __osMaxControllers;
 void __osSiGetAccess(void);
 void __osSiRelAccess(void);
@@ -241,12 +241,12 @@ s32 osPfsIsPlug(void *mq, u8 *pattern) {
 
 
 void __osPfsRequestData(u8 cmd) {
-    u8 *ptr = &__osPfsPifRam;
+    u8 *ptr = (u8 *)&__osPfsPifRam;
     ReqFormat_ requestformat;
     s32 i;
 
     __osContLastCmd = cmd;
-    D_8014C73C = 1;
+    __osPfsPifRam.pifstatus = 1; /* CONT_CMD_EXE */
     requestformat.dummy = 0xFF;
     requestformat.txsize = 1;
     requestformat.rxsize = 3;
@@ -269,7 +269,7 @@ void __osPfsGetInitData(u8 *pattern, ContStatus_ *data) {
     s32 i;
     u8 bits = 0;
 
-    ptr = &__osPfsPifRam;
+    ptr = (u8 *)&__osPfsPifRam;
     for (i = 0; i < __osMaxControllers; i++, ptr += sizeof(requestformat), data++) {
         requestformat = *((ReqFormat_ *)ptr);
         data->errnum = (requestformat.rxsize & 0xC0) >> 4;

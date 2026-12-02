@@ -11,14 +11,14 @@ typedef struct { union { s64 ll; f64 ld; } v; u8 *s; s32 n0; s32 nz0; s32 n1; s3
 #define va_arg(__AP, __type) ((__AP = (char *)((__alignof__(__type) > 4 ? ((s32)__AP + 8 - 1) & -8 : ((s32)__AP + 4 - 1) & -4) + __va_rounded_size(__type))), *(__type *)(void *)(__AP - __va_rounded_size(__type)))
 #define isdigit(x) ((x >= '0' && x <= '9'))
 #define ATOI(dst, src) for (dst = 0; isdigit(*src); ++src) { if (dst < 999) dst = dst * 10 + *src - '0'; }
-#define MAX_PAD ((sizeof(D_800FC840) - 1))
+#define MAX_PAD ((sizeof(spaces) - 1))
 #define PAD(s, n) if (0 < (n)) { s32 i, j = (n); for (; 0 < j; j -= i) { i = MAX_PAD < (u32)j ? (s32)MAX_PAD : j; PUT(s, i); } }
 #define PUT(s, n) if (0 < (n)) { if ((arg = (*pfn)(arg, s, n)) != 0) x.nchar += (n); else return x.nchar; }
-extern char D_800FC840[33];
-extern char D_800FC864[33];
-extern const char D_80101BF0[];
-extern const u32 D_80101BF8[];
-extern const char D_80101C10[];
+extern char spaces[33];
+extern char zeroes[33];
+extern const char _Printf_fchar[];
+extern const u32 _Printf_fbit[];
+extern const char _Printf_qchar[];
 const char *strchr(const char *s, s32 c);
 void _Putfld(Pft_ *px, char **pap, char code, char *ac);
 void _Litob(Pft_ *px, char code);
@@ -43,8 +43,8 @@ s32 _Printf(void *pfn(void *, const char *, u32), void *arg, const char *fmt, ch
             return x.nchar;
         }
         fmt = ++s;
-        for (x.flags = 0; (t = strchr(D_80101BF0, *s)) != 0; s++) {
-            x.flags |= D_80101BF8[t - D_80101BF0];
+        for (x.flags = 0; (t = strchr(_Printf_fchar, *s)) != 0; s++) {
+            x.flags |= _Printf_fbit[t - _Printf_fchar];
         }
         if (*s == '*') {
             x.width = va_arg(ap, s32);
@@ -65,7 +65,7 @@ s32 _Printf(void *pfn(void *, const char *, u32), void *arg, const char *fmt, ch
                 if (x.prec < 999)
                     x.prec = x.prec * 10 + *s - '0';
             }
-        x.qual = strchr(D_80101C10, *s) ? *s++ : '\0';
+        x.qual = strchr(_Printf_qchar, *s) ? *s++ : '\0';
         if (x.qual == 'l' && *s == 'l') {
             x.qual = 'L';
             ++s;
@@ -79,18 +79,18 @@ s32 _Printf(void *pfn(void *, const char *, u32), void *arg, const char *fmt, ch
                     i, j = x.width;
                     for (; 0 < j; j -= i) {
                         i = MAX_PAD < (u32)j ? (s32)MAX_PAD : j;
-                        PUT(D_800FC840, i);
+                        PUT(spaces, i);
                     }
                 }
             }
             PUT(ac, x.n0);
-            PAD(D_800FC864, x.nz0)
+            PAD(zeroes, x.nz0)
             PUT(x.s, x.n1);
-            PAD(D_800FC864, x.nz1);
+            PAD(zeroes, x.nz1);
             PUT(x.s + x.n1, x.n2);
-            PAD(D_800FC864, x.nz2);
+            PAD(zeroes, x.nz2);
             if (x.flags & 4) {
-                PAD(D_800FC840, x.width);
+                PAD(spaces, x.width);
             }
         }
         fmt = s + 1;

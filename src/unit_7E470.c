@@ -3,15 +3,13 @@
 
 
 
-extern const f64 D_80101B08;
-extern const f64 D_80101B10;
-extern const f64 D_80101B18;
-extern const f64 D_80101B20;
-extern const f64 D_80101B28;
-extern const f64 D_80101B30;
-extern const f64 D_80101B38;
-extern const f32 D_80101B40;
-extern const f32 D_80101BE0;
+/* sinf.c statics: P[] polynomial, 1/pi, pi split in two, zero. */
+extern const f64 sinf_P[5];
+extern const f64 sinf_rpi;
+extern const f64 sinf_pihi;
+extern const f64 sinf_pilo;
+extern const f32 sinf_zero;
+extern const f32 __libm_qnan_f;
 f32 sinf(f32 x) {
     f64 dx, xsq, poly;
     f64 dn;
@@ -26,7 +24,7 @@ f32 sinf(f32 x) {
         dx = x;
         if (xpt >= 0xe6) {
             xsq = dx * dx;
-            poly = ((D_80101B20 * xsq + D_80101B18) * xsq + D_80101B10) * xsq + D_80101B08;
+            poly = ((sinf_P[4] * xsq + sinf_P[3]) * xsq + sinf_P[2]) * xsq + sinf_P[1];
             result = dx + (dx * xsq) * poly;
             return ((f32)result);
         }
@@ -34,21 +32,21 @@ f32 sinf(f32 x) {
     }
     if (xpt < 0x136) {
         dx = x;
-        dn = dx * D_80101B28;
+        dn = dx * sinf_rpi;
         n = (s32)((dn >= 0.0) ? (dn + 0.5) : (dn - 0.5));
         dn = n;
-        dx = dx - dn * D_80101B30;
-        dx = dx - dn * D_80101B38;
+        dx = dx - dn * sinf_pihi;
+        dx = dx - dn * sinf_pilo;
         xsq = dx * dx;
-        poly = ((D_80101B20 * xsq + D_80101B18) * xsq + D_80101B10) * xsq + D_80101B08;
+        poly = ((sinf_P[4] * xsq + sinf_P[3]) * xsq + sinf_P[2]) * xsq + sinf_P[1];
         result = dx + (dx * xsq) * poly;
         if ((n & 1) == 0)
             return ((f32)result);
         return (-(f32)result);
     }
     if (x != x) {
-        return (D_80101BE0);
+        return (__libm_qnan_f);
     }
-    return (D_80101B40);
+    return (sinf_zero);
 }
 
