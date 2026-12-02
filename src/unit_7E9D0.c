@@ -3,7 +3,6 @@
 
 
 
-INCLUDE_ASM("asm/nonmatchings/unit_7E930", bzero);
 
 const char *strchr(const char *s, s32 c) {
     const char ch = c;

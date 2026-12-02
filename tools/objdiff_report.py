@@ -47,25 +47,39 @@ def main():
     units = []
     for addr, obj in text_objects():
         zone = next(z for z, lo, hi in ZONES if lo <= addr < hi)
-        stem = Path(obj).stem
-        # Path below src/ without the extension, e.g. "unit_01050" or "libc/strcmp".
-        rel = Path(obj).relative_to("build/src").with_suffix("").as_posix() if obj.startswith("build/src/") else stem
+        # Path below src/ or asm/ without the extension, e.g. "unit_01050", "libc/strcmp", "libultra/os/exceptasm".
+        if obj.startswith("build/src/"):
+            rel = Path(obj).relative_to("build/src").with_suffix("").as_posix()
+        else:
+            rel = Path(obj).relative_to("build/asm").with_suffix("").as_posix()
         target = Path("build/expected") / Path(obj).relative_to("build")
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(obj, target)
         name = rel if rel.startswith(zone + "/") else f"{zone}/{rel}"
         unit = {"name": name, "target_path": str(target), "metadata": {"progress_categories": [zone]}}
+        base = Path("build/base") / Path(obj).relative_to("build")
+        base.parent.mkdir(parents=True, exist_ok=True)
         if obj.startswith("build/src/"):
-            base = Path("build/base") / Path(obj).relative_to("build")
-            base.parent.mkdir(parents=True, exist_ok=True)
             code, err = cc.compile_c(opt(rel), f"src/{rel}.c", base, db)
             if code:
                 sys.exit(f"src/{rel}.c: {err[:400]}")
             unit["base_path"] = str(base)
             unit["metadata"]["source_path"] = f"src/{rel}.c"
             unit["metadata"]["complete"] = "INCLUDE_ASM(" not in Path(f"src/{rel}.c").read_text()
+        elif obj.startswith("build/asm/libultra/"):
+            # Built from ultralib's original handwritten .s files.
+            shutil.copyfile(obj, base)
+            unit["base_path"] = str(base)
+            unit["metadata"]["source_path"] = "tools/ultralib/src/" + rel.removeprefix("libultra/") + ".s"
+            unit["metadata"]["complete"] = True
+        elif obj in ("build/asm/libc/ll.o", "build/asm/1000.o"):
+            # Handwritten runtime assembly (KMC 64-bit arithmetic, N64 crt0 entrypoint).
+            shutil.copyfile(obj, base)
+            unit["base_path"] = str(base)
+            unit["metadata"]["source_path"] = obj.replace("build/", "", 1).replace(".o", ".s")
+            unit["metadata"]["complete"] = True
         else:
-            # Segment kept as handwritten assembly: counted, never matched.
+            # Other assembly segments: counted, never matched.
             unit["metadata"]["source_path"] = obj.replace("build/", "", 1).replace(".o", ".s")
         units.append(unit)
     config = {

@@ -5,11 +5,8 @@
 #include "PR/sptask.h"
 #include "PRinternal/osint.h"
 
-INCLUDE_ASM("asm/nonmatchings/unit_85900", __osSetFpcCsr);
 
-INCLUDE_ASM("asm/nonmatchings/unit_85900", __osSetSR);
 
-INCLUDE_ASM("asm/nonmatchings/unit_85900", __osSetWatchLo);
 
 int __osSpDeviceBusy(void) {
     register u32 stat = IO_READ(SP_STATUS_REG);

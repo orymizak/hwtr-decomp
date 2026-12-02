@@ -108,6 +108,16 @@ $(BUILD)/src/%.o: src/%.c
 	@mkdir -p $(dir $@)
 	$(PYTHON) tools/cc.py $(OPTFLAGS) $< $@
 
+ULTRALIB_ASFLAGS := -x assembler-with-cpp -w -nostdinc -c -G 0 -mips3 -mgp32 -mfp32 \
+                    -DMIPSEB -D_LANGUAGE_ASSEMBLY -D_MIPS_SIM=1 -D_ULTRA64 \
+                    -D_MIPS_SZLONG=32 -D__USE_ISOC99 -DBUILD_VERSION=VERSION_J \
+                    -D_FINALROM -DNDEBUG -P \
+                    -Itools/ultralib/include -Itools/ultralib/include/compiler/gcc -Itools/ultralib/include/PR
+
+$(BUILD)/asm/libultra/%.o: tools/ultralib/src/%.s
+	@mkdir -p $(dir $@)
+	COMPILER_PATH=$(KMC_DIR) $(KMC_CC) $(ULTRALIB_ASFLAGS) -I$(dir $<) $< -o $@
+
 $(BUILD)/asm/%.o: asm/%.s
 	@mkdir -p $(dir $@)
 	$(AS) $(ASFLAGS) -o $@ $<

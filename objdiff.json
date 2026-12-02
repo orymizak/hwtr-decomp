@@ -11,8 +11,10 @@
         "progress_categories": [
           "game"
         ],
-        "source_path": "asm/1000.s"
-      }
+        "source_path": "asm/1000.s",
+        "complete": true
+      },
+      "base_path": "build/base/asm/1000.o"
     },
     {
       "name": "game/unit_01050",
@@ -1299,16 +1301,28 @@
       "base_path": "build/base/src/unit_787F0.o"
     },
     {
-      "name": "libultra/unit_788B0",
-      "target_path": "build/expected/src/unit_788B0.o",
+      "name": "libultra/os/setintmask",
+      "target_path": "build/expected/asm/libultra/os/setintmask.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_788B0.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/os/setintmask.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_788B0.o"
+      "base_path": "build/base/asm/libultra/os/setintmask.o"
+    },
+    {
+      "name": "libultra/unit_78950",
+      "target_path": "build/expected/src/unit_78950.o",
+      "metadata": {
+        "progress_categories": [
+          "libultra"
+        ],
+        "source_path": "src/unit_78950.c",
+        "complete": true
+      },
+      "base_path": "build/base/src/unit_78950.o"
     },
     {
       "name": "libultra/unit_78CD0",
@@ -1551,16 +1565,28 @@
       "base_path": "build/base/src/unit_7CFB0.o"
     },
     {
-      "name": "libultra/unit_7D050",
-      "target_path": "build/expected/src/unit_7D050.o",
+      "name": "libultra/os/invaldcache",
+      "target_path": "build/expected/asm/libultra/os/invaldcache.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_7D050.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/os/invaldcache.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_7D050.o"
+      "base_path": "build/base/asm/libultra/os/invaldcache.o"
+    },
+    {
+      "name": "libultra/os/writebackdcacheall",
+      "target_path": "build/expected/asm/libultra/os/writebackdcacheall.o",
+      "metadata": {
+        "progress_categories": [
+          "libultra"
+        ],
+        "source_path": "tools/ultralib/src/os/writebackdcacheall.s",
+        "complete": true
+      },
+      "base_path": "build/base/asm/libultra/os/writebackdcacheall.o"
     },
     {
       "name": "libultra/unit_7D130",
@@ -1599,16 +1625,16 @@
       "base_path": "build/base/src/unit_7D6C0.o"
     },
     {
-      "name": "libultra/unit_7D720",
-      "target_path": "build/expected/src/unit_7D720.o",
+      "name": "libultra/gu/sqrtf",
+      "target_path": "build/expected/asm/libultra/gu/sqrtf.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_7D720.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/gu/sqrtf.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_7D720.o"
+      "base_path": "build/base/asm/libultra/gu/sqrtf.o"
     },
     {
       "name": "libultra/unit_7D730",
@@ -1654,21 +1680,45 @@
           "libultra"
         ],
         "source_path": "src/unit_7E470.c",
-        "complete": false
+        "complete": true
       },
       "base_path": "build/base/src/unit_7E470.o"
     },
     {
-      "name": "libultra/unit_7E930",
-      "target_path": "build/expected/src/unit_7E930.o",
+      "name": "libultra/libc/bcopy",
+      "target_path": "build/expected/asm/libultra/libc/bcopy.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_7E930.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/libc/bcopy.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_7E930.o"
+      "base_path": "build/base/asm/libultra/libc/bcopy.o"
+    },
+    {
+      "name": "libultra/libc/bzero",
+      "target_path": "build/expected/asm/libultra/libc/bzero.o",
+      "metadata": {
+        "progress_categories": [
+          "libultra"
+        ],
+        "source_path": "tools/ultralib/src/libc/bzero.s",
+        "complete": true
+      },
+      "base_path": "build/base/asm/libultra/libc/bzero.o"
+    },
+    {
+      "name": "libultra/unit_7E9D0",
+      "target_path": "build/expected/src/unit_7E9D0.o",
+      "metadata": {
+        "progress_categories": [
+          "libultra"
+        ],
+        "source_path": "src/unit_7E9D0.c",
+        "complete": true
+      },
+      "base_path": "build/base/src/unit_7E9D0.o"
     },
     {
       "name": "libultra/unit_7EA60",
@@ -1743,16 +1793,16 @@
       "base_path": "build/base/src/unit_7EDC0.o"
     },
     {
-      "name": "libultra/unit_7EFA0",
-      "target_path": "build/expected/src/unit_7EFA0.o",
+      "name": "libultra/os/getcount",
+      "target_path": "build/expected/asm/libultra/os/getcount.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_7EFA0.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/os/getcount.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_7EFA0.o"
+      "base_path": "build/base/asm/libultra/os/getcount.o"
     },
     {
       "name": "libultra/unit_7EFB0",
@@ -1923,16 +1973,16 @@
       "base_path": "build/base/src/unit_80370.o"
     },
     {
-      "name": "libultra/unit_80670",
-      "target_path": "build/expected/src/unit_80670.o",
+      "name": "libultra/os/probetlb",
+      "target_path": "build/expected/asm/libultra/os/probetlb.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_80670.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/os/probetlb.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_80670.o"
+      "base_path": "build/base/asm/libultra/os/probetlb.o"
     },
     {
       "name": "libultra/unit_80730",
@@ -2235,76 +2285,16 @@
       "base_path": "build/base/src/unit_83730.o"
     },
     {
-      "name": "libultra/unit_83940",
-      "target_path": "build/expected/src/unit_83940.o",
+      "name": "libultra/os/parameters",
+      "target_path": "build/expected/asm/libultra/os/parameters.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_83940.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/os/parameters.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_83940.o"
-    },
-    {
-      "name": "libultra/unit_83950",
-      "target_path": "build/expected/src/unit_83950.o",
-      "metadata": {
-        "progress_categories": [
-          "libultra"
-        ],
-        "source_path": "src/unit_83950.c",
-        "complete": false
-      },
-      "base_path": "build/base/src/unit_83950.o"
-    },
-    {
-      "name": "libultra/unit_83960",
-      "target_path": "build/expected/src/unit_83960.o",
-      "metadata": {
-        "progress_categories": [
-          "libultra"
-        ],
-        "source_path": "src/unit_83960.c",
-        "complete": false
-      },
-      "base_path": "build/base/src/unit_83960.o"
-    },
-    {
-      "name": "libultra/unit_83970",
-      "target_path": "build/expected/src/unit_83970.o",
-      "metadata": {
-        "progress_categories": [
-          "libultra"
-        ],
-        "source_path": "src/unit_83970.c",
-        "complete": false
-      },
-      "base_path": "build/base/src/unit_83970.o"
-    },
-    {
-      "name": "libultra/unit_83980",
-      "target_path": "build/expected/src/unit_83980.o",
-      "metadata": {
-        "progress_categories": [
-          "libultra"
-        ],
-        "source_path": "src/unit_83980.c",
-        "complete": false
-      },
-      "base_path": "build/base/src/unit_83980.o"
-    },
-    {
-      "name": "libultra/unit_83990",
-      "target_path": "build/expected/src/unit_83990.o",
-      "metadata": {
-        "progress_categories": [
-          "libultra"
-        ],
-        "source_path": "src/unit_83990.c",
-        "complete": false
-      },
-      "base_path": "build/base/src/unit_83990.o"
+      "base_path": "build/base/asm/libultra/os/parameters.o"
     },
     {
       "name": "libultra/unit_839A0",
@@ -2331,28 +2321,28 @@
       "base_path": "build/base/src/unit_839C0.o"
     },
     {
-      "name": "libultra/unit_83D50",
-      "target_path": "build/expected/src/unit_83D50.o",
+      "name": "libultra/os/exceptasm",
+      "target_path": "build/expected/asm/libultra/os/exceptasm.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_83D50.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/os/exceptasm.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_83D50.o"
+      "base_path": "build/base/asm/libultra/os/exceptasm.o"
     },
     {
-      "name": "libultra/unit_846C0",
-      "target_path": "build/expected/src/unit_846C0.o",
+      "name": "libultra/os/interrupt",
+      "target_path": "build/expected/asm/libultra/os/interrupt.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_846C0.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/os/interrupt.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_846C0.o"
+      "base_path": "build/base/asm/libultra/os/interrupt.o"
     },
     {
       "name": "libultra/unit_84750",
@@ -2403,88 +2393,136 @@
       "base_path": "build/base/src/unit_84BB0.o"
     },
     {
-      "name": "libultra/unit_84BD0",
-      "target_path": "build/expected/src/unit_84BD0.o",
+      "name": "libultra/os/invalicache",
+      "target_path": "build/expected/asm/libultra/os/invalicache.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_84BD0.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/os/invalicache.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_84BD0.o"
+      "base_path": "build/base/asm/libultra/os/invalicache.o"
     },
     {
-      "name": "libultra/unit_84C50",
-      "target_path": "build/expected/src/unit_84C50.o",
+      "name": "libultra/os/writebackdcache",
+      "target_path": "build/expected/asm/libultra/os/writebackdcache.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_84C50.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/os/writebackdcache.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_84C50.o"
+      "base_path": "build/base/asm/libultra/os/writebackdcache.o"
     },
     {
-      "name": "libultra/unit_84CD0",
-      "target_path": "build/expected/src/unit_84CD0.o",
+      "name": "libultra/libc/bcmp",
+      "target_path": "build/expected/asm/libultra/libc/bcmp.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_84CD0.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/libc/bcmp.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_84CD0.o"
+      "base_path": "build/base/asm/libultra/libc/bcmp.o"
     },
     {
-      "name": "libultra/unit_858D0",
-      "target_path": "build/expected/src/unit_858D0.o",
+      "name": "libultra/unit_84DE0",
+      "target_path": "build/expected/src/unit_84DE0.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_858D0.c",
-        "complete": false
+        "source_path": "src/unit_84DE0.c",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_858D0.o"
+      "base_path": "build/base/src/unit_84DE0.o"
     },
     {
-      "name": "libultra/unit_858E0",
-      "target_path": "build/expected/src/unit_858E0.o",
+      "name": "libultra/os/getcause",
+      "target_path": "build/expected/asm/libultra/os/getcause.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_858E0.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/os/getcause.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_858E0.o"
+      "base_path": "build/base/asm/libultra/os/getcause.o"
     },
     {
-      "name": "libultra/unit_858F0",
-      "target_path": "build/expected/src/unit_858F0.o",
+      "name": "libultra/os/getsr",
+      "target_path": "build/expected/asm/libultra/os/getsr.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_858F0.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/os/getsr.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_858F0.o"
+      "base_path": "build/base/asm/libultra/os/getsr.o"
     },
     {
-      "name": "libultra/unit_85900",
-      "target_path": "build/expected/src/unit_85900.o",
+      "name": "libultra/os/setcompare",
+      "target_path": "build/expected/asm/libultra/os/setcompare.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_85900.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/os/setcompare.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_85900.o"
+      "base_path": "build/base/asm/libultra/os/setcompare.o"
+    },
+    {
+      "name": "libultra/os/setfpccsr",
+      "target_path": "build/expected/asm/libultra/os/setfpccsr.o",
+      "metadata": {
+        "progress_categories": [
+          "libultra"
+        ],
+        "source_path": "tools/ultralib/src/os/setfpccsr.s",
+        "complete": true
+      },
+      "base_path": "build/base/asm/libultra/os/setfpccsr.o"
+    },
+    {
+      "name": "libultra/os/setsr",
+      "target_path": "build/expected/asm/libultra/os/setsr.o",
+      "metadata": {
+        "progress_categories": [
+          "libultra"
+        ],
+        "source_path": "tools/ultralib/src/os/setsr.s",
+        "complete": true
+      },
+      "base_path": "build/base/asm/libultra/os/setsr.o"
+    },
+    {
+      "name": "libultra/os/setwatchlo",
+      "target_path": "build/expected/asm/libultra/os/setwatchlo.o",
+      "metadata": {
+        "progress_categories": [
+          "libultra"
+        ],
+        "source_path": "tools/ultralib/src/os/setwatchlo.s",
+        "complete": true
+      },
+      "base_path": "build/base/asm/libultra/os/setwatchlo.o"
+    },
+    {
+      "name": "libultra/unit_85930",
+      "target_path": "build/expected/src/unit_85930.o",
+      "metadata": {
+        "progress_categories": [
+          "libultra"
+        ],
+        "source_path": "src/unit_85930.c",
+        "complete": true
+      },
+      "base_path": "build/base/src/unit_85930.o"
     },
     {
       "name": "libultra/unit_85950",
@@ -2547,28 +2585,28 @@
       "base_path": "build/base/src/unit_85BC0.o"
     },
     {
-      "name": "libultra/unit_85CA0",
-      "target_path": "build/expected/src/unit_85CA0.o",
+      "name": "libultra/os/maptlbrdb",
+      "target_path": "build/expected/asm/libultra/os/maptlbrdb.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_85CA0.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/os/maptlbrdb.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_85CA0.o"
+      "base_path": "build/base/asm/libultra/os/maptlbrdb.o"
     },
     {
-      "name": "libultra/unit_85D00",
-      "target_path": "build/expected/src/unit_85D00.o",
+      "name": "libultra/os/unmaptlball",
+      "target_path": "build/expected/asm/libultra/os/unmaptlball.o",
       "metadata": {
         "progress_categories": [
           "libultra"
         ],
-        "source_path": "src/unit_85D00.c",
-        "complete": false
+        "source_path": "tools/ultralib/src/os/unmaptlball.s",
+        "complete": true
       },
-      "base_path": "build/base/src/unit_85D00.o"
+      "base_path": "build/base/asm/libultra/os/unmaptlball.o"
     },
     {
       "name": "libultra/unit_85D50",
@@ -2781,8 +2819,10 @@
         "progress_categories": [
           "libc"
         ],
-        "source_path": "asm/libc/ll.s"
-      }
+        "source_path": "asm/libc/ll.s",
+        "complete": true
+      },
+      "base_path": "build/base/asm/libc/ll.o"
     }
   ],
   "progress_categories": [

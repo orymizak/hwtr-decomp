@@ -61,11 +61,15 @@ Each task proposes the final file name in the table below; R1 applies all rename
       (`-O1`). `ll.s` is KMC's handwritten assembly (not compiler output): named
       (`__ll_udivrem`, `__ll_udivrem32`, `__moddi3`, `__fixdfdi`, `__floatdidf`, `__ll_pad`) and
       left for U1 to count like libultra's `.s`. Data: `__ctype`, `__sincos_atan`, `__rand_seed`.
-- [ ] **U1** libultra: identify `func_800E2D40`…`func_800E2D90`; replace the 32
-      `INCLUDE_ASM` functions with ultralib's original `.s` files; objdiff counts them.
-      Count `asm/libc/ll.s` (KMC handwritten, 10 functions) the same way.
+- [x] **U1** (2026-12-01) libultra: `func_800E2D40`…`func_800E2D90` identified as ultralib
+      `parameters.s` (0x60 padding + low-memory ABS symbols); replaced all 32 `INCLUDE_ASM`
+      functions (and `__osPopThread` match-debt) with 22 original `.s` files built directly
+      from `tools/ultralib/src/` (`VERSION_J`, `_FINALROM`). `objdiff_report.py` counts
+      ultralib `.s`, `asm/libc/ll.s` and `asm/1000.s` as complete (**100.00 % objdiff**).
 - [ ] **U2** Library names: the 123 `D_`, 22 `unk` and 6 `func_` left in `src/unit_7*`–`8*`
-      (libultra, nusys, n_audio), named after ultralib/nusys sources.
+      (libultra, nusys, n_audio), named after ultralib/nusys sources. Note from U1:
+      `D_8000030C`/`D_8000031C` are `osResetType`/`osAppNMIBuffer` (already defined by
+      `parameters.s`); `D_80101BE0` is `__libm_qnan_f` (`tools/ultralib/src/gu/libm_vals.s`).
 - [ ] **L1** Car physics: `unit_31E10` (Car), `include/car.h`, `unit_47B70`, `unit_4D480`
       (RigidBody), `unit_48FA0` (Quat), `unit_48B00` (Array/RefList), `unit_464D0` (Debris).
 - [ ] **L2** AI: `unit_22440`.

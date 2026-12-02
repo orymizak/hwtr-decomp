@@ -1,7 +1,7 @@
 #include "common.h"
 #include "include_asm.h"
 typedef struct { u32 inst1; u32 inst2; u32 inst3; u32 inst4; } ExcVecI_;
-extern ExcVecI_ __osException;
+extern ExcVecI_ __osExceptionPreamble;
 extern u32 D_8014C6F8;
 extern u64 D_800FC7F0;
 extern s32 osViClock;
@@ -67,10 +67,10 @@ void osInitialize(void) {
     }
     while (__osSiRawWriteIo(0x1FC007FC, pifdata | 8)) {
     }
-    *(ExcVecI_ *)0x80000000 = __osException;
-    *(ExcVecI_ *)0x80000080 = __osException;
-    *(ExcVecI_ *)0x80000100 = __osException;
-    *(ExcVecI_ *)0x80000180 = __osException;
+    *(ExcVecI_ *)0x80000000 = __osExceptionPreamble;
+    *(ExcVecI_ *)0x80000080 = __osExceptionPreamble;
+    *(ExcVecI_ *)0x80000100 = __osExceptionPreamble;
+    *(ExcVecI_ *)0x80000180 = __osExceptionPreamble;
     osWritebackDCache((void *)0x80000000, 0x190);
     osInvalICache((void *)0x80000000, 0x190);
     __createSpeedParam();

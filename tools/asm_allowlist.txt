@@ -14,5 +14,3 @@ src/unit_6E610.c	register s32 rate asm("$4");
 src/unit_6E610.c	register s32 v7f asm("$3");
 src/unit_6E610.c	register void *wb asm("$3");
 src/unit_72FB0.c	asm("nop");
-src/unit_83D50.c	register OSThread *t asm("$2");
-src/unit_83D50.c	register OSThread *next asm("$25");

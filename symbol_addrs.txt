@@ -66,7 +66,11 @@ LZ_AdvanceBits = 0x8007F378; // type:func
 // libultra: núcleo
 osInitialize = 0x800E2E60; // type:func
 osGetMemSize = 0x800E2DC0; // type:func
-__osException = 0x800E3150; // type:func
+__osExceptionPreamble = 0x800E3150; // type:func
+__osException = 0x800E3160; // type:func
+__osCleanupThread = 0x800E3AA8; // type:func
+__osThreadSave = 0x801345D0; // size:0x1B0
+__osFaultedThread = 0x800FB614;
 __osEnqueueAndYield = 0x800E37CC; // type:func
 __osEnqueueThread = 0x800E38D4; // type:func
 __osPopThread = 0x800E391C; // type:func

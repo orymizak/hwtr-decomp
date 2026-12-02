@@ -1,8 +1,3 @@
-/* Fixed low-memory variables set by the boot code (see PR/os_system.h). */
-osTvType = 0x80000300;
-osRomBase = 0x80000308;
-/* Entry point inside the exception handler assembly (exceptasm.s). */
-__osCleanupThread = __osException + 0x958;
 /* Microcode text inside the rsp_text blob (rspboot and the ucode table D_800F1CC8):
    relative to the blob so they move with it. */
 D_800E7AA0 = _binary_assets_rsp_text_bin_start;

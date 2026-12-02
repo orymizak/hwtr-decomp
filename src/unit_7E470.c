@@ -52,4 +52,3 @@ f32 sinf(f32 x) {
     return (D_80101B40);
 }
 
-INCLUDE_ASM("asm/nonmatchings/unit_7E470", bcopy);

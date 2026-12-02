@@ -38,7 +38,6 @@ extern OSPiHandle* __osCurrentHandle[2];
 // TODO: this comes from a header
 #ident "$Revision: 1.17 $"
 
-INCLUDE_ASM("asm/nonmatchings/unit_788B0", osSetIntMask);
 
 
 
