@@ -658,19 +658,6 @@ u8 Race_IsFinished(void) {
     return ok;
 }
 
-/* NON_MATCHING 203/211 words: the clamp branch layout and the tail match (storing the lerp / 100 back
- * into t makes the div result a global pseudo, so it lands in $f2 like in the ROM). FP register
- * allocation in the clamp still differs: b prefers $f0, so 1.0 lands in $f8 instead of $f0 (and b in
- * $f0 instead of $f8). D_80138D40 as array fixes store scheduling.
- * TODO(match-debt): the goto layout and the do/while (0) block (found by the permuter; it fixes a = $f6)
- * stand in for whatever construct put the clamp arms out of line. */
-#ifdef NON_MATCHING
-#include "common.h"
-#include "race.h"
-#include "input.h"
-#include "physics.h"
-#include "include_asm.h"
-#include "car.h"
 extern u8 gHumanRacer[];
 extern s32 (*sysInputGetControl[])(s32, s32);
 extern u8 D_80138D40[];
@@ -679,9 +666,7 @@ extern u8 D_80138D72;
 void RaceCam_SetFlag4A(u8, u8);
 void Hud_SetVisible(u8, u8);
 
-void Race_ReadPlayerControls(pl)
-u8 pl;
-{
+void Race_ReadPlayerControls(u8 pl) {
     Car *c = Car_Get(gHumanRacer[pl]);
     f32 s;
     f32 lim;
@@ -705,29 +690,9 @@ u8 pl;
         f32 b = D_80138D72;
 
         t = 1.0f - (c->fBC - lim) / (2304.0f - lim);
-        if (t < 0.0f) {
-            goto zero;
-        }
-        do {
-            if (1.0f < t) {
-                goto one;
-            }
-            if (t < 0.0f) {
-                goto zero2;
-            }
-            goto done;
-        zero:
-            t = 0.0f;
-            goto done;
-        one:
-            t = 1.0f;
-            goto done;
-        zero2:
-            t = 0.0f;
-        done:
-            t = (t * (b - a) + a) / 100.0f;
-            c->yaw = t * c->yaw;
-        } while (0);
+        t = ((t < 0.0f ? 0.0f : t) > 1.0f) ? 1.0f : (t < 0.0f ? 0.0f : t);
+        t = (t * (b - a) + a) / 100.0f;
+        c->yaw = t * c->yaw;
     }
     c->unk014 = (f32)(u8)sysInputGetControl[0](pl, 2) / 255.0f;
     c->unk018 = (f32)(u8)sysInputGetControl[0](pl, 3) / 255.0f;
@@ -740,9 +705,6 @@ u8 pl;
     RaceCam_SetFlag4A(pl, sysInputGetControl[0](pl, 11));
     Hud_SetVisible(pl, sysInputGetControl[0](pl, 12));
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/unit_2C6A0", Race_ReadPlayerControls);
-#endif
 
 s32 Race_GetPhase(void) {
     return gRacePhase;

@@ -1555,12 +1555,6 @@ void Coll_UpdateRooms(void) {
     }
 }
 
-/* TODO(match-debt): 899/1061 words (4244/4244 B exact, s67, up from 887/1061 in s63 via DotPW_(&carUp[id], &tmp)
- * and `dist = ...; if (dist < o->b.rad)` in Pass 3). Passes 1 (87/90) and 4 (162/164) match structurally 100%;
- * residual is frame 0x3F0 vs 0x400 (in Pass 2, GCC loop.c runs out of hoisting threshold 1 insn before moving
- * `id*12` out of the `rn` loop and `$sp+0x10` out of the `node` loop, keeping `($sp+0x10)+id*24` in $fp instead
- * of spilling to 0x394($sp) and forcing $fp/$s7->$t8 across passes). */
-#ifdef NON_MATCHING
 typedef struct {
     /* 0x00 */ f32 f154;
     /* 0x04 */ u8 flags;
@@ -1642,10 +1636,6 @@ typedef struct {
 
 typedef struct { Vec3f n; f32 d; u16 e; u16 f; } PlPW_;
 
-static inline f32 DotPW_(Vec3f *a, Vec3f *b) {
-    return a->x * b->x + a->y * b->y + a->z * b->z;
-}
-
 void Coll_ProbeWheels(void) {
     Vec3f tmp;
     Vec3f q0;
@@ -1684,6 +1674,7 @@ void Coll_ProbeWheels(void) {
     u32 j;
     u32 roomIdx;
     f32 d0, d1, t, s, inv, dist, dotN, pen, force, k;
+    f32 e0, e1;
 
     for (node = (LnkPW_ *)gCollRacers; node != NULL; node = node->next) {
         o = node->obj;
@@ -1715,6 +1706,8 @@ void Coll_ProbeWheels(void) {
                 room = &gCollLevel->rooms[roomIdx];
                 if (room->flags & 0x800) {
                     f32 pd0, pd1;
+                    f32 scale = 0.01f;
+                    f32 minDot = 0.9f;
                     rpos.x = (f32)(room->x << 8);
                     rpos.y = (f32)(room->y << 8);
                     rpos.z = (f32)(room->z << 8);
@@ -1754,21 +1747,21 @@ void Coll_ProbeWheels(void) {
                             p0.x = q0.x * t + q2.x * s;
                             p0.y = q0.y * t + q2.y * s;
                             p0.z = q0.z * t + q2.z * s;
-                            p1.x = q3.x * s + q1.x * t;
-                            p1.y = q3.y * s + q1.y * t;
-                            p1.z = q3.z * s + q1.z * t;
-                            u.x = (p1.x - p0.x) * 0.01f;
-                            u.y = (p1.y - p0.y) * 0.01f;
-                            u.z = (p1.z - p0.z) * 0.01f;
+                            p1.x = q1.x * t + q3.x * s;
+                            p1.y = q1.y * t + q3.y * s;
+                            p1.z = q1.z * t + q3.z * s;
+                            u.x = (p1.x - p0.x) * scale;
+                            u.y = (p1.y - p0.y) * scale;
+                            u.z = (p1.z - p0.z) * scale;
                             tmp.x = wpos.x - p0.x;
                             tmp.y = wpos.y - p0.y;
                             tmp.z = wpos.z - p0.z;
-                            d0 = u.x * tmp.x + u.y * tmp.y + u.z * tmp.z;
+                            e0 = u.x * tmp.x + u.y * tmp.y + u.z * tmp.z;
                             tmp.x = p1.x - wpos.x;
                             tmp.y = p1.y - wpos.y;
                             tmp.z = p1.z - wpos.z;
-                            d1 = u.x * tmp.x + u.y * tmp.y + u.z * tmp.z;
-                            t = d0 / (d0 + d1);
+                            e1 = u.x * tmp.x + u.y * tmp.y + u.z * tmp.z;
+                            t = e0 / (e0 + e1);
                             s = 1.0f - t;
                             v.x = (q2.x - q0.x) * s + (q3.x - q1.x) * t;
                             v.y = (q2.y - q0.y) * s + (q3.y - q1.y) * t;
@@ -1784,8 +1777,8 @@ void Coll_ProbeWheels(void) {
                             u.y = wpos.y - p0.y;
                             u.z = wpos.z - p0.z;
                             dist = tmp.x * u.x + tmp.y * u.y + tmp.z * u.z;
-                            dotN = DotPW_(&carUp[id], &tmp);
-                            if (dotN > 0.9f) {
+                            dotN = carUp[id].x * tmp.x + carUp[id].y * tmp.y + carUp[id].z * tmp.z;
+                            if (dotN > minDot) {
                                 pen = -((dist - wheelRad[id][j]) / dotN);
                                 if (pen > bestDist[id][j]) {
                                     bestDist[id][j] = pen;
@@ -1891,9 +1884,6 @@ void Coll_ProbeWheels(void) {
         }
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/unit_39C90", Coll_ProbeWheels);
-#endif
 
 typedef struct { Vec3f n; f32 d; s16 e; u16 f; } PlFGP_;
 typedef struct {

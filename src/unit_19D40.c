@@ -22,9 +22,6 @@ s32 Memory_Alloc(s32);
 f32 Math_Atan2(f32, f32);
 extern s32 D_8014551C;
 
-/* TODO(match-debt): 591/677 words (2708/2708 B, s52). 0 opcode/scheduling diffs;
- * residual is pure $s0..$s6 rotation (curTex gets $s6 instead of $s0 in GCC 2.7.2 global.c). */
-#ifdef NON_MATCHING
 typedef struct {
     u8 p0[2];
     u16 cmdCount;
@@ -46,8 +43,9 @@ typedef struct {
 } MeshStats_;
 
 extern MeshStats_ D_800F2180;
-extern struct { u8 v; } gLowRes;
-Gfx *Gfx_LoadTexture(Gfx *dl, TexEnt_ *tex);
+typedef struct { u8 v; } LowRes_;
+extern LowRes_ gLowRes;
+Gfx *Gfx_LoadTexture(Gfx *dl, void *tex);
 
 static inline u32 DecodeGeomMode_(u32 bits) {
     u32 mode;
@@ -165,14 +163,17 @@ void Mesh_BuildDisplayList(MeshDl_ *mesh, Vtx *vtx, Gfx *dl, TexEnt_ *texs, s32 
             p += 1;
             break;
 
-        case 3:
-            curTex = p[0];
-            curTex &= 0xF;
-            curTex += p[1] << 4;
+        case 3: {
+            u32 tex;
+            tex = p[0];
+            tex &= 0xF;
+            tex += p[1] << 4;
             p += 2;
-            dl = Gfx_LoadTexture(dl, &texs[curTex]);
+            dl = Gfx_LoadTexture(dl, &texs[tex]);
+            curTex = tex;
             pendingTri = 0;
             break;
+        }
 
         case 4:
             gSPTexture(dl++, (p[1] << 9) - 1, (p[2] << 9) - 1, 0, G_TX_RENDERTILE, (p[0] & 0xF) ? G_ON : G_OFF);
@@ -295,9 +296,6 @@ void Mesh_BuildDisplayList(MeshDl_ *mesh, Vtx *vtx, Gfx *dl, TexEnt_ *texs, s32 
 
     gSPEndDisplayList(dl++);
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/unit_19D40", Mesh_BuildDisplayList);
-#endif
 
 typedef struct { u16 end; u16 posOff; u16 uvOff; u16 colOff; } MeshChunk_;
 typedef struct { s16 x; s16 y; s16 z; } Pos3s_;
@@ -459,10 +457,6 @@ typedef struct {
     u8 h;
     u8 pad[6];
 } Tex8_;
-
-typedef struct { u8 v; } LowRes_;
-extern LowRes_ gLowRes;
-Gfx *Gfx_LoadTexture(Gfx *dl, Tex8_ *tex);
 
 void Mesh_BuildMaterialDL(SubMesh_ *sub, Tex8_ *tex, u8 alpha) {
     MatEntry_ *ent;

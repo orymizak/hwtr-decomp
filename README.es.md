@@ -20,9 +20,9 @@ La ROM se reconstruye idéntica; el código restante sigue en ensamblador genera
 <!-- progress -->
 | Zona | Funciones | Bytes de código | Avance |
 |---|---|---|---|
-| total | 1850/1915 | 520160/554576 | 93.79 % |
-| juego | 1366/1373 | 422640/446896 | 94.57 % |
-| audio | 187/188 | 31824/32608 | 97.60 % |
+| total | 1858/1915 | 545200/554576 | 98.31 % |
+| juego | 1373/1373 | 446896/446896 | 100.00 % |
+| audio | 188/188 | 32608/32608 | 100.00 % |
 | sistema | 87/87 | 10064/10064 | 100.00 % |
 | libultra | 210/242 | 55632/60640 | 91.74 % |
 | libc | 0/25 | 0/4368 | 0.00 % |

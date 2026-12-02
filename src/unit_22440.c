@@ -4,56 +4,8 @@
 #include "race.h"
 typedef struct { Vec3f p; u8 pad[0x7C]; } BlkD_;
 typedef struct { u8 id; u8 p1[0xBF]; f32 m[3][3]; } CarD_;
-typedef struct {
-    /* 0x000 */ u8 id;
-    /* 0x001 */ u8 p1[3];
-    /* 0x004 */ u8 *car;
-    /* 0x008 */ union {
-        struct { u8 p8[0x1C]; f32 f24; } s;
-        BlkD_ blk;
-    } u8_;
-    /* 0x090 */ u8 ok;
-    /* 0x091 */ u8 p91[3];
-    /* 0x094 */ Vec3f v94[4];
-    /* 0x0C4 */ f32 m[3][3];
-    /* 0x0E8 */ Vec3f h1[10];
-    /* 0x160 */ s32 n160;
-    /* 0x164 */ Vec3f h2[10];
-    /* 0x1DC */ s32 n1DC;
-    /* 0x1E0 */ Vec3f v1E0;
-    /* 0x1EC */ Vec3f v1EC;
-    /* 0x1F8 */ s32 z1F8;
-    /* 0x1FC */ f32 f1FC;
-    /* 0x200 */ s32 z200;
-    /* 0x204 */ s32 z204;
-    /* 0x208 */ u8 braking;
-    /* 0x209 */ u8 p209[3];
-    /* 0x20C */ f32 f20C;
-    /* 0x210 */ u8 p210[4];
-    /* 0x214 */ s32 z214;
-    /* 0x218 */ f32 f218;
-    /* 0x21C */ Vec3f v21C;
-    /* 0x228 */ Vec3f v228;
-    /* 0x234 */ Vec3f v234;
-    /* 0x240 */ Vec3f v240;
-    /* 0x24C */ s32 ctlTimer;
-    /* 0x250 */ f32 throttle;
-    /* 0x254 */ f32 steer;
-    /* 0x258 */ f32 f258;
-    /* 0x25C */ f32 f25C;
-    /* 0x260 */ f32 f260;
-    /* 0x264 */ u32 u264;
-    /* 0x268 */ s32 z268;
-    /* 0x26C */ s32 z26C;
-    /* 0x270 */ u8 p270[0x30];
-    /* 0x2A0 */ s32 s2A0;
-    /* 0x2A4 */ u8 b2A4;
-    /* 0x2A5 */ u8 b2A5;
-    /* 0x2A6 */ u8 p2A6[2];
-} Slot85_;
 typedef struct { Vec3f p; u8 pad[0x7C]; } BlkG_;
 typedef struct { u8 id; u8 p1[0x7B]; Vec3f v7C; f32 f88; u8 p8C[0xC]; Vec3f pos; Vec3f vA4; u8 pB0[0xC]; s32 zBC; f32 m[3][3]; Vec3f vE4; u8 pF0[0x444]; f32 f534; } CarG_;
-typedef struct { u8 id; u8 p1[7]; BlkG_ blk; u8 ok; u8 p91[3]; Vec3f v94[4]; f32 m[3][3]; Vec3f h1[10]; s32 n160; Vec3f h2[10]; s32 n1DC; Vec3f v1E0; Vec3f v1EC; s32 z1F8; f32 f1FC; s32 z200; s32 z204; u8 b208; u8 p209[3]; f32 f20C; u8 p210[4]; s32 z214; f32 f218; Vec3f v21C; Vec3f v228; Vec3f v234; Vec3f v240; Vec3f v24C; f32 f258; f32 f25C; f32 f260; u32 u264; s32 z268; s32 z26C; u8 p270[0x30]; s32 s2A0; u8 b2A4; u8 b2A5; u8 p2A6[2]; } SlotG_;
 extern u8 D_80138D3E;
 extern u8 D_80138D3F;
 extern f32 D_80115828;
@@ -62,18 +14,11 @@ extern f32 D_80115830;
 extern u32 D_80115854;
 u8 Bld_InitRacer(BlkG_ *, u8);
 u32 RaceClock_Get(void);
-#ifndef NON_MATCHING
-extern Slot85_ gAi[];
-#endif
 extern s32 D_80115824;
 extern f32 D_80115820;
 void Ai_ApplyImpulse(Car *);
 extern u8 D_80114838;
 
-/* TODO(match-debt): 3257/3280 words (13120/13120 B exact, frame 0x3C8 exact, s72).
- * Only 23 words remain: Loop 3 1w sched (0x594/0x59C), Loop 4 D_80138D51.b0 hoist (7w, 0x748/0x978),
- * Loop 18 $s5/$s6 swap (9w, 0x2880..0x2C2C), and 3 single-word scheduling diffs (0xAE8, 0x2D90, 0x32AC). */
-#ifdef NON_MATCHING
 typedef struct {
     /* 0x00 */ Vec3f pos;
     /* 0x0C */ f32 c;
@@ -116,15 +61,15 @@ typedef struct {
     /* 0x1DC */ u32 n1DC;
     /* 0x1E0 */ Vec3f v1E0;
     /* 0x1EC */ Vec3f v1EC;
-    /* 0x1F8 */ f32 latPos;
+    /* 0x1F8 */ union { f32 f; s32 z; } latPos;
     /* 0x1FC */ f32 latTarget;
-    /* 0x200 */ f32 latVel;
-    /* 0x204 */ f32 latAcc;
+    /* 0x200 */ union { f32 f; s32 z; } latVel;
+    /* 0x204 */ union { f32 f; s32 z; } latAcc;
     /* 0x208 */ u8 braking;
     /* 0x209 */ u8 p209[3];
     /* 0x20C */ f32 f20C;
     /* 0x210 */ f32 stepDist;
-    /* 0x214 */ f32 rampScale;
+    /* 0x214 */ union { f32 f; s32 z; } rampScale;
     /* 0x218 */ f32 f218;
     /* 0x21C */ Vec3f impVel;
     /* 0x228 */ Vec3f impForce;
@@ -137,8 +82,8 @@ typedef struct {
     /* 0x25C */ f32 maxRubber;
     /* 0x260 */ f32 curRubber;
     /* 0x264 */ u32 rubberTime;
-    /* 0x268 */ f32 rollTarget;
-    /* 0x26C */ f32 rollCur;
+    /* 0x268 */ union { f32 f; s32 z; } rollTarget;
+    /* 0x26C */ union { f32 f; s32 z; } rollCur;
     /* 0x270 */ s32 rollDir;
     /* 0x274 */ u16 stuntFlags;
     /* 0x276 */ u8 p276[2];
@@ -158,15 +103,17 @@ extern u8 D_80115844;
 extern u8 gAiPhysicsCarCount;
 extern Car *gAiPhysicsCar0;
 typedef struct {
-    u8 b0; /* D_80138D51.b0 */
-    u8 b1; /* D_80138D51.b1 */
-    u8 b2; /* D_80138D51.b2 */
-    u8 b3; /* D_80138D51.b3 */
-    u8 b4; /* D_80138D51.b4 */
-    u8 b5; /* D_80138D51.b5 */
-    u8 b6; /* D_80138D51.b6 */
+    u8 b50; /* 0x80138D50 */
+    u8 b0;  /* 0x80138D51 */
+    u8 b1;  /* 0x80138D52 */
+    u8 b2;  /* 0x80138D53 */
+    u8 b3;  /* 0x80138D54 */
+    u8 b4;  /* 0x80138D55 */
+    u8 b5;  /* 0x80138D56 */
+    u8 b6;  /* 0x80138D57 */
 } AiCfg_;
-extern AiCfg_ D_80138D51;
+extern AiCfg_ D_80138D50;
+#define D_80138D51 D_80138D50
 
 typedef struct { f32 x, y, z, d; } PlaneAi_;
 u8 Bld_StepRacer(TrkAi_ *a, f32 dt, u8 flag, PlaneAi_ n);
@@ -196,6 +143,7 @@ void Ai_Step(u32 dtMs) {
     f32 rollM[3][4];
     Vec3f diff, proj;
     s32 i, j, k;
+    f32 s;
     Car *car;
     SlotAi_ *ai;
     s32 numFree = 0;
@@ -231,9 +179,9 @@ void Ai_Step(u32 dtMs) {
             ai->stepDist = (f32)dtMs * ((ai->f20C + 100.0f) / 100.0f);
             ai->stepDist *= ai->curRubber;
             ai->stepDist *= ((ai->throttle + 100.0f) / 100.0f);
-            if (ai->rampScale < 1.0f) {
-                ai->rampScale += 0.05f;
-                ai->stepDist *= ai->rampScale;
+            if (ai->rampScale.f < 1.0f) {
+                ai->rampScale.f += 0.05f;
+                ai->stepDist *= ai->rampScale.f;
             }
             if (ai->stepDist < 5.0f) {
                 ai->stepDist = 5.0f;
@@ -267,9 +215,9 @@ void Ai_Step(u32 dtMs) {
                     }
                     for (j = 0; j < 2; j++) {
                         if (cand[j] != 0) {
-                            if (ai->latPos > 0.0f && (ai->blk.w[j] & 0x20000000) != 0) {
+                            if (ai->latPos.f > 0.0f && (ai->blk.w[j] & 0x20000000) != 0) {
                                 weight[j] += 20;
-                            } else if (ai->latPos < 0.0f && (ai->blk.w[j] & 0x40000000) != 0) {
+                            } else if (ai->latPos.f < 0.0f && (ai->blk.w[j] & 0x40000000) != 0) {
                                 weight[j] += 20;
                             }
                         }
@@ -290,14 +238,16 @@ void Ai_Step(u32 dtMs) {
                     }
                     {
                         s32 cap = 255;
+                        s32 rem;
                         if (totalWeight <= 255) {
                             cap = totalWeight;
                         }
                         totalWeight = cap;
-                    }
-                    for (j = 0; j < 2; j++) {
-                        if (cand[j] == 1) {
-                            weight[j] += (255 - totalWeight) / numFree;
+                        rem = 255 - totalWeight;
+                        for (j = 0; j < 2; j++) {
+                            if (cand[j] == 1) {
+                                weight[j] += rem / numFree;
+                            }
                         }
                     }
                     ai->blk.sel = 0;
@@ -343,30 +293,28 @@ void Ai_Step(u32 dtMs) {
                 }
                 break;
             case 0:
-                if (FABS_(ai->latPos - ai->latTarget) < 1.0f) {
+                if (FABS_(ai->latPos.f - ai->latTarget) < 1.0f) {
                     ai->latTarget = (s32)Ai_Rand_Step_(201) - 100;
-                    if (FABS_(ai->latPos) < (f32)D_80138D51.b1) {
-                        if (ai->latPos < 0.0f) {
-                            ai->latPos = -(f32)D_80138D51.b1;
+                    if (FABS_(ai->latPos.f) < (f32)D_80138D51.b1) {
+                        if (ai->latPos.f < 0.0f) {
+                            ai->latPos.f = -(f32)D_80138D51.b1;
                         } else {
-                            ai->latPos = (f32)D_80138D51.b1;
+                            ai->latPos.f = (f32)D_80138D51.b1;
                         }
                     }
                 }
                 break;
             }
             tgt = ai->latTarget + ai->steer;
-            lim = ai->blk.c - (f32)D_80138D51.b0;
-            tgt = (tgt < lim) ? tgt : lim;
-            lim = -ai->blk.d10 + (f32)D_80138D51.b0;
-            tgt = (tgt > lim) ? tgt : lim;
-            ai->latAcc = tgt - (ai->latPos + ai->latVel);
-            ai->latAcc = (ai->latAcc < 200.0f) ? ai->latAcc : 200.0f;
-            ai->latAcc = (ai->latAcc > -200.0f) ? ai->latAcc : -200.0f;
-            ai->latVel += dt * ai->latAcc;
-            ai->latVel = (ai->latVel < 40.0f) ? ai->latVel : 40.0f;
-            ai->latVel = (ai->latVel > -40.0f) ? ai->latVel : -40.0f;
-            ai->latPos += dt * ai->latVel;
+            tgt = (tgt < ai->blk.c - (f32)D_80138D51.b0) ? tgt : (ai->blk.c - (f32)D_80138D51.b0);
+            tgt = (tgt > -ai->blk.d10 + (f32)D_80138D51.b0) ? tgt : (-ai->blk.d10 + (f32)D_80138D51.b0);
+            ai->latAcc.f = tgt - (ai->latPos.f + ai->latVel.f);
+            ai->latAcc.f = (ai->latAcc.f < 200.0f) ? ai->latAcc.f : 200.0f;
+            ai->latAcc.f = (ai->latAcc.f > -200.0f) ? ai->latAcc.f : -200.0f;
+            ai->latVel.f += dt * ai->latAcc.f;
+            ai->latVel.f = (ai->latVel.f < 40.0f) ? ai->latVel.f : 40.0f;
+            ai->latVel.f = (ai->latVel.f > -40.0f) ? ai->latVel.f : -40.0f;
+            ai->latPos.f += dt * ai->latVel.f;
         }
     }
 
@@ -377,11 +325,11 @@ void Ai_Step(u32 dtMs) {
             t4.x = ai->m[0][0];
             t4.y = ai->m[1][0];
             t4.z = ai->m[2][0];
-            ai->latPos = (ai->latPos > ai->blk.c) ? ai->blk.c : ai->latPos;
-            ai->latPos = (ai->latPos < -ai->blk.d10) ? -ai->blk.d10 : ai->latPos;
-            t4.x = t4.x * ai->latPos;
-            t4.y = t4.y * ai->latPos;
-            t4.z = t4.z * ai->latPos;
+            ai->latPos.f = (ai->blk.c < ai->latPos.f) ? ai->blk.c : ai->latPos.f;
+            ai->latPos.f = (ai->latPos.f < -ai->blk.d10) ? -ai->blk.d10 : ai->latPos.f;
+            t4.x = t4.x * ai->latPos.f;
+            t4.y = t4.y * ai->latPos.f;
+            t4.z = t4.z * ai->latPos.f;
             ai->pos.x = ai->centerPos.x + t4.x;
             ai->pos.y = ai->centerPos.y + t4.y;
             ai->pos.z = ai->centerPos.z + t4.z;
@@ -393,8 +341,8 @@ void Ai_Step(u32 dtMs) {
             ai->impVel.y += t5.y;
             ai->impVel.z += t5.z;
             ai->impVel.x *= 0.95f;
-            ai->impVel.z *= 0.95f;
             ai->impVel.y *= 0.95f;
+            ai->impVel.z *= 0.95f;
             ai->impForce.x *= 0.95f;
             ai->impForce.y *= 0.95f;
             ai->impForce.z *= 0.95f;
@@ -546,42 +494,42 @@ void Ai_Step(u32 dtMs) {
         ai = &gAi[i];
         car = ai->car;
         if (car->b4B8 == 0 && car->finished == 0 && car->state == 1 && ai->ok != 0) {
-            ai->rollTarget = (ai->blk.ang * dt) * ((car->fBC / 2304.0f) * (car->scale / 10.0f)) * 50.0f;
-            ai->rollTarget = (ai->rollTarget < 0.349f) ? ai->rollTarget : 0.349f;
-            ai->rollTarget = (ai->rollTarget > -0.349f) ? ai->rollTarget : -0.349f;
-            if (ai->rollCur < 0.0f) {
-                if (ai->rollTarget > ai->rollCur) {
+            ai->rollTarget.f = (ai->blk.ang * dt) * ((car->fBC / 2304.0f) * (car->scale / 10.0f)) * 50.0f;
+            ai->rollTarget.f = (ai->rollTarget.f < 0.349f) ? ai->rollTarget.f : 0.349f;
+            ai->rollTarget.f = (ai->rollTarget.f > -0.349f) ? ai->rollTarget.f : -0.349f;
+            if (ai->rollCur.f < 0.0f) {
+                if (ai->rollTarget.f > ai->rollCur.f) {
                     if (ai->rollDir > 0) {
-                        ai->rollCur += dt * 0.65f;
+                        ai->rollCur.f += dt * 0.65f;
                     }
                     ai->rollDir = 1;
-                    if (ai->rollCur > ai->rollTarget) {
-                        ai->rollCur = ai->rollTarget;
+                    if (ai->rollCur.f > ai->rollTarget.f) {
+                        ai->rollCur.f = ai->rollTarget.f;
                     }
-                } else if (ai->rollTarget < ai->rollCur) {
+                } else if (ai->rollTarget.f < ai->rollCur.f) {
                     if (ai->rollDir < 0) {
-                        ai->rollCur -= dt * 0.15f;
+                        ai->rollCur.f -= dt * 0.15f;
                     }
                     ai->rollDir = -1;
-                    if (ai->rollCur < ai->rollTarget) {
-                        ai->rollCur = ai->rollTarget;
+                    if (ai->rollCur.f < ai->rollTarget.f) {
+                        ai->rollCur.f = ai->rollTarget.f;
                     }
                 }
-            } else if (ai->rollTarget > ai->rollCur) {
+            } else if (ai->rollTarget.f > ai->rollCur.f) {
                 if (ai->rollDir > 0) {
-                    ai->rollCur += dt * 0.15f;
+                    ai->rollCur.f += dt * 0.15f;
                 }
                 ai->rollDir = 1;
-                if (ai->rollCur > ai->rollTarget) {
-                    ai->rollCur = ai->rollTarget;
+                if (ai->rollCur.f > ai->rollTarget.f) {
+                    ai->rollCur.f = ai->rollTarget.f;
                 }
-            } else if (ai->rollTarget < ai->rollCur) {
+            } else if (ai->rollTarget.f < ai->rollCur.f) {
                 if (ai->rollDir < 0) {
-                    ai->rollCur -= dt * 0.65f;
+                    ai->rollCur.f -= dt * 0.65f;
                 }
                 ai->rollDir = -1;
-                if (ai->rollCur < ai->rollTarget) {
-                    ai->rollCur = ai->rollTarget;
+                if (ai->rollCur.f < ai->rollTarget.f) {
+                    ai->rollCur.f = ai->rollTarget.f;
                 }
             }
         }
@@ -726,8 +674,8 @@ void Ai_Step(u32 dtMs) {
             rollM[2][2] = 1.0f;
             rollM[1][1] = 1.0f;
             rollM[0][0] = 1.0f;
-            c = cosf(ai->rollCur);
-            s = sinf(ai->rollCur);
+            c = cosf(ai->rollCur.f);
+            s = sinf(ai->rollCur.f);
             {
                 f32 r0, r1;
                 r0 = rollM[0][0] * c + rollM[0][1] * s;
@@ -804,28 +752,24 @@ void Ai_Step(u32 dtMs) {
                             t3s = 3.5f / car->k[23];
                         }
                     }
-                    if (ai->stuntDur > t1s) {
-                        if (Ai_Rand_Step_(2) == 0 || willCrash) {
-                            ai->stuntFlags = axis | 2;
-                            if (willCrash) {
-                                ai->stuntFlags |= 0x100;
-                            }
-                            if (Ai_Rand_Step_(2) == 0) {
-                                ai->stuntFlags |= 0x20;
-                            }
-                            if (ai->stuntDur > t2s) {
-                                if (Ai_Rand_Step_(2) == 0) {
-                                    ai->stuntFlags |= 0x40;
-                                } else if (ai->stuntDur > t3s && Ai_Rand_Step_(2) == 0) {
-                                    ai->stuntFlags |= 0x80;
-                                }
-                            }
-                            ai->stuntM[0][0] = car->rot.m[0][0]; ai->stuntM[0][1] = car->rot.m[0][1]; ai->stuntM[0][2] = car->rot.m[0][2];
-                            ai->stuntM[1][0] = car->rot.m[1][0]; ai->stuntM[1][1] = car->rot.m[1][1]; ai->stuntM[1][2] = car->rot.m[1][2];
-                            ai->stuntM[2][0] = car->rot.m[2][0]; ai->stuntM[2][1] = car->rot.m[2][1]; ai->stuntM[2][2] = car->rot.m[2][2];
-                        } else {
-                            ai->stuntFlags = 1;
+                    if (ai->stuntDur > t1s && (Ai_Rand_Step_(2) == 0 || willCrash)) {
+                        ai->stuntFlags = axis | 2;
+                        if (willCrash) {
+                            ai->stuntFlags |= 0x100;
                         }
+                        if (Ai_Rand_Step_(2) == 0) {
+                            ai->stuntFlags |= 0x20;
+                        }
+                        if (ai->stuntDur > t2s) {
+                            if (Ai_Rand_Step_(2) == 0) {
+                                ai->stuntFlags |= 0x40;
+                            } else if (ai->stuntDur > t3s && Ai_Rand_Step_(2) == 0) {
+                                ai->stuntFlags |= 0x80;
+                            }
+                        }
+                        ai->stuntM[0][0] = car->rot.m[0][0]; ai->stuntM[0][1] = car->rot.m[0][1]; ai->stuntM[0][2] = car->rot.m[0][2];
+                        ai->stuntM[1][0] = car->rot.m[1][0]; ai->stuntM[1][1] = car->rot.m[1][1]; ai->stuntM[1][2] = car->rot.m[1][2];
+                        ai->stuntM[2][0] = car->rot.m[2][0]; ai->stuntM[2][1] = car->rot.m[2][1]; ai->stuntM[2][2] = car->rot.m[2][2];
                     } else {
                         ai->stuntFlags = 1;
                     }
@@ -846,7 +790,7 @@ void Ai_Step(u32 dtMs) {
             (ai->stuntFlags & 2) != 0) {
             f32 ang = 1.0f - ai->blk.f20 / ai->stuntDur;
             f32 mult;
-            f32 c, s;
+            f32 c;
             ang = (1.0f - cosf(ang * 3.14159f)) * 0.5f;
             ang *= 6.28318f;
             if ((ai->stuntFlags & 0x20) != 0) {
@@ -872,11 +816,11 @@ void Ai_Step(u32 dtMs) {
             skewM[1][1] = 1.0f;
             skewM[0][0] = 1.0f;
             if ((ai->stuntFlags & 4) != 0) {
-                skewM[1][1] = c; skewM[2][2] = c;
-                skewM[2][1] = s; skewM[1][2] = -s;
+                skewM[1][1] = c; skewM[2][1] = s;
+                skewM[2][2] = c; skewM[1][2] = -s;
             } else if ((ai->stuntFlags & 8) != 0) {
-                skewM[0][0] = c; skewM[0][1] = -s;
-                skewM[1][0] = s; skewM[1][1] = c;
+                skewM[0][0] = c; skewM[1][0] = s;
+                skewM[1][1] = c; skewM[0][1] = -s;
             } else if ((ai->stuntFlags & 0x10) != 0) {
                 skewM[0][0] = c; skewM[0][2] = s;
                 skewM[2][0] = -s; skewM[2][2] = c;
@@ -898,7 +842,7 @@ void Ai_Step(u32 dtMs) {
         car = ai->car;
         if (car->b4B8 == 0 && car->finished == 0 && car->state == 1 && ai->ok != 0) {
             if (car->cnt3E7 != 0) {
-                f32 steer = ai->blk.ang / 2.0f - ai->rollCur * 2.25f;
+                f32 steer = ai->blk.ang / 2.0f - ai->rollCur.f * 2.25f;
                 steer = (steer < 0.5235984f) ? steer : 0.5235984f;
                 steer = (steer > -0.5235984f) ? steer : -0.5235984f;
                 car->yaw = -steer;
@@ -909,11 +853,15 @@ void Ai_Step(u32 dtMs) {
                 car->yaw = 0.0f;
             }
             {
-                f32 spd = car->fBC;
-                f32 *rp = &car->points[0].rate;
-                for (j = 0; j < car->nPoints; j++) {
-                    *rp = (spd / rp[-0x17]) * 2.0f;
-                    rp += 0x1C;
+                s = car->fBC;
+                j = 0;
+                if (j < car->nPoints) {
+                    f32 *rp = &car->points[0].rate;
+                    do {
+                        *rp = (s / rp[-0x17]) * 2.0f;
+                        j++;
+                        rp += 0x1C;
+                    } while (j < car->nPoints);
                 }
             }
         }
@@ -943,19 +891,15 @@ void Ai_Step(u32 dtMs) {
                 ai->curRubber = 1.0f;
                 continue;
             }
-            ai->curRubber = (ai->curRubber < ai->minRubber) ? ai->minRubber : ai->curRubber;
+            ai->curRubber = (ai->minRubber > ai->curRubber) ? ai->minRubber : ai->curRubber;
             ai->curRubber = (ai->curRubber > ai->maxRubber) ? ai->maxRubber : ai->curRubber;
         }
     }
 }
-#else
-s32 Ai_Step();
+#undef D_80138D51
 
-INCLUDE_ASM("asm/nonmatchings/unit_22440", Ai_Step);
-#endif
-
-void Ai_Update(void) {
-    Ai_Step();
+void Ai_Update(u32 dtMs) {
+    Ai_Step(dtMs);
 }
 
 extern u8 D_80138D4A;
@@ -964,7 +908,6 @@ extern u8 D_80138D4C;
 extern u8 D_80138D4D;
 extern u8 D_80138D4E;
 extern u8 D_80138D4F;
-extern u8 D_80138D50;
 
 void Ai_ApplyImpulse(Car *car) {
     u8 *o = (u8 *)car;
@@ -1001,7 +944,7 @@ void Ai_ApplyImpulse(Car *car) {
         gAi[o[0]].braking = 1;
     }
     if (0.0f < z) {
-        gAi[o[0]].throttle = (gAi[o[0]].throttle - D_80138D50 > (f32)(D_80138D4C - 100)) ? gAi[o[0]].throttle - D_80138D50 : D_80138D4C - 100;
+        gAi[o[0]].throttle = (gAi[o[0]].throttle - D_80138D50.b50 > (f32)(D_80138D4C - 100)) ? gAi[o[0]].throttle - D_80138D50.b50 : D_80138D4C - 100;
         gAi[o[0]].ctlTimer = 2;
     } else {
         gAi[o[0]].throttle = (gAi[o[0]].throttle + D_80138D4F < (f32)D_80138D4B) ? gAi[o[0]].throttle + D_80138D4F : D_80138D4B;
@@ -1019,10 +962,10 @@ void Ai_SyncCars(void) {
     for (i = 0; i < 6; i++) {
         c1 = Car_Get(i);
         if (c1->state != 1) {
-            gAi[i].u8_.s.f24 = c1->unk474 / 1000.0f;
+            gAi[i].blk.f1C = c1->unk474 / 1000.0f;
         }
         n = D_80115824 - 1;
-        gAi[i].f218 = (u32)(n - c1->lap) * D_80115820 + gAi[i].u8_.s.f24;
+        gAi[i].f218 = (u32)(n - c1->lap) * D_80115820 + gAi[i].blk.f1C;
     }
     for (i = 0; i < 6; i++) {
         car = Car_Get(gAi[i].id);
@@ -1036,18 +979,18 @@ void Ai_SyncCars(void) {
             (car->impulse.x) -= t.x;
             (car->impulse.y) -= t.y;
             (car->impulse.z) -= t.z;
-            gAi[i].v228.x = (car->impulse.x) + gAi[i].v228.x;
-            gAi[i].v228.y = (car->impulse.y) + gAi[i].v228.y;
-            gAi[i].v228.z = (car->impulse.z) + gAi[i].v228.z;
+            gAi[i].impForce.x = (car->impulse.x) + gAi[i].impForce.x;
+            gAi[i].impForce.y = (car->impulse.y) + gAi[i].impForce.y;
+            gAi[i].impForce.z = (car->impulse.z) + gAi[i].impForce.z;
             Ai_ApplyImpulse(car);
             (car->impulse.x) = 0.0f;
             (car->impulse.y) = 0.0f;
             (car->impulse.z) = 0.0f;
         }
         if ((car->vE4.x) < 0.0f || 0.0f < (car->vE4.x) || (car->vE4.y) < 0.0f || 0.0f < (car->vE4.y) || (car->vE4.z) < 0.0f || 0.0f < (car->vE4.z)) {
-            gAi[i].v240.x = (car->vE4.x) + gAi[i].v240.x;
-            gAi[i].v240.y = (car->vE4.y) + gAi[i].v240.y;
-            gAi[i].v240.z = (car->vE4.z) + gAi[i].v240.z;
+            gAi[i].angTorque.x = (car->vE4.x) + gAi[i].angTorque.x;
+            gAi[i].angTorque.y = (car->vE4.y) + gAi[i].angTorque.y;
+            gAi[i].angTorque.z = (car->vE4.z) + gAi[i].angTorque.z;
             (car->vE4.x) = 0.0f;
             (car->vE4.y) = 0.0f;
             (car->vE4.z) = 0.0f;
@@ -1102,7 +1045,7 @@ s32 Ai_Init(RaceSetup *cfg) {
     D_80115844 = cfg->f19;
     for (i = 0; i < 6; i++) {
         gAi[i].car = Car_Get(i);
-        gAi[i].id = gAi[i].car[0];
+        gAi[i].id = gAi[i].car->id;
     }
     D_80115820 = Bld_GetLapLength() / 1000.0f;
     return 1;
@@ -1167,11 +1110,11 @@ void Ai_InitRacer(CarG_ *car, u8 arg1, RaceSetup *cfg) {
     u32 i;
 
     gAi[car->id].id = car->id;
-    gAi[car->id].s2A0 = (cfg->f9C / 255.0f) * ((f32)D_80138D3F - (f32)D_80138D3E) + (f32)D_80138D3E;
-    gAi[car->id].v94[2] = car->pos;
-    gAi[car->id].v94[3] = car->pos;
-    gAi[car->id].v94[0] = car->pos;
-    gAi[car->id].v94[1] = car->pos;
+    gAi[car->id].crashChance = (s32)((cfg->f9C / 255.0f) * ((f32)D_80138D3F - (f32)D_80138D3E) + (f32)D_80138D3E);
+    gAi[car->id].centerPos = car->pos;
+    gAi[car->id].prevCenterPos = car->pos;
+    gAi[car->id].pos = car->pos;
+    gAi[car->id].prevPos = car->pos;
     gAi[car->id].m[0][0] = car->m[0][0];
     gAi[car->id].m[0][1] = car->m[0][1];
     gAi[car->id].m[0][2] = car->m[0][2];
@@ -1193,21 +1136,21 @@ void Ai_InitRacer(CarG_ *car, u8 arg1, RaceSetup *cfg) {
     car->vE4.z = 0.0f;
     car->f88 = -1.0f;
 
-    gAi[car->id].v228.x = 0.0f;
-    gAi[car->id].v228.y = 0.0f;
-    gAi[car->id].v228.z = 0.0f;
-    gAi[car->id].v21C.x = 0.0f;
-    gAi[car->id].v21C.y = 0.0f;
-    gAi[car->id].v21C.z = 0.0f;
-    gAi[car->id].v240.x = 0.0f;
-    gAi[car->id].v240.y = 0.0f;
-    gAi[car->id].v240.z = 0.0f;
-    gAi[car->id].v234.x = 0.0f;
-    gAi[car->id].v234.y = 0.0f;
-    gAi[car->id].v234.z = 0.0f;
+    gAi[car->id].impForce.x = 0.0f;
+    gAi[car->id].impForce.y = 0.0f;
+    gAi[car->id].impForce.z = 0.0f;
+    gAi[car->id].impVel.x = 0.0f;
+    gAi[car->id].impVel.y = 0.0f;
+    gAi[car->id].impVel.z = 0.0f;
+    gAi[car->id].angTorque.x = 0.0f;
+    gAi[car->id].angTorque.y = 0.0f;
+    gAi[car->id].angTorque.z = 0.0f;
+    gAi[car->id].angVel.x = 0.0f;
+    gAi[car->id].angVel.y = 0.0f;
+    gAi[car->id].angVel.z = 0.0f;
 
     car->zBC = 0;
-    if (Bld_InitRacer((BlkG_ *)&gAi[car->id].u8_.blk, arg1) == 0) {
+    if (Bld_InitRacer((BlkG_ *)&gAi[car->id].blk, arg1) == 0) {
         gAi[car->id].ok = 0;
     } else {
         gAi[car->id].ok = 1;
@@ -1224,22 +1167,22 @@ void Ai_InitRacer(CarG_ *car, u8 arg1, RaceSetup *cfg) {
             gAi[car->id].h2[i].z = car->m[2][1];
         }
         gAi[car->id].n1DC = 0;
-        gAi[car->id].z1F8 = 0;
-        gAi[car->id].z200 = 0;
-        gAi[car->id].z204 = 0;
-        gAi[car->id].f1FC = (s32)Ai_Rand_(201) - 100;
+        gAi[car->id].latPos.z = 0;
+        gAi[car->id].latVel.z = 0;
+        gAi[car->id].latAcc.z = 0;
+        gAi[car->id].latTarget = (s32)Ai_Rand_(201) - 100;
         gAi[car->id].braking = 0;
         gAi[car->id].f20C = car->f534 * 100.0f - 100.0f;
         gAi[car->id].ctlTimer = 0;
         gAi[car->id].throttle = 0.0f;
         gAi[car->id].steer = 0.0f;
         gAi[car->id].f20C = (gAi[car->id].f20C + 100.0f) * D_80115828 - 100.0f;
-        gAi[car->id].f258 = D_8011582C;
-        gAi[car->id].f25C = D_80115830;
-        gAi[car->id].f260 = 1.0f;
-        gAi[car->id].u264 = RaceClock_Get();
-        gAi[car->id].z268 = 0;
-        gAi[car->id].z26C = 0;
+        gAi[car->id].minRubber = D_8011582C;
+        gAi[car->id].maxRubber = D_80115830;
+        gAi[car->id].curRubber = 1.0f;
+        gAi[car->id].rubberTime = RaceClock_Get();
+        gAi[car->id].rollTarget.z = 0;
+        gAi[car->id].rollCur.z = 0;
         gAi[car->id].b2A4 = 0;
         gAi[car->id].b2A5 = 1;
         gAi[car->id].f218 = (f32)(u32)D_80115824 * D_80115820;
@@ -1250,18 +1193,18 @@ void *Ai_GetSlot(u8 *arg0) {
     return (*arg0 * 0x2A8) + &D_80114838;
 }
 
-void Ai_RestoreSlot(CarD_ *car, BlkD_ *blk) {
+void Ai_RestoreSlot(CarD_ *car, TrkAi_ *blk) {
     s32 i;
 
-    gAi[car->id].u8_.blk = *blk;
-    gAi[car->id].z1F8 = 0;
-    gAi[car->id].z200 = 0;
-    gAi[car->id].z204 = 0;
-    gAi[car->id].z214 = 0;
-    gAi[car->id].v94[0] = gAi[car->id].u8_.blk.p;
-    gAi[car->id].v94[1] = gAi[car->id].u8_.blk.p;
-    gAi[car->id].v94[2] = gAi[car->id].u8_.blk.p;
-    gAi[car->id].v94[3] = gAi[car->id].u8_.blk.p;
+    gAi[car->id].blk = *blk;
+    gAi[car->id].latPos.z = 0;
+    gAi[car->id].latVel.z = 0;
+    gAi[car->id].latAcc.z = 0;
+    gAi[car->id].rampScale.z = 0;
+    gAi[car->id].pos = gAi[car->id].blk.pos;
+    gAi[car->id].prevPos = gAi[car->id].blk.pos;
+    gAi[car->id].centerPos = gAi[car->id].blk.pos;
+    gAi[car->id].prevCenterPos = gAi[car->id].blk.pos;
     gAi[car->id].m[0][0] = car->m[0][0];
     gAi[car->id].m[0][1] = car->m[0][1];
     gAi[car->id].m[0][2] = car->m[0][2];
@@ -1289,21 +1232,21 @@ void Ai_RestoreSlot(CarD_ *car, BlkD_ *blk) {
     gAi[car->id].v1EC.x = car->m[0][2];
     gAi[car->id].v1EC.y = car->m[1][2];
     gAi[car->id].v1EC.z = car->m[2][2];
-    gAi[car->id].v228.x = 0.0f;
-    gAi[car->id].v228.y = 0.0f;
-    gAi[car->id].v228.z = 0.0f;
-    gAi[car->id].v21C.x = 0.0f;
-    gAi[car->id].v21C.y = 0.0f;
-    gAi[car->id].v21C.z = 0.0f;
-    gAi[car->id].v240.x = 0.0f;
-    gAi[car->id].v240.y = 0.0f;
-    gAi[car->id].v240.z = 0.0f;
-    gAi[car->id].v234.x = 0.0f;
-    gAi[car->id].v234.y = 0.0f;
-    gAi[car->id].v234.z = 0.0f;
+    gAi[car->id].impForce.x = 0.0f;
+    gAi[car->id].impForce.y = 0.0f;
+    gAi[car->id].impForce.z = 0.0f;
+    gAi[car->id].impVel.x = 0.0f;
+    gAi[car->id].impVel.y = 0.0f;
+    gAi[car->id].impVel.z = 0.0f;
+    gAi[car->id].angTorque.x = 0.0f;
+    gAi[car->id].angTorque.y = 0.0f;
+    gAi[car->id].angTorque.z = 0.0f;
+    gAi[car->id].angVel.x = 0.0f;
+    gAi[car->id].angVel.y = 0.0f;
+    gAi[car->id].angVel.z = 0.0f;
     gAi[car->id].ctlTimer = 0;
     gAi[car->id].throttle = 0.0f;
     gAi[car->id].steer = 0.0f;
-    gAi[car->id].z268 = 0;
-    gAi[car->id].z26C = 0;
+    gAi[car->id].rollTarget.z = 0;
+    gAi[car->id].rollCur.z = 0;
 }

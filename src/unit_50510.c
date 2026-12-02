@@ -56,7 +56,6 @@ extern u8 gSaves;
 
 extern s32 (*sysRandRange)(s32);
 s32 Password_Encode();
-s32 Password_Decode();
 extern s32 (*sysWorldFree)(s32);
 void Menu_PrepareEnter();
 void Menu_PrepareLeave();
@@ -487,17 +486,9 @@ s32 Password_Encode(p, out)
     }
 }
 
-/* TODO(match-debt): 324/326 words (1304/1304 B exact, s62). Wrap32_ helper closes bnel/bltz/addiu;
- * residual is 2 words: andi $v0, 0xFF at 0x2CC vs 0x2D4 (before vs after sb D_80123D2C) and
- * delay slot at 0x2E8 (andi $a3, $v0, 0xFF threaded vs addu $v0, $v1, $zero). */
-#ifdef NON_MATCHING
 typedef struct { char s[20]; } Cdt20_;
 typedef struct { char *name; u32 mask; u32 w1C; } Cheat_;
-extern u8 gPasswordChars[];
 extern u8 D_800F6030[];
-extern u8 D_800F601C[];
-extern u8 D_800F601D[];
-extern u8 D_800F5FC7[];
 extern char D_80100BA4[];
 extern Cheat_ D_800F5FC8[];
 
@@ -516,43 +507,15 @@ static inline void Password_Unscramble_(u8 *p) {
     } while (i != 0);
 }
 
-static inline u8 Password_FindChar_(u8 ch) {
-    u8 i;
-
-    for (i = 0; i < 32; i++) {
-        if (gPasswordChars[i] == ch) {
-            return i;
-        }
-    }
-    return 0xFF;
-}
-
-static inline u8 Password_Wrap32_(s32 d) {
-    if (d >= 0) {
-        return d;
-    }
-    return d + 32;
-}
-
-static inline u8 Password_DecodeChar_(u8 ch) {
-    s32 v = Password_FindChar_(ch);
-    u8 prev = D_80123D2C;
-
-    D_80123D2C = v;
-    return Password_Wrap32_((u8)v - prev);
-}
-
-s32 Password_Decode(in, dst)
-    char *in;
-    PwSrc_ *dst;
-{
-    u8 buf[11];
+s32 Password_Decode(char *in, PwSrc_ *dst) {
+    u8 buf[12];
     u8 name[21];
     u8 bi;
     u8 k;
     u8 r;
     u32 sum;
     s32 val;
+    u32 idx;
 
     *(Cdt20_ *)name = *(Cdt20_ *)in;
     name[20] = 0;
@@ -561,7 +524,8 @@ s32 Password_Decode(in, dst)
         return 0;
     }
     for (bi = 0; bi < 7; bi++) {
-        if (strcmp(D_800F5FC8[bi].name, (char *)name) == 0) {
+        idx = bi;
+        if (strcmp(D_800F5FC8[idx].name, (char *)name) == 0) {
             Unlocks_SetMask((Bits5_ *)dst, D_800F5FC8[bi].mask);
             dst->w1C |= D_800F5FC8[bi].w1C;
             return 0;
@@ -572,7 +536,7 @@ s32 Password_Decode(in, dst)
     for (bi = 0; bi < 18; bi++) {
         sum += name[bi];
     }
-    if (name[18] != gPasswordChars[sum & 0x1F] || name[19] != D_800F5FC7[-(sum & 0x1F)]) {
+    if (name[18] != gPasswordChars[sum & 0x1F] || name[19] != gPasswordChars[31 - (sum & 0x1F)]) {
         return 1;
     }
     for (bi = 0; bi < 11; bi++) {
@@ -583,7 +547,34 @@ s32 Password_Decode(in, dst)
     k = 0;
     r = 0;
     do {
-        val = Password_DecodeChar_(name[k]);
+        u8 fi;
+        u8 v;
+        u8 prev;
+        u8 ch = name[k];
+
+        for (fi = 0; fi < 32; fi++) {
+            idx = fi;
+            if (gPasswordChars[idx] == ch) {
+                v = idx;
+                goto found;
+            }
+        }
+        v = 0xFF;
+    found:
+        prev = D_80123D2C;
+        D_80123D2C = v;
+        {
+            s32 d = v - prev;
+            s16 dr = d;
+            u8 res;
+
+            if (d >= 0) {
+                res = dr;
+            } else {
+                res = dr + 32;
+            }
+            val = res;
+        }
         if (r < 4) {
             buf[bi] |= (val & 0x1F) << r;
         } else {
@@ -615,17 +606,14 @@ s32 Password_Decode(in, dst)
     }
     return 0;
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/unit_50510", Password_Decode);
-#endif
 
 s32 Password_Get(void) {
     Password_Encode();
     return 1;
 }
 
-void Password_Apply(void) {
-    Password_Decode();
+s32 Password_Apply(char *in, PwSrc_ *dst) {
+    return Password_Decode(in, dst);
 }
 
 s8 NameList_Add(char *s) {

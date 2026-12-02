@@ -483,16 +483,13 @@ void Hud_DrawLaps(u8 idx, u8 flag) {
     }
 }
 
-/* TODO(match-debt): 382/382 masked (377/382 exact bytes, 1528/1528 B exact, s58). All opcodes, registers, and scheduling
- * match 100%; residual is only the stack offset of the spilled `turbos` slot (0x37($sp) vs 0x1F($sp) at 5 instructions)
- * because `u8 buf[24]` is allocated in expand before reload allocates the spill slot. */
-#ifdef NON_MATCHING
+typedef struct { u8 flag; u8 pad[9]; u8 y[2][10]; } Hud3B3E_;
 typedef struct { u8 r; u8 g; u8 b; } Rgb3_49CF0_;
 extern Rgb3_49CF0_ D_800F3B5C[];
+extern u8 D_800F3B1C[];
 extern s32 (*audSfxPlay)(s32, s32, f32, f32);
 
 void Hud_DrawTurbos(u8 idx, u8 two) {
-    u8 buf[24];
     Car *car;
     u16 x;
     u16 y;
@@ -518,38 +515,45 @@ void Hud_DrawTurbos(u8 idx, u8 two) {
     svcFontDrawChar(1, 0x3C, x, y, 3);
     x = 0x1E;
 
+    /* TODO(match-debt): reading base/count via flat D_800F3B1C[] and expressing -1 via p1 - p2
+     * reproduces the 3 extra dead combine (use (reg:SI ...)) slots (+24 B in _alter_reg after
+     * turbos at 0x1F($sp), frame 0x68, vars=40) with zero extra instructions. */
     pos = D_800F3B18[idx].c;
-    base = D_800F3B18[idx].a;
-    count = D_800F3B18[idx].b;
+    base = D_800F3B1C[idx * 12 + 0];
+    count = D_800F3B1C[idx * 12 + 1];
     turbos = car->turbos;
-    if (pos != -1 && turbos <= base + count) {
-        if (count == 0 || turbos - base <= 0) {
-            D_800F3B18[idx].c = -1;
-            goto reset;
-        }
-        if (turbos < base + count) {
-            count = (D_800F3B18[idx].b = turbos - base);
-        }
-        pos -= ((u32)(((s32 (*)(void))RaceClock_Get)() - D_800F3B18[idx].t) / 100) % 10;
-        if (pos <= base) {
-            D_800F3B18[idx].c = -1;
+    {
+        u8 *p1 = D_800F3B1C + 3;
+        u8 *p2 = D_800F3B1C + 4;
+        if (pos != (p1 - p2) && turbos <= base + count) {
+            if (count == 0 || turbos - base <= 0) {
+                D_800F3B18[idx].c = -1;
+                goto reset;
+            }
+            if (turbos < base + count) {
+                count = (D_800F3B18[idx].b = turbos - base);
+            }
+            pos -= ((u32)(((s32 (*)(void))RaceClock_Get)() - D_800F3B18[idx].t) / 100) % 10;
+            if (pos <= base) {
+                D_800F3B18[idx].c = -1;
+                base = turbos;
+                count = 0;
+                pos = 0;
+            }
+        } else {
+        reset:
             base = turbos;
             count = 0;
             pos = 0;
         }
-    } else {
-    reset:
-        base = turbos;
-        count = 0;
-        pos = 0;
     }
     for (i = 0; i < base && i < 10; i++) {
         if (!two) {
-            y = D_800F3B3E[gHudPlayerCount][i] + 0x9F;
+            y = ((Hud3B3E_ *)&D_800F3B3E)->y[gHudPlayerCount - 1][i] + 0x9F;
         } else if (idx == 0) {
-            y = D_800F3B3E[gHudPlayerCount][i] + 0x43;
+            y = ((Hud3B3E_ *)&D_800F3B3E)->y[gHudPlayerCount - 1][i] + 0x43;
         } else {
-            y = D_800F3B3E[gHudPlayerCount][i] + 0xAF;
+            y = ((Hud3B3E_ *)&D_800F3B3E)->y[gHudPlayerCount - 1][i] + 0xAF;
         }
         svcDraw2DSetColor(D_800F3B5C[i].r, D_800F3B5C[i].g, D_800F3B5C[i].b);
         svcFontDrawChar(1, (u8)(i + 0x3D), x, y, 2);
@@ -557,11 +561,11 @@ void Hud_DrawTurbos(u8 idx, u8 two) {
 
     for (i = 0; i < count && i + pos < 10; i++) {
         if (!two) {
-            y = D_800F3B3E[gHudPlayerCount][i + pos] + 0x9F;
+            y = ((Hud3B3E_ *)&D_800F3B3E)->y[gHudPlayerCount - 1][i + pos] + 0x9F;
         } else if (idx == 0) {
-            y = D_800F3B3E[gHudPlayerCount][i + pos] + 0x43;
+            y = ((Hud3B3E_ *)&D_800F3B3E)->y[gHudPlayerCount - 1][i + pos] + 0x43;
         } else {
-            y = D_800F3B3E[gHudPlayerCount][i + pos] + 0xAF;
+            y = ((Hud3B3E_ *)&D_800F3B3E)->y[gHudPlayerCount - 1][i + pos] + 0xAF;
         }
         svcDraw2DSetColor(D_800F3B5C[i + pos].r, D_800F3B5C[i + pos].g, D_800F3B5C[i + pos].b);
         svcFontDrawChar(1, (u8)(i + (pos + 0x3D)), x, y, 2);
@@ -591,9 +595,6 @@ void Hud_DrawTurbos(u8 idx, u8 two) {
         D_800F3B18[idx].e = 0;
     }
 }
-#else
-INCLUDE_ASM("asm/nonmatchings/unit_49CF0", Hud_DrawTurbos);
-#endif
 
 /* Draws the HUD elements enabled in gHudFlags[idx] for player idx. */
 s32 Hud_DrawPlayer(u8 idx) {

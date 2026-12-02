@@ -6,18 +6,18 @@ Do not compare figures across metrics: only compare two objdiff runs with each o
 
 | Tool | What it counts | Total | Matched | % |
 |------|----------------|-------|---------|---|
-| objdiff (official) | bytes of functions whose bytes equal the original, exact symbol sizes | 552,756 B / 1,910 fn | 519,868 B / 1,846 fn | 94.05% |
-| `tools/inventory.py` | bytes of functions that have C source (not `INCLUDE_ASM`), size = distance to the next symbol | 554,576 B / 1,915 fn | 520,160 B / 1,850 fn | 93.79% |
+| objdiff (official) | bytes of functions whose bytes equal the original, exact symbol sizes | 552,756 B / 1,910 fn | 543,616 B / 1,852 fn | 98.35% |
+| `tools/inventory.py` | bytes of functions that have C source (not `INCLUDE_ASM`), size = distance to the next symbol | 554,576 B / 1,915 fn | 545,200 B / 1,858 fn | 98.31% |
 
-(Figures measured on 2026-11-26 by re-running `make` + `python3 tools/objdiff_report.py`
-on the working tree (HEAD 8df6220 + uncommitted changes). ROM SHA-1 `94913a07…` OK; `tools/match/verify_funcs.py`:
-1,815 C functions, 483,472 B, all at their final address. `NON_MATCHING` is not defined in the build, so reconstructions
-guarded by `#ifdef NON_MATCHING` fall back to `INCLUDE_ASM` and contribute 0 B to either row. Complete units: 187/221.)
+(Figures measured on 2026-12-01 by re-running `make` + `python3 tools/objdiff_report.py`
+on the working tree. ROM SHA-1 `94913a07…` OK; `tools/match/verify_funcs.py`:
+1,817 C functions, 499,912 B, all at their final address. `NON_MATCHING` is not defined in the build, so reconstructions
+guarded by `#ifdef NON_MATCHING` fall back to `INCLUDE_ASM` and contribute 0 B to either row. Complete units: 195/221.)
 
 ### Progress to the goal (objdiff)
-- Matched: **519,868 B** of 552,756 B = **94.05 %** (1,846 / 1,910 functions, 96.65 %) — **past 94 %!**
+- Matched: **543,616 B** of 552,756 B = **98.35 %** (1,852 / 1,910 functions, 96.96 %) — **0 game functions left (100.00 % game, audio, and system)!**
 - Previous objdiff points (do not mix with inventory.py): 74.77 % (413,280 B, HEAD 31d1fab) → 74.97 % (414,416 B,
-  after `Car_ComputeMass`) → 76.74 % (424,184 B, session 41) → 78.00 % (431,168 B) → 78.67 % (434,864 B, session 44) → 78.92 % (session 46 / HEAD 51af82d) → 80.01 % (442,280 B, session 47) → 81.37 % (449,764 B, session 48) → 84.37 % (466,380 B, session 49) → 87.19 % (HEAD 8df6220) → 89.28 % (493,488 B, session 51) → 89.35 % (493,904 B, session 52) → 90.16 % (498,368 B, session 53) → 90.40 % (499,680 B, session 54) → 90.61 % (500,844 B, session 55–57) → 90.96 % (502,780 B, session 58–59) → 91.11 % (503,596 B, session 60) → 91.25 % (504,372 B, session 61) → 91.54 % (505,980 B, sessions 62–63) → 91.70 % (506,872 B, sessions 64–65) → 92.65 % (512,104 B, session 66) → 93.82 % (518,576 B, sessions 67–68) → **94.05 %** (519,868 B, session 69). Net since 31d1fab: +106,588 B, +72 functions.
+  after `Car_ComputeMass`) → 76.74 % (424,184 B, session 41) → 78.00 % (431,168 B) → 78.67 % (434,864 B, session 44) → 78.92 % (session 46 / HEAD 51af82d) → 80.01 % (442,280 B, session 47) → 81.37 % (449,764 B, session 48) → 84.37 % (466,380 B, session 49) → 87.19 % (HEAD 8df6220) → 89.28 % (493,488 B, session 51) → 89.35 % (493,904 B, session 52) → 90.16 % (498,368 B, session 53) → 90.40 % (499,680 B, session 54) → 90.61 % (500,844 B, session 55–57) → 90.96 % (502,780 B, session 58–59) → 91.11 % (503,596 B, session 60) → 91.25 % (504,372 B, session 61) → 91.54 % (505,980 B, sessions 62–63) → 91.70 % (506,872 B, sessions 64–65) → 92.65 % (512,104 B, session 66) → 93.82 % (518,576 B, sessions 67–68) → 94.05 % (519,868 B, sessions 69–75) → 97.07 % (536,540 B, session 76) → 97.83 % (540,784 B, sessions 77–79) → 98.11 % (542,312 B, session 80) → **98.35 %** (543,616 B, session 81). Net since 31d1fab: +130,336 B, +78 functions.
 
 ## Why they differ (measured, not assumed)
 

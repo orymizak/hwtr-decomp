@@ -190,7 +190,7 @@
           "game"
         ],
         "source_path": "src/unit_19D40.c",
-        "complete": false
+        "complete": true
       },
       "base_path": "build/base/src/unit_19D40.o"
     },
@@ -274,7 +274,7 @@
           "game"
         ],
         "source_path": "src/unit_22440.c",
-        "complete": false
+        "complete": true
       },
       "base_path": "build/base/src/unit_22440.o"
     },
@@ -358,7 +358,7 @@
           "game"
         ],
         "source_path": "src/unit_2C6A0.c",
-        "complete": false
+        "complete": true
       },
       "base_path": "build/base/src/unit_2C6A0.o"
     },
@@ -394,7 +394,7 @@
           "game"
         ],
         "source_path": "src/unit_39C90.c",
-        "complete": false
+        "complete": true
       },
       "base_path": "build/base/src/unit_39C90.o"
     },
@@ -466,7 +466,7 @@
           "game"
         ],
         "source_path": "src/unit_49CF0.c",
-        "complete": false
+        "complete": true
       },
       "base_path": "build/base/src/unit_49CF0.o"
     },
@@ -526,7 +526,7 @@
           "game"
         ],
         "source_path": "src/unit_50510.c",
-        "complete": false
+        "complete": true
       },
       "base_path": "build/base/src/unit_50510.o"
     },
