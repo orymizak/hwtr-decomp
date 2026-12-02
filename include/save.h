@@ -28,8 +28,14 @@ typedef struct {
     /* 0x87F */ u8 pad87F;
     /* 0x880 */ u8 voiceVolume;
     /* 0x881 */ u8 pad881[3];
-    /* 0x884 */ s32 player1Id;
-    /* 0x888 */ s32 player2Id;
+    /* 0x884 */ s32 playerIds[2]; /* Profile.id of player 1 and 2 (SaveSlot_FindPlayer) */
 } GameSave; /* size = 0x88C */
+
+/* Controller Pak save file (Save_ReadAll, Save_Commit, Save_CreateOnPak): the GameSave, the
+   profile count, up to four profiles and a byte-sum checksum of everything before it. */
+#define SAVE_FILE_SIZE 0xDA0
+#define SAVE_FILE_COUNT 0x88C    /* u8: number of profiles */
+#define SAVE_FILE_PROFILES 0x890 /* Profile[4] */
+#define SAVE_FILE_CHECKSUM 0xD90 /* u32 */
 
 #endif

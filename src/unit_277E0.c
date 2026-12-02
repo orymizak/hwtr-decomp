@@ -1,12 +1,12 @@
 #include "common.h"
 #include "ultra64.h"
 #include "include_asm.h"
-extern char D_800FFAB0[];
+#include "menu.h"
+extern char sCarNamesFmt[];
 extern s32 (*sysFileGetSize)(char *);
 extern u32 (*sysFileLoad)(char *, void *);
-extern u8 D_80115860[];
-typedef struct { char s[5][20]; } CdtEntry_;
-extern CdtEntry_ gCarNames[41];
+extern u8 gCarNamesFileBuf[];
+extern CarInfoText gCarNames[41];
 
 
 
@@ -21,15 +21,15 @@ s32 CarNames_Load(char *name) {
     u8 done;
     u8 c;
 
-    sprintf(buf, D_800FFAB0, name);
+    sprintf(buf, sCarNamesFmt, name);
     size = sysFileGetSize(buf);
     if (size == 0) {
         return 0;
     }
-    if (D_80115860 == NULL || sysFileLoad(buf, D_80115860) != size) {
+    if (gCarNamesFileBuf == NULL || sysFileLoad(buf, gCarNamesFileBuf) != size) {
         return 0;
     }
-    src = D_80115860;
+    src = gCarNamesFileBuf;
     for (i = 0; i < 41; i++) {
         for (j = 0; j < 5; j++) {
             k = 0;
@@ -37,11 +37,11 @@ s32 CarNames_Load(char *name) {
             do {
                 c = *src;
                 if (c == '|') {
-                    gCarNames[i].s[j][k] = '\0';
+                    gCarNames[i].line[j][k] = '\0';
                     done = 1;
                     k++;
                 } else if (c != '\r' && c != '\n') {
-                    gCarNames[i].s[j][k] = c;
+                    gCarNames[i].line[j][k] = c;
                     k++;
                 }
                 src++;

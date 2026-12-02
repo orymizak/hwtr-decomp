@@ -4,6 +4,7 @@
 #include "physics.h"
 #include "include_asm.h"
 #include "car.h"
+#include "lang.h"
 
 extern void (*svcGamePauseBegin)(void);
 extern void (*audSfxPlay)(s32, s32, f32, f32);
@@ -156,7 +157,6 @@ extern RaceSfxSlot gRaceSfx[];
 extern void (*audSndSrcStop)(s32);
 extern s32 gJukeboxTitles[];
 extern s32 gJukeboxArtists[];
-extern s32 gJukeboxDefaultStr;
 extern s32 gGameStateFuncs[];
 extern s32 gGameState;
 
@@ -749,14 +749,14 @@ s32 Jukebox_GetArtist(u32 i) {
     if (i <= 6) {
         return gJukeboxArtists[i];
     }
-    return gJukeboxDefaultStr;
+    return (s32)gLangText[LANG_UNKNOWN];
 }
 
 s32 Jukebox_GetTitle(u32 i) {
     if (i <= 6) {
         return gJukeboxTitles[i];
     }
-    return gJukeboxDefaultStr;
+    return (s32)gLangText[LANG_UNKNOWN];
 }
 
 s32 Music_GetSongTrack(u32 i) {

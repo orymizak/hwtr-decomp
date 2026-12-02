@@ -1676,9 +1676,9 @@ void Save_CreateNew(void) {
     SaveSlot_Add(slot, &buf);
     gProfileP1 = SaveSlot_Get(slot, 0);
     p = SaveSlot_Get(slot, 1);
-    gActiveSave->player1Id = gProfileP1->id;
+    gActiveSave->playerIds[0] = gProfileP1->id;
     gProfileP2 = p;
-    gActiveSave->player2Id = ((s32 *)p)[1];
+    gActiveSave->playerIds[1] = ((s32 *)p)[1];
     Save_Commit();
     gSaveLoaded = 1;
     Menu_Advance();
@@ -5643,10 +5643,10 @@ void LoadGame_SyncProfiles(void) {
             if (p != NULL) {
                 if (p->id == gSelectedProfileIdP1) {
                     gProfileP1 = SaveSlot_Get((u8) i, (u8) j);
-                    gActiveSave->player1Id = gProfileP1->id;
+                    gActiveSave->playerIds[0] = gProfileP1->id;
                 } else if (p->id == gSelectedProfileIdP2) {
                     gProfileP2 = SaveSlot_Get((u8) i, (u8) j);
-                    gActiveSave->player2Id = gProfileP2->id;
+                    gActiveSave->playerIds[1] = gProfileP2->id;
                 }
             }
         }
@@ -5662,7 +5662,7 @@ void LoadGame_SyncProfiles(void) {
             *(s32 *) &gPasswordP1 = sPasswordBlankStr;
         }
         gProfileP1 = &gDefaultProfileP1;
-        gActiveSave->player1Id = 0;
+        gActiveSave->playerIds[0] = 0;
     }
     if (gProfileP2 == NULL) {
         Profile_InitDefault(&gDefaultProfileP2, 1);
@@ -5675,7 +5675,7 @@ void LoadGame_SyncProfiles(void) {
             *(s32 *) &gPasswordP2 = sPasswordBlankStr;
         }
         gProfileP2 = &gDefaultProfileP2;
-        gActiveSave->player2Id = 0;
+        gActiveSave->playerIds[1] = 0;
     }
 }
 

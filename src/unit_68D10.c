@@ -5,7 +5,7 @@ u8 Menu_HandlePad1(u16 mask);
 extern void (*sysSfxPlay)(s32, s32, f32, f32);
 u8 Menu_HandlePad2(u16 mask);
 extern void (*sysInputUpdate)(s32);
-extern u8 D_800F64B0[][14];
+extern u8 gMenuKeyDown[4][14]; /* per pad, KEY_UP..KEY_A_OR_START: key was down at the last check */
 s32 Fsm_Trigger(void *,s32);
 extern u8 gMenuFsm;
 
@@ -67,16 +67,16 @@ void Cheat_PushKey(u8 player, s8 c) {
 }
 
 u8 Input_PressedOnce(u8 i, s32 k) {
-    s32 j = k - 14;
+    s32 j = k - KEY_UP;
 
     if ((u8)sysInputIsKeyHeld(i) != 0) {
-        if (D_800F64B0[i][j] == 0) {
-            D_800F64B0[i][j] = 1;
+        if (gMenuKeyDown[i][j] == 0) {
+            gMenuKeyDown[i][j] = 1;
             return 1;
         }
         return 0;
     }
-    D_800F64B0[i][j] = 0;
+    gMenuKeyDown[i][j] = 0;
     return 0;
 }
 

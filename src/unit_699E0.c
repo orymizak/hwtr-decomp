@@ -2,20 +2,20 @@
 #include "include_asm.h"
 extern void (*sysFontFree)(s32);
 extern void (*sysFontLoad)(s32, void *);
-extern u8 D_80101070;
-extern u8 D_80101078;
+extern u8 sMenuFontBlack;
+extern u8 sMenuFontYellow;
 void KeyboardChars_SetKerning(void);
 
 
 
-extern u8 D_800F64F0[];
+extern u8 gMenuFontChars[];
 extern u8 (*sysFontGetCharWidth)(u8, u8);
 s8 Font_GetKerning(u8 font, u8 a, u8 b);
 extern inline u8 Chr_Index(u8 c) {
     u8 i;
 
     for (i = 0; i < 75; i++) {
-        if (D_800F64F0[i] == c) {
+        if (gMenuFontChars[i] == c) {
             return i;
         }
     }
@@ -23,7 +23,7 @@ extern inline u8 Chr_Index(u8 c) {
 }
 extern inline u8 Chr_At(u8 i) {
     if (i < 75) {
-        return D_800F64F0[i];
+        return gMenuFontChars[i];
     }
     return 0;
 }
@@ -43,7 +43,7 @@ void KeyboardChars_SetKerning(void) {
     u8 i;
 
     for (i = 0; i < 75; i++) {
-        Font_ScaleKerning(0, D_800F64F0[i], Chr_Width(0, Chr_At(Chr_Index(D_800F64F0[i]))));
+        Font_ScaleKerning(0, gMenuFontChars[i], Chr_Width(0, Chr_At(Chr_Index(gMenuFontChars[i]))));
     }
 }
 
@@ -68,8 +68,8 @@ u8 MenuFont_CharWidth(u8 font, u8 c) {
 void MenuFont_LoadAll(void) {
     void (**fp)(s32, void *) = &sysFontLoad;
 
-    (*fp)(0, &D_80101070);
-    (*fp)(1, &D_80101078);
+    (*fp)(0, &sMenuFontBlack);
+    (*fp)(1, &sMenuFontYellow);
     KeyboardChars_SetKerning();
 }
 

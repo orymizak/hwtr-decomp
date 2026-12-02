@@ -1,20 +1,23 @@
 #include "common.h"
 #include "ultra64.h"
 #include "include_asm.h"
-typedef struct { u8 ch; s8 k; } Kern2_;
-typedef struct { Kern2_ *list; u8 n; u8 ch; u8 has; u8 pad; } Kern1_;
-typedef struct { Kern1_ *tbl; u16 n; u8 pad[2]; } KernFont_;
+/* Kerning pair: following character and its adjustment. */
+typedef struct { u8 ch; s8 k; } KernPair;
+/* Kerning entry of one leading character: its pairs, sorted by ch (n is the last index). */
+typedef struct { KernPair *list; u8 n; u8 ch; u8 has; u8 pad; } KernChar;
+/* Kerning table of a font: entries sorted by ch (n is the last index). */
+typedef struct { KernChar *tbl; u16 n; u8 pad[2]; } KernFont;
 typedef struct { u8 flag; u8 p1[3]; char *str; } Ln74_;
 typedef struct { Ln74_ *lines; s32 a4; s32 a8; s32 top; s32 bottom; s32 start; f32 pos; s32 count; } Scr74_;
 void Scroller_DrawLine(u8 *, s32, s32, s32, u8);
 f32 Menu_DeltaSeconds(u8);
-extern u8 D_80116C70[];
+extern u8 gLangFileBuf[];
 extern s32 (*sysFileLoad)(char *, void *);
 extern u32 (*sysFileGetSize)(char *);
 extern u8 *gLangText[];
-extern char D_800FFAC0[];
-extern KernFont_ D_800F2800[];
-extern s32 D_800F2808;
+extern char sLangFmt[];
+extern KernFont gKernFonts[];
+extern s32 gKernFontMax; /* highest valid font index */
 extern u8 sysBootCheck;
 extern u8 sysInputIsKeyHeldAny;
 extern u8 audSfxPlay;
@@ -38,7 +41,7 @@ u8 Lang_Load(char *name) {
     u8 *p;
     u32 i;
 
-    sprintf(path, D_800FFAC0, name);
+    sprintf(path, sLangFmt, name);
     size = sysFileGetSize(path);
     if (size == 0) {
         return 0;
@@ -46,7 +49,7 @@ u8 Lang_Load(char *name) {
     if (size > 0x1800) {
         return 0;
     }
-    buf = D_80116C70;
+    buf = gLangFileBuf;
     if (buf == NULL) {
         return 0;
     }
@@ -59,7 +62,7 @@ u8 Lang_Load(char *name) {
             buf[i] = 0;
         }
     }
-    p = D_80116C70;
+    p = gLangFileBuf;
     for (i = 0; i < 300; i++) {
         gLangText[i] = p;
         while (*p != 0) {
@@ -84,18 +87,18 @@ s8 Font_GetKerning(u8 font, u8 a, u8 b) {
     s16 mid;
     s16 f1;
     s16 f2;
-    Kern1_ *t;
+    KernChar *t;
     s8 r;
 
     lo = 0;
     f1 = 0xFF;
     f2 = 0xFF;
     r = 0;
-    if (D_800F2808 < font) {
+    if (gKernFontMax < font) {
         return -0x80;
     }
-    hi = D_800F2800[font].n;
-    t = D_800F2800[font].tbl;
+    hi = gKernFonts[font].n;
+    t = gKernFonts[font].tbl;
     while (lo <= hi) {
         mid = (lo + hi) / 2;
         if (a == t[mid].ch) {
@@ -138,17 +141,17 @@ s32 Font_ScaleKerning(u8 font, u8 a, u8 pct) {
     s16 hi;
     s16 mid;
     s16 f1;
-    Kern1_ *t;
-    Kern2_ *k;
+    KernChar *t;
+    KernPair *k;
     u16 i;
 
     lo = 0;
     f1 = 0xFF;
-    if (D_800F2808 < font) {
+    if (gKernFontMax < font) {
         return 0;
     }
-    hi = D_800F2800[font].n;
-    t = D_800F2800[font].tbl;
+    hi = gKernFonts[font].n;
+    t = gKernFonts[font].tbl;
     while (lo <= hi) {
         mid = (lo + hi) / 2;
         if (a == t[mid].ch) {

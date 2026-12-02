@@ -6,7 +6,7 @@
 /* Per-controller state (0x54). */
 typedef struct { s32 state; u32 time; s32 mode; u32 k[14]; u8 keys[14]; u8 p52[2]; } SlotC_;
 extern SlotC_ gRumbleState[];
-extern u8 D_800F0548[];
+extern u8 gRumbleStrength[];
 void nuContRmbForceStopEnd(void);
 typedef struct { u16 button; s8 stick_x; s8 stick_y; u8 errnum; u8 pad; } Pad_;
 typedef struct { u8 buf[8]; s32 st; s32 mode; } PakSt_;
@@ -27,15 +27,15 @@ typedef struct { s32 layouts; u8 p4[8]; u8 pattern; u8 pD[3]; SlotC_ slot[4]; } 
 extern InputCtl_ gInputLayoutCount;
 extern Bind6C_ gPadBindings[];
 s32 Input_SetLayout(u8 pad, u8 mode);
-extern s32 D_800F0394[];
+extern s32 gInputKeyNames[];
 extern s32 gCloudCount;
-extern u8 D_80101E94;
-extern u8 D_80101E95;
-extern u8 D_80101E96;
+extern u8 gCloudColorR;
+extern u8 gCloudColorG;
+extern u8 gCloudColorB;
 extern EntAA_ gClouds[];
-extern f32 D_800F02D0;
-extern u8 D_800F0318[];
-extern u8 D_800F0338[];
+extern f32 gCloudScale;
+extern u8 gCloudDL[];
+extern u8 gCloudSetupDL[];
 void Clouds_Update(void);
 void Mtx34_Mul(s32, f32 (*)[4], f32 (*)[4]);
 s32 Mtx_New(f32 (*)[4]);
@@ -45,8 +45,7 @@ s32 nuContRmbCheck(s32);
 void nuContRmbModeSet(s32, s32);
 void nuContPakOpen(PakSt_ *, s32);
 extern void nuContDataGetAll(Pad_ *);
-extern s32 D_800F0390[];
-extern u8 D_800F03EB;
+extern s32 gInputLayoutNames[];
 extern void *sysInputIsKeyHeldAny;
 extern void *sysInputUpdate;
 extern void *sysInputGetControl;
@@ -64,7 +63,6 @@ extern void *sysInputResetLayout;
 
 s32 Memory_Free(void *);
 extern void *gCloudTextures[3];
-extern s32 D_800F0414;
 extern u8 gContPattern;
 s32 nuContRmbForceStop();
 
@@ -78,9 +76,9 @@ typedef struct {
     u8 pad15[3];
 } Cloud_;
 
-extern f32 D_80101E98[2];
-extern f32 D_80101EA0[2];
-extern char D_800FEA00[];
+extern f32 gCloudMax[2];
+extern f32 gCloudMin[2];
+extern char sCloudTexFmt[];
 u32 Rand_Range(s32);
 s32 File_GetSize(char *);
 void *Memory_Alloc(s32);
@@ -101,9 +99,9 @@ s32 Clouds_Init(Vec3f *min, Vec3f *max, u8 r, u8 g, u8 b) {
     f32 y;
     Cloud_ *c;
 
-    D_80101E94 = r;
-    D_80101E95 = g;
-    D_80101E96 = b;
+    gCloudColorR = r;
+    gCloudColorG = g;
+    gCloudColorB = b;
     {
         s32 rv = Rand_Range(100);
         vel.x = (f64)(rv % 7 - 3);
@@ -165,17 +163,17 @@ s32 Clouds_Init(Vec3f *min, Vec3f *max, u8 r, u8 g, u8 b) {
 
     for (i = 0; i < 3; i++) {
         void *buf;
-        sprintf(name, D_800FEA00, i);
+        sprintf(name, sCloudTexFmt, i);
         buf = Memory_Alloc(File_GetSize(name));
         File_Load(name, buf);
         gCloudTextures[i] = buf;
     }
 
-    D_80101E98[0] = max->x;
-    D_80101E98[1] = max->y;
-    D_80101EA0[0] = min->x;
+    gCloudMax[0] = max->x;
+    gCloudMax[1] = max->y;
+    gCloudMin[0] = min->x;
     gCloudCount = nx * ny;
-    D_80101EA0[1] = min->y;
+    gCloudMin[1] = min->y;
     return 1;
 }
 
@@ -203,9 +201,9 @@ s32 Clouds_Draw(s32 cam, f32 *pos) {
     Clouds_Update();
     GFX_RESERVE(9);
     gSPClipRatio(gDisplayListHead++, FRUSTRATIO_1);
-    gSPDisplayList(gDisplayListHead++, D_800F0338);
+    gSPDisplayList(gDisplayListHead++, gCloudSetupDL);
     gDPPipeSync(gDisplayListHead++);
-    gDPSetPrimColor(gDisplayListHead++, 0, 0, D_80101E94, D_80101E95, D_80101E96, 0xC0);
+    gDPSetPrimColor(gDisplayListHead++, 0, 0, gCloudColorR, gCloudColorG, gCloudColorB, 0xC0);
     gDPSetDepthSource(gDisplayListHead++, G_ZS_PRIM);
     gDPSetPrimDepth(gDisplayListHead++, -4, 0);
     for (i = 0; i < 3; i++) {
@@ -221,13 +219,13 @@ s32 Clouds_Draw(s32 cam, f32 *pos) {
                     m[1][3] = e->y;
                     m[2][3] = e->z;
                     Mtx34_Mul(cam, m, o);
-                    o[0][3] *= D_800F02D0;
-                    o[1][3] *= D_800F02D0;
-                    o[2][3] *= D_800F02D0;
+                    o[0][3] *= gCloudScale;
+                    o[1][3] *= gCloudScale;
+                    o[2][3] *= gCloudScale;
                     mtx = Mtx_New(o);
                     GFX_RESERVE(2);
                     gSPMatrix(gDisplayListHead++, mtx, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
-                    gSPDisplayList(gDisplayListHead++, D_800F0318);
+                    gSPDisplayList(gDisplayListHead++, gCloudDL);
                     n += 2;
                 }
             }
@@ -241,8 +239,8 @@ s32 Clouds_Draw(s32 cam, f32 *pos) {
     return n;
 }
 
-extern f32 D_80101E98[2];
-extern f32 D_80101EA0[2];
+extern f32 gCloudMax[2];
+extern f32 gCloudMin[2];
 void Clouds_Update(void) {
     s32 i;
     EntAA_ *p;
@@ -250,15 +248,15 @@ void Clouds_Update(void) {
     for (i = 0, p = gClouds; i < gCloudCount; p++, i++) {
         p->x += p->vx;
         p->y += p->vy;
-        if (p->x > D_80101E98[0]) {
-            p->x = D_80101EA0[0];
-        } else if (p->x < D_80101EA0[0]) {
-            p->x = D_80101E98[0];
+        if (p->x > gCloudMax[0]) {
+            p->x = gCloudMin[0];
+        } else if (p->x < gCloudMin[0]) {
+            p->x = gCloudMax[0];
         }
-        if (p->y > D_80101E98[1]) {
-            p->y = D_80101EA0[1];
-        } else if (p->y < D_80101EA0[1]) {
-            p->y = D_80101E98[1];
+        if (p->y > gCloudMax[1]) {
+            p->y = gCloudMin[1];
+        } else if (p->y < gCloudMin[1]) {
+            p->y = gCloudMax[1];
         }
     }
 }
@@ -271,8 +269,8 @@ void nuContDataRead(ContPadII_ *);
 void nuContPakCodeSet(char *, char *);
 void PakMenu_Run(s32);
 u32 osGetCount(void);
-extern char D_800FEB38[];
-extern char D_800FEB3C[];
+extern char sPakCompanyCode[];
+extern char sPakGameCode[];
 
 /* Initialises the controller slots, then picks the controlling pad: the only connected one, or the
  * first connected pad holding START. */
@@ -291,7 +289,7 @@ s32 Input_Init(void) {
             gInputLayoutCount.slot[i].keys[j] = 0;
         }
     }
-    nuContPakCodeSet(D_800FEB38, D_800FEB3C);
+    nuContPakCodeSet(sPakCompanyCode, sPakGameCode);
     Rumble_ProbeAll();
     nuContDataRead(pads);
     for (i = 0; i < 4; i++) {
@@ -324,7 +322,7 @@ s32 Input_Init(void) {
             }
         }
     }
-    nuContPakCodeSet(D_800FEB38, D_800FEB3C);
+    nuContPakCodeSet(sPakCompanyCode, sPakGameCode);
     return 1;
 }
 
@@ -655,9 +653,9 @@ s32 Input_GetKeyName(u8 ch, s32 slot) {
         m <<= 1;
     }
     if (i < 21) {
-        return D_800F0394[i];
+        return gInputKeyNames[i];
     }
-    return D_800F0394[0];
+    return gInputKeyNames[0];
 }
 
     /* TODO (Clean version): [evaluated 2026-11-18: the else-if chain changes the ROM]
@@ -702,11 +700,11 @@ s32 Input_BindKey(u8 ch, s32 slot) {
 }
 
 u8 Input_GetLayoutCount(void) {
-    return D_800F03EB;
+    return gInputLayoutCount.layouts;
 }
 
 s32 Input_GetLayoutName(s32 arg0) {
-    return D_800F0390[(u8)arg0];
+    return gInputLayoutNames[(u8)arg0];
 }
 
 u8 Input_GetLayout(s32 arg0) {
@@ -769,8 +767,8 @@ s32 Input_Rumble(ch, v)
         v = 0;
     }
     t = nuContRmbCtl[ch].frame;
-    if (t == 0xFFFF || t == 0 || v >= D_800F0548[ch]) {
-        D_800F0548[ch] = v;
+    if (t == 0xFFFF || t == 0 || v >= gRumbleStrength[ch]) {
+        gRumbleStrength[ch] = v;
         nuContRmbStart(ch, v, 20);
     }
     return 1;
@@ -829,7 +827,7 @@ s32 Input_RumbleStopAll(void) {
 
 s32 Input_RumbleResume(void) {
     nuContRmbForceStopEnd();
-    memset(D_800F0548, 0, 2);
+    memset(gRumbleStrength, 0, 2);
     return 1;
 }
 

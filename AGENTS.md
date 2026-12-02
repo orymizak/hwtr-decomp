@@ -209,11 +209,20 @@ Each task proposes the final file name in the table below; R1 applies all rename
       `TBL_`/`N10_`/`E34b_`/`MnC0_`/`MnC3_`/`ElC05_`/`Ls2C_` → `MenuObj`/`MenuModelDef`/
       `MenuModelState`; `Bars4_` → `GarageStats`; `CdtEntry_` → `CarInfoText` (`include/menu.h`);
       `ObjG1d_` dropped. `unit_69E80.c` adopting `include/menu.h` moved to F1.
-- [ ] **L12** Menus, pause, input and save: `unit_50510`, `unit_68D10`, `unit_699E0`,
-      `unit_6ADC0`, `unit_6AE90`, `unit_6C240`, `unit_0B140`, `unit_277E0`, `unit_27950`,
-      `unit_27A40` (size `gLangText` to `0x4B0`, since `unit_53B30` no longer uses direct `D_80141xxx` refs,
-      and fold `gJukeboxDefaultStr` into `gLangText[218]`; `unit_277E0` adopts `CarInfoText`
-      from `include/menu.h`; `unit_27950` already uses `gKeyboardCharset`).
+- [x] **L12a** (2026-12-02) Menus, pause, input and save, names: `unit_50510`, `unit_68D10`,
+      `unit_699E0`, `unit_6C240`, `unit_0B140`, `unit_277E0`, `unit_27950`, `unit_27A40`. 45 `D_` and
+      1 `func_` (`Stats_UnusedNop`) eliminated (0 `D_`/`func_`/`unk` left in all ten L12 files);
+      `gLangText` sized `0x4B0` and `gJukeboxDefaultStr` folded into `gLangText[LANG_UNKNOWN]`;
+      `gSaves` (`GameSave[4]`), `gSaveSlots` (`Profile[4][4]`) sized; `GameSave.playerIds[2]`,
+      `SAVE_FILE_*` layout in `include/save.h`; password code on `Profile` and `PasswordCheat`;
+      `unit_277E0` adopts `CarInfoText`; 2 `TODO(match-debt)` added in `unit_50510` (word copies of
+      `Profile`, `SaveSlot_Add` byte offset).
+- [ ] **L12b** Menus, pause, input and save, types: `unit_50510` menu layout/animation (from
+      `MenuText_Layout` on: `E0A5_`/`P16b_`/`T2C5_`/raw `u8 *` offsets → `MenuText`/`MenuSprite`/
+      `MenuChar`/`MenuObj` from `include/menu.h`), local structs in `unit_6AE90` (`TCB_`,
+      `TextAnim`, `E18c_`), `unit_6C240` (`IdEntry`/`IdTable`), `unit_6ADC0`, `unit_0B140`
+      (`SlotC_`/`InputCtl_`/`Bind6C_`/`Row6B_`/`EntAA_`/`Cloud_`), `unit_27A40` (`Ln74_`/`Scr74_`);
+      review the `TODO(match-debt)` items in these files.
 - [ ] **L13** System files: `anim_track.c`, `debug_text.c`, `file_table.c`, `font.c`,
       `game_config.c`, `game_init.c`, `heap.c`, `lz.c`, `memory.c`, `sys_table.c`.
 - [ ] **R1** Apply the module renames (`hotwheelsturbo.yaml`, `Makefile`, `objdiff.json`,
@@ -258,6 +267,7 @@ Each task proposes the final file name in the table below; R1 applies all rename
 |---|---|
 | `src/unit_01050.c` | `src/audio.c` |
 | `src/unit_06050.c` | `src/world.c` |
+| `src/unit_0B140.c` | `src/input.c` |
 | `src/unit_0D1F0.c` | `src/effects.c` |
 | `src/unit_103B0.c` | `src/gfx.c` |
 | `src/unit_13490.c` | `src/scene.c` |
@@ -266,6 +276,9 @@ Each task proposes the final file name in the table below; R1 applies all rename
 | `src/unit_20830.c` | `src/sort_queue.c` |
 | `src/unit_21150.c` | `src/bld.c` |
 | `src/unit_22440.c` | `src/ai.c` |
+| `src/unit_277E0.c` | `src/car_names.c` |
+| `src/unit_27950.c` | `src/charset.c` |
+| `src/unit_27A40.c` | `src/lang.c` |
 | `src/unit_28C10.c` | `src/pickup.c` |
 | `src/unit_2C6A0.c` | `src/race.c` |
 | `src/unit_2F4F0.c` | `src/race_cam.c` |
@@ -281,8 +294,14 @@ Each task proposes the final file name in the table below; R1 applies all rename
 | `src/unit_4F640.c` | `src/race_view.c` |
 | `src/unit_4FB80.c` | `src/replay.c` |
 | `src/unit_4FE30.c` | `src/track_obj.c` |
+| `src/unit_50510.c` | `src/save.c` |
 | `src/unit_53B30.c` | `src/menu.c` |
+| `src/unit_68D10.c` | `src/menu_input.c` |
+| `src/unit_699E0.c` | `src/menu_font.c` |
 | `src/unit_69E80.c` | `src/menu_fsm.c` |
+| `src/unit_6ADC0.c` | `src/pause.c` |
+| `src/unit_6AE90.c` | `src/pause_ui.c` |
+| `src/unit_6C240.c` | `src/pause_menu.c` |
 | `src/unit_6E0C0.c` | `src/boot.c` |
 | `src/unit_6E200.c` | `src/audio_task.c` |
 | `src/unit_6E480.c` | `src/snd_alloc_global.c` |

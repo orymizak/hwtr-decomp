@@ -32,8 +32,8 @@ s32 Pause_RequestRestart();
 s32 PauseUi_Animate(s32);
 extern s32 gPauseConfirmMenu;
 s32 PauseUi_Open(s32);
-extern u8 D_800FA240;
-extern u8 D_800FA241;
+extern u8 gPauseStartReleasedP1;
+extern u8 gPauseStartReleasedP2;
 extern s32 gPauseMainMenu;
 extern s32 gPauseOptionsMenu;
 extern s32 gPauseAudioMenu;
@@ -60,25 +60,25 @@ s32 Pause_StateHasEvent(s16 id) {
 }
 
 
-extern u8 D_800FA244;
+extern u8 gPauseKeyDown[2][14]; /* per pad, KEY_UP..KEY_A_OR_START: key was down at the last check */
 extern void (*sysInputUpdate)(s32);
 
 static inline u8 Pause_EdgeKey(s32 pad, s32 btn) {
     if (sysInputIsKeyHeld(pad, btn)) {
-        if ((&D_800FA244)[pad * 14 + btn - 14] != 0) {
+        if (gPauseKeyDown[pad][btn - KEY_UP] != 0) {
             return 0;
         }
-        (&D_800FA244)[pad * 14 + btn - 14] = 1;
+        gPauseKeyDown[pad][btn - KEY_UP] = 1;
         return 1;
     }
-    (&D_800FA244)[pad * 14 + btn - 14] = 0;
+    gPauseKeyDown[pad][btn - KEY_UP] = 0;
     return 0;
 }
 
 #define PAUSE_EDGE0(pad, btn, lbl) ({ \
     s32 _r; \
     if (sysInputIsKeyHeld(pad, btn)) { \
-        p = &(&D_800FA244)[pad * 14 + btn - 14]; \
+        p = &gPauseKeyDown[pad][btn - KEY_UP]; \
         if (*p != 0) { \
             _r = 0; \
             goto lbl; \
@@ -87,7 +87,7 @@ static inline u8 Pause_EdgeKey(s32 pad, s32 btn) {
         _r = 1; \
         goto lbl; \
     } \
-    (&D_800FA244)[pad * 14 + btn - 14] = 0; \
+    gPauseKeyDown[pad][btn - KEY_UP] = 0; \
     _r = 0; \
 lbl: \
     (u8)_r; \
@@ -140,11 +140,11 @@ void Pause_Input(void) {
             Fsm_Trigger(&gPauseFsm, 2);
         }
         v = Pause_HeldKey(0, KEY_START);
-        if (v != 0 && D_800FA240 != 0 && sysInputIsPad1Connected()) {
+        if (v != 0 && gPauseStartReleasedP1 != 0 && sysInputIsPad1Connected()) {
             Fsm_Trigger(&gPauseFsm, 6);
         }
-        if (v == 0 && D_800FA240 == 0) {
-            D_800FA240 = 1;
+        if (v == 0 && gPauseStartReleasedP1 == 0) {
+            gPauseStartReleasedP1 = 1;
         }
     } else {
         sysInputUpdate(1);
@@ -173,11 +173,11 @@ void Pause_Input(void) {
             Fsm_Trigger(&gPauseFsm, 2);
         }
         v = Pause_HeldKey(1, KEY_START);
-        if (v != 0 && D_800FA241 != 0 && sysInputIsPad1Connected()) {
+        if (v != 0 && gPauseStartReleasedP2 != 0 && sysInputIsPad1Connected()) {
             Fsm_Trigger(&gPauseFsm, 6);
         }
-        if (v == 0 && D_800FA241 == 0) {
-            D_800FA241 = 1;
+        if (v == 0 && gPauseStartReleasedP2 == 0) {
+            gPauseStartReleasedP2 = 1;
         }
     }
 }
@@ -284,8 +284,8 @@ void Pause_UnloadNop(void) {
 }
 
 void Pause_ClearRequests(void) {
-    D_800FA241 = 0;
-    D_800FA240 = 0;
+    gPauseStartReleasedP2 = 0;
+    gPauseStartReleasedP1 = 0;
 }
 
 void PauseMain_Open(void) {
@@ -391,11 +391,11 @@ void Pause_RepeatLeftRight(void) {
     }
 }
 
-extern char D_801015C0[];
+extern char sPauseVolumeFmt[];
 s32 sprintf(char *, const char *, ...);
 
 inline static void PauseAudio_FormatVolume(char *buf, u32 pct) {
-    sprintf(buf, D_801015C0, pct);
+    sprintf(buf, sPauseVolumeFmt, pct);
 }
 
 void PauseAudio_DrawSfx(void) {

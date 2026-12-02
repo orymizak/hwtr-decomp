@@ -1,38 +1,38 @@
 #include "common.h"
 #include "ultra64.h"
 #include "pak.h"
+#include "save.h"
+#include "profile.h"
+/* TODO(match-debt): profiles are copied as plain words; a Profile struct copy (u8/char members) is scheduled differently by GCC 2.7.2. */
+typedef struct { s32 w[sizeof(Profile) / 4]; } ProfileWords;
 #include "include_asm.h"
 s32 strcmp(const char *, const char *);
 typedef struct { u8 d[0x2C]; } E2C5_;
 typedef struct { u8 n; u8 pad[3]; E2C5_ *arr; } T2C5_;
-typedef struct { u8 pad[0x14]; u32 lo; u32 hi; } Bits5_;
 extern s8 gUnlockBitMap[];
-extern u8 D_80123D20[];
+extern u8 gPakUsable[];
 void MenuFont_LoadAll(void);
 void Menu_LayoutAll(void);
 void Menu_ResetAllPos(void);
 extern s32 gMenuAnimTime[];
 extern u8 gNameListCount;
 extern void *gNameList[];
-extern u8 D_80100BB0;
+extern u8 sNameListEmpty;
 void NameList_Clear(void);
-typedef struct { s32 id; u8 d[0x13C]; } E140_;
 typedef struct { u8 a; u8 pad; u16 x; u16 y; u16 x2; u16 y2; } E0A2_;
 typedef struct { u8 pad[2]; u8 n; u8 pad2; E0A2_ *arr; u8 pad3[0xB]; u8 mode; } T0A2_;
 typedef struct { s16 x; s16 y; } P16b_;
 typedef struct { u8 a; u8 pad; u16 x; u16 y; u16 x2; u16 y2; } E0A5_;
 typedef struct { s32 pad0; s16 a; s16 b; s16 c; u8 kind; u8 padB; u16 d; u16 padE; } Src10_;
 typedef struct { f32 p[3]; f32 q[3]; f32 v[3]; f32 w[3]; u16 e; u16 f; } Dst34_;
-typedef struct { s32 d[0x88C / 4]; } Big88C_;
-typedef struct { s32 d[0x140 / 4]; } Blk140_;
 extern u8 *gMenuObjs[];
 typedef struct { u8 a; u8 pad; s16 x; s16 y; s16 x2; s16 y2; } E0A7_;
 u8 Pos_IsNear(P16b_, P16b_);
 f32 MenuPos_ToWorldY(s32 ms);
 void *Memory_Alloc(s32);
 void Memory_Free(void *);
-extern u8 D_80123D28[];
-extern u8 D_80123D24[];
+extern u8 gPakSaveLoaded[];
+extern u8 gPakHasSave[];
 extern s32 gSaveIds[];
 extern s32 (*sysPakOpen[])(s32);
 extern s32 (*sysTimeGetMillis)(void);
@@ -48,11 +48,11 @@ void MenuText_ResetPos(u8 *t);
 extern u32 gPakStatus[];
 extern u32 (*sysPakGetState)(u32);
 s8 NameList_Add(char *s);
-extern E140_ gSaveSlots[][4];
+extern Profile gSaveSlots[][4];
 extern void (*sysWorldLoad)(u8, s32);
 void Menu_LoadModel(s32 x);
 extern s32 gSaveSlotCount[];
-extern u8 gSaves;
+extern GameSave gSaves[4];
 
 extern s32 (*sysRandRange)(s32);
 s32 Password_Encode();
@@ -69,13 +69,13 @@ s32 Save_Probe(void) {
     s32 ok;
 
     for (i = 0; i < 4; i++) {
-        memset(&gSaves + i * 0x88C, 0, 0x88C);
-        D_80123D28[i] = 0;
+        memset(&gSaves[i], 0, sizeof(GameSave));
+        gPakSaveLoaded[i] = 0;
     }
-    memset(D_80123D24, 0, 4);
+    memset(gPakHasSave, 0, 4);
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 4; j++) {
-            memset(&gSaveSlots[i][j], 0, 0x140);
+            memset(&gSaveSlots[i][j], 0, sizeof(Profile));
         }
     }
     for (i = 0; i < 4; i++) {
@@ -87,20 +87,20 @@ s32 Save_Probe(void) {
         s = sysPakOpen[1](i);
         gPakStatus[i] = s;
         if (s != 4) {
-            D_80123D24[i] = 1;
+            gPakHasSave[i] = 1;
         } else {
-            D_80123D24[i] = 0;
+            gPakHasSave[i] = 0;
         }
         if (gPakStatus[i] != 1) {
-            D_80123D20[i] = 1;
+            gPakUsable[i] = 1;
         } else {
-            D_80123D20[i] = 0;
+            gPakUsable[i] = 0;
         }
     }
-    if (D_80123D20[0] || D_80123D20[1] || D_80123D20[2] || D_80123D20[3]) {
+    if (gPakUsable[0] || gPakUsable[1] || gPakUsable[2] || gPakUsable[3]) {
         ok = 0;
-        if (!(D_80123D20[0] && gPakStatus[0]) && !(D_80123D20[1] && gPakStatus[1]) &&
-            !(D_80123D20[2] && gPakStatus[2]) && !(D_80123D20[3] && gPakStatus[3])) {
+        if (!(gPakUsable[0] && gPakStatus[0]) && !(gPakUsable[1] && gPakStatus[1]) &&
+            !(gPakUsable[2] && gPakStatus[2]) && !(gPakUsable[3] && gPakStatus[3])) {
             ok = 1;
         }
         return ok;
@@ -158,15 +158,15 @@ s32 Save_CreateOnPak(u32 i) {
     if (i >= 4) {
         return 0;
     }
-    buf = Memory_Alloc(0xDA0);
-    memset(buf, 0, 0xDA0);
+    buf = Memory_Alloc(SAVE_FILE_SIZE);
+    memset(buf, 0, SAVE_FILE_SIZE);
     *(s32 *)buf = ((s32 (*)(void))Save_NewId)();
     sum = 0;
     p = buf;
-    for (j = 0, n = 0xD90; j < n; j++) {
+    for (j = 0, n = SAVE_FILE_CHECKSUM; j < n; j++) {
         sum += *p++;
     }
-    *(u32 *)(buf + 0xD90) = sum;
+    *(u32 *)(buf + SAVE_FILE_CHECKSUM) = sum;
     ok = ((u8 (*)(u32, u8 *))sysPakOpen[3])(i, buf);
     Memory_Free(buf);
     if (ok) {
@@ -188,35 +188,35 @@ u8 Save_ReadAll(void) {
     u8 r;
 
     for (j = 0; j < 4; j++) {
-        D_80123D28[j] = 0;
+        gPakSaveLoaded[j] = 0;
     }
     for (j = 0; j < 4; j++) {
         gSaveIds[j] = 0;
     }
-    buf = Memory_Alloc(0xDA0);
+    buf = Memory_Alloc(SAVE_FILE_SIZE);
     for (i = 0; i < 4; i++) {
-        if (D_80123D20[i] == 0) {
+        if (gPakUsable[i] == 0) {
             continue;
         }
         if (((s32 (*)(u32, u8 *))sysSaveRead[0])(i, buf) != 0) {
             sum = 0;
             c = buf;
-            for (k = 0, n = 0xD90; k < n; k++) {
+            for (k = 0, n = SAVE_FILE_CHECKSUM; k < n; k++) {
                 sum += *c++;
             }
-            if (*(u32 *)(buf + 0xD90) != sum) {
+            if (*(u32 *)(buf + SAVE_FILE_CHECKSUM) != sum) {
                 gPakStatus[i] = 0x40;
             } else {
-                if (D_80123D28[i] == 0) {
-                    *(Big88C_ *)(&gSaves + i * 0x88C) = *(Big88C_ *)buf;
+                if (gPakSaveLoaded[i] == 0) {
+                    gSaves[i] = *(GameSave *)buf;
                 }
                 gSaveIds[i] = *(s32 *)buf;
-                gSaveSlotCount[i] = buf[0x88C];
-                for (j = 0; j < buf[0x88C]; j++) {
-                    *(Blk140_ *)&gSaveSlots[i][j] = *(Blk140_ *)(buf + 0x890 + j * 0x140);
-                    gSaveSlots[i][j].id = gSaveIds[i];
+                gSaveSlotCount[i] = buf[SAVE_FILE_COUNT];
+                for (j = 0; j < buf[SAVE_FILE_COUNT]; j++) {
+                    *(ProfileWords *)&gSaveSlots[i][j] = *(ProfileWords *)(buf + SAVE_FILE_PROFILES + j * sizeof(Profile));
+                    gSaveSlots[i][j].saveId = gSaveIds[i];
                 }
-                D_80123D28[i] = 1;
+                gPakSaveLoaded[i] = 1;
             }
         } else {
             gPakStatus[i] = ((u32 (*)(u32))sysSaveRead[-1])(i);
@@ -224,8 +224,8 @@ u8 Save_ReadAll(void) {
     }
     Memory_Free(buf);
     r = 0;
-    if (D_80123D20[0] == 0 || D_80123D28[0] != 0 || D_80123D20[1] == 0 || D_80123D28[1] != 0 ||
-        D_80123D20[2] == 0 || D_80123D28[2] != 0 || D_80123D20[3] == 0 || D_80123D28[3] != 0) {
+    if (gPakUsable[0] == 0 || gPakSaveLoaded[0] != 0 || gPakUsable[1] == 0 || gPakSaveLoaded[1] != 0 ||
+        gPakUsable[2] == 0 || gPakSaveLoaded[2] != 0 || gPakUsable[3] == 0 || gPakSaveLoaded[3] != 0) {
         r = 1;
     }
     return r;
@@ -244,32 +244,32 @@ s32 Save_Commit(void) {
     u16 n;
 
     done = 0;
-    buf = Memory_Alloc(0xDA0);
+    buf = Memory_Alloc(SAVE_FILE_SIZE);
     for (i = 0; i < 4; i++) {
-        if (D_80123D20[i] != 0 && (D_80123D24[i] != 0 || (done ^ 1))) {
-            *(Big88C_ *)buf = *(Big88C_ *)(&gSaves + i * 0x88C);
+        if (gPakUsable[i] != 0 && (gPakHasSave[i] != 0 || (done ^ 1))) {
+            *(GameSave *)buf = gSaves[i];
             id = &gSaveIds[i];
             if (*id == 0) {
                 *id = ((s32 (*)(void))Save_NewId)();
             }
             *(s32 *)buf = *id;
-            buf[0x88C] = gSaveSlotCount[i];
+            buf[SAVE_FILE_COUNT] = gSaveSlotCount[i];
             for (j = 0; j < (u32)gSaveSlotCount[i]; j++) {
-                *(Blk140_ *)(buf + 0x890 + j * 0x140) = *(Blk140_ *)&gSaveSlots[i][j];
+                *(ProfileWords *)(buf + SAVE_FILE_PROFILES + j * sizeof(Profile)) = *(ProfileWords *)&gSaveSlots[i][j];
             }
             sum = 0;
             c = buf;
-            n = 0xD90;
+            n = SAVE_FILE_CHECKSUM;
             for (k = 0; k < n; k++) {
                 sum += *c++;
             }
-            *(s32 *)(buf + 0xD90) = sum;
+            *(s32 *)(buf + SAVE_FILE_CHECKSUM) = sum;
             if (((s32 (*)(s32, u8 *))sysPakOpen[3])(i, buf) == 0) {
                 gPakStatus[i] = ((u32 (*)(u32))sysPakOpen[1])(i);
                 Memory_Free(buf);
                 return 0;
             }
-            if (D_80123D24[i] == 0) {
+            if (gPakHasSave[i] == 0) {
                 done = 1;
             }
         }
@@ -278,33 +278,31 @@ s32 Save_Commit(void) {
     return 1;
 }
 
-u8 *Save_GetActiveProfile(void) {
+GameSave *Save_GetActiveProfile(void) {
     u8 i;
 
     for (i = 0; i < 4; i++) {
-        if (D_80123D20[i] != 0) {
-            return i * 0x88C + &gSaves;
+        if (gPakUsable[i] != 0) {
+            return &gSaves[i];
         }
     }
-    return &gSaves;
+    return &gSaves[0];
 }
 
 
-void *Save_GetProfile(s32 arg0) {
-    return (arg0 * 0x88C) + &gSaves;
+GameSave *Save_GetProfile(s32 arg0) {
+    return &gSaves[arg0];
 }
 
-E140_ *SaveSlot_Get(u32 i, u32 j) {
+Profile *SaveSlot_Get(u32 i, u32 j) {
     if (i >= 4 || j >= (u32)gSaveSlotCount[i]) {
         return NULL;
     }
     return &gSaveSlots[i][j];
 }
 
-extern s32 D_80122904[][4][0x50];
-extern Big88C_ D_80120F54[];
 
-E140_ *SaveSlot_FindPlayer(u32 i) {
+Profile *SaveSlot_FindPlayer(u32 i) {
     u32 k;
     u32 m;
 
@@ -313,7 +311,7 @@ E140_ *SaveSlot_FindPlayer(u32 i) {
     }
     for (k = 0; k < 4; k++) {
         for (m = 0; m < 4; m++) {
-            if (D_80123D28[k] && m < (u32)gSaveSlotCount[k] && D_80122904[k][m][0] == D_80120F54[k].d[i]) {
+            if (gPakSaveLoaded[k] && m < (u32)gSaveSlotCount[k] && gSaveSlots[k][m].id == gSaves[k].playerIds[i]) {
                 return &gSaveSlots[k][m];
             }
         }
@@ -332,7 +330,7 @@ s32 SaveSlot_GetCount(u32 i) {
     return r;
 }
 
-s32 SaveSlot_Add(u32 i, E140_ *src) {
+s32 SaveSlot_Add(u32 i, Profile *src) {
     s32 *pCount;
     s32 row;
     s32 id;
@@ -344,11 +342,12 @@ s32 SaveSlot_Add(u32 i, E140_ *src) {
     }
     return 0;
 ok:
-    *(Blk140_ *)&gSaveSlots[i][gSaveSlotCount[i]] = *(Blk140_ *)src;
-    row = i * (s32)sizeof(gSaveSlots[0]);
+    *(ProfileWords *)&gSaveSlots[i][gSaveSlotCount[i]] = *(ProfileWords *)src;
+    /* TODO(match-debt): row is a byte offset computed before Save_NewId; gSaveSlots[i][n].id moves it after the call. */
+    row = i * sizeof(gSaveSlots[0]);
     id = ((s32 (*)(void))Save_NewId)();
     pCount = &gSaveSlotCount[i];
-    *(s32 *)((u8 *)D_80122904 + row + *pCount * (s32)sizeof(E140_)) = id;
+    ((Profile *)((u8 *)gSaveSlots + row))[*pCount].id = id;
     (*pCount)++;
     return 1;
 }
@@ -360,7 +359,7 @@ s32 SaveSlot_Delete(u32 i, u32 j) {
         return 0;
     }
     for (k = j; k < 3; k++) {
-        *(Blk140_ *)&gSaveSlots[i][k] = *(Blk140_ *)&gSaveSlots[i][k + 1];
+        *(ProfileWords *)&gSaveSlots[i][k] = *(ProfileWords *)&gSaveSlots[i][k + 1];
     }
     gSaveSlotCount[i]--;
     return 1;
@@ -370,7 +369,7 @@ void Stats_PickupCollectedNop(void) {
 
 }
 
-void func_800B061C(void) {
+void Stats_UnusedNop(void) {
 
 }
 
@@ -380,7 +379,7 @@ void Save_NewId(void) {
     } while (sysRandRange(0x17D78400) == 0);
 }
 
-inline void Unlocks_GetMask(Bits5_ *b, u32 *mask) {
+inline void Unlocks_GetMask(Profile *b, u32 *mask) {
     u8 i;
     s32 bit;
 
@@ -392,16 +391,16 @@ inline void Unlocks_GetMask(Bits5_ *b, u32 *mask) {
             return;
         }
         if (bit >= 32) {
-            if ((b->hi >> (bit - 32)) & 1) {
+            if ((b->carUnlocks[1] >> (bit - 32)) & 1) {
                 *mask |= 1 << i;
             }
-        } else if ((b->lo >> bit) & 1) {
+        } else if ((b->carUnlocks[0] >> bit) & 1) {
             *mask |= 1 << i;
         }
     }
 }
 
-inline void Unlocks_SetMask(Bits5_ *b, u32 mask) {
+inline void Unlocks_SetMask(Profile *b, u32 mask) {
     u8 i;
 
     for (i = 0; i < 24; i++, mask >>= 1) {
@@ -412,22 +411,20 @@ inline void Unlocks_SetMask(Bits5_ *b, u32 mask) {
             s8 bit = gUnlockBitMap[i];
 
             if (bit >= 32) {
-                b->hi |= 1 << (bit - 32);
+                b->carUnlocks[1] |= 1 << (bit - 32);
             } else {
-                b->lo |= 1 << bit;
+                b->carUnlocks[0] |= 1 << bit;
             }
         }
     }
 }
 
-typedef struct { u8 pad[0x14]; u32 lo; u32 hi; u32 w1C; u8 p20[2]; u8 b22; u8 b23; s32 w24; s32 w28; s32 w2C; s32 w30; s32 w34; s32 w38; } PwSrc_;
 extern u8 gPasswordChars[];
-extern u8 D_800F6028[];
-extern u8 D_800F601C[];
-extern u8 D_800F601D[];
-extern u8 D_80123D2C;
+extern u8 gPasswordEncMask[];
+extern u8 gPasswordSwaps[6][2];
+extern u8 gPasswordPrevChar;
 s32 Password_Encode(p, out)
-    PwSrc_ *p;
+    Profile *p;
     u8 *out;
 {
     u8 buf[12];
@@ -437,32 +434,31 @@ s32 Password_Encode(p, out)
     u8 r;
     u32 sum;
     u8 t;
-    s32 j2;
 
-    Unlocks_GetMask((Bits5_ *)p, &mask);
+    Unlocks_GetMask(p, &mask);
     buf[0] = mask;
     buf[1] = mask >> 8;
     buf[2] = mask >> 16;
-    buf[3] = p->w1C;
-    buf[4] = p->w1C >> 8;
-    buf[5] = (p->w24 & 0x7F) | ((p->b22 & 1) << 7);
-    buf[6] = (p->w28 & 0x7F) | ((u8)(p->b22 << 6) & 0x80);
-    buf[7] = (p->w2C & 0x7F) | ((p->b23 & 1) << 7);
-    buf[8] = (p->w30 & 0x7F) | ((u8)(p->b23 << 6) & 0x80);
-    buf[9] = (p->w34 & 0x7F) | ((u8)(p->b23 << 5) & 0x80);
-    buf[10] = (p->w38 & 0x7F) | ((u8)(p->b23 << 4) & 0x80);
+    buf[3] = p->trackUnlocks;
+    buf[4] = p->trackUnlocks >> 8;
+    buf[5] = (p->cupPoints[0] & 0x7F) | ((p->cup & 1) << 7);
+    buf[6] = (p->cupPoints[1] & 0x7F) | ((u8)(p->cup << 6) & 0x80);
+    buf[7] = (p->cupPoints[2] & 0x7F) | ((p->cupRace & 1) << 7);
+    buf[8] = (p->cupPoints[3] & 0x7F) | ((u8)(p->cupRace << 6) & 0x80);
+    buf[9] = (p->cupPoints[4] & 0x7F) | ((u8)(p->cupRace << 5) & 0x80);
+    buf[10] = (p->cupPoints[5] & 0x7F) | ((u8)(p->cupRace << 4) & 0x80);
     buf[11] = 0;
-    D_80123D2C = 0;
+    gPasswordPrevChar = 0;
     bi = 0;
     k = 0;
     r = 0;
     do {
         if (r < 4) {
-            D_80123D2C = (((buf[bi] >> r) & 0x1F) + D_80123D2C) % 32;
-            out[k] = gPasswordChars[D_80123D2C];
+            gPasswordPrevChar = (((buf[bi] >> r) & 0x1F) + gPasswordPrevChar) % 32;
+            out[k] = gPasswordChars[gPasswordPrevChar];
         } else {
-            D_80123D2C = ((((buf[bi] >> r) | ((buf[bi + 1] & D_800F6028[r]) << (8 - r))) & 0x1F) + D_80123D2C) % 32;
-            out[k] = gPasswordChars[D_80123D2C];
+            gPasswordPrevChar = ((((buf[bi] >> r) | ((buf[bi + 1] & gPasswordEncMask[r]) << (8 - r))) & 0x1F) + gPasswordPrevChar) % 32;
+            out[k] = gPasswordChars[gPasswordPrevChar];
         }
         k++;
         r += 5;
@@ -479,35 +475,33 @@ s32 Password_Encode(p, out)
     out[19] = gPasswordChars[31 - (sum & 0x1F)];
     out[20] = 0;
     for (bi = 0; bi < 6; bi++) {
-        j2 = bi * 2;
-        t = out[D_800F601C[j2]];
-        out[D_800F601C[j2]] = out[D_800F601D[j2]];
-        out[D_800F601D[j2]] = t;
+        t = out[gPasswordSwaps[bi][0]];
+        out[gPasswordSwaps[bi][0]] = out[gPasswordSwaps[bi][1]];
+        out[gPasswordSwaps[bi][1]] = t;
     }
 }
 
-typedef struct { char s[20]; } Cdt20_;
-typedef struct { char *name; u32 mask; u32 w1C; } Cheat_;
-extern u8 D_800F6030[];
-extern char D_80100BA4[];
-extern Cheat_ D_800F5FC8[];
+typedef struct { char s[20]; } PasswordText;
+/* Fixed password (gPasswordCheats): unlock mask (Unlocks_SetMask bits) and track bits it grants. */
+typedef struct { char *code; u32 unlockMask; u32 trackUnlocks; } PasswordCheat;
+extern u8 gPasswordDecMask[];
+extern char sPasswordTwinmill[];
+extern PasswordCheat gPasswordCheats[7];
 
 static inline void Password_Unscramble_(u8 *p) {
     u8 i;
     u8 t;
-    s32 j2;
 
     i = 6;
     do {
         i--;
-        j2 = i * 2;
-        t = p[D_800F601C[j2]];
-        p[D_800F601C[j2]] = p[D_800F601D[j2]];
-        p[D_800F601D[j2]] = t;
+        t = p[gPasswordSwaps[i][0]];
+        p[gPasswordSwaps[i][0]] = p[gPasswordSwaps[i][1]];
+        p[gPasswordSwaps[i][1]] = t;
     } while (i != 0);
 }
 
-s32 Password_Decode(char *in, PwSrc_ *dst) {
+s32 Password_Decode(char *in, Profile *dst) {
     u8 buf[12];
     u8 name[21];
     u8 bi;
@@ -517,17 +511,17 @@ s32 Password_Decode(char *in, PwSrc_ *dst) {
     s32 val;
     u32 idx;
 
-    *(Cdt20_ *)name = *(Cdt20_ *)in;
+    *(PasswordText *)name = *(PasswordText *)in;
     name[20] = 0;
-    if (strcmp((char *)name, D_80100BA4) == 0) {
-        dst->hi |= 0x20;
+    if (strcmp((char *)name, sPasswordTwinmill) == 0) {
+        dst->carUnlocks[1] |= 0x20;
         return 0;
     }
     for (bi = 0; bi < 7; bi++) {
         idx = bi;
-        if (strcmp(D_800F5FC8[idx].name, (char *)name) == 0) {
-            Unlocks_SetMask((Bits5_ *)dst, D_800F5FC8[bi].mask);
-            dst->w1C |= D_800F5FC8[bi].w1C;
+        if (strcmp(gPasswordCheats[idx].code, (char *)name) == 0) {
+            Unlocks_SetMask(dst, gPasswordCheats[bi].unlockMask);
+            dst->trackUnlocks |= gPasswordCheats[bi].trackUnlocks;
             return 0;
         }
     }
@@ -542,7 +536,7 @@ s32 Password_Decode(char *in, PwSrc_ *dst) {
     for (bi = 0; bi < 11; bi++) {
         buf[bi] = 0;
     }
-    D_80123D2C = 0;
+    gPasswordPrevChar = 0;
     bi = 0;
     k = 0;
     r = 0;
@@ -561,8 +555,8 @@ s32 Password_Decode(char *in, PwSrc_ *dst) {
         }
         v = 0xFF;
     found:
-        prev = D_80123D2C;
-        D_80123D2C = v;
+        prev = gPasswordPrevChar;
+        gPasswordPrevChar = v;
         {
             s32 d = v - prev;
             s16 dr = d;
@@ -579,7 +573,7 @@ s32 Password_Decode(char *in, PwSrc_ *dst) {
             buf[bi] |= (val & 0x1F) << r;
         } else {
             buf[bi] |= val << r;
-            buf[bi + 1] |= D_800F6030[r] & (val >> (8 - r));
+            buf[bi + 1] |= gPasswordDecMask[r] & (val >> (8 - r));
         }
         k++;
         r += 5;
@@ -588,21 +582,21 @@ s32 Password_Decode(char *in, PwSrc_ *dst) {
             bi++;
         }
     } while (k < 18);
-    Unlocks_SetMask((Bits5_ *)dst, buf[0] | (buf[1] << 8) | (buf[2] << 16));
-    dst->w1C |= buf[3] | (buf[4] << 8);
-    dst->w24 = buf[5] & 0x7F;
-    dst->w28 = buf[6] & 0x7F;
-    dst->w2C = buf[7] & 0x7F;
-    dst->w30 = buf[8] & 0x7F;
-    dst->w34 = buf[9] & 0x7F;
-    dst->w38 = buf[10] & 0x7F;
-    dst->b22 = (buf[5] >> 7) | ((buf[6] >> 6) & 2);
-    dst->b23 = (buf[7] >> 7) | ((buf[8] >> 6) & 2) | ((buf[9] >> 5) & 4) | ((buf[10] >> 4) & 8);
-    if (dst->b22 > 2) {
-        dst->b22 = 0;
+    Unlocks_SetMask(dst, buf[0] | (buf[1] << 8) | (buf[2] << 16));
+    dst->trackUnlocks |= buf[3] | (buf[4] << 8);
+    dst->cupPoints[0] = buf[5] & 0x7F;
+    dst->cupPoints[1] = buf[6] & 0x7F;
+    dst->cupPoints[2] = buf[7] & 0x7F;
+    dst->cupPoints[3] = buf[8] & 0x7F;
+    dst->cupPoints[4] = buf[9] & 0x7F;
+    dst->cupPoints[5] = buf[10] & 0x7F;
+    dst->cup = (buf[5] >> 7) | ((buf[6] >> 6) & 2);
+    dst->cupRace = (buf[7] >> 7) | ((buf[8] >> 6) & 2) | ((buf[9] >> 5) & 4) | ((buf[10] >> 4) & 8);
+    if (dst->cup > 2) {
+        dst->cup = 0;
     }
-    if (dst->b23 > 5) {
-        dst->b23 = 0;
+    if (dst->cupRace > 5) {
+        dst->cupRace = 0;
     }
     return 0;
 }
@@ -612,7 +606,7 @@ s32 Password_Get(void) {
     return 1;
 }
 
-s32 Password_Apply(char *in, PwSrc_ *dst) {
+s32 Password_Apply(char *in, Profile *dst) {
     return Password_Decode(in, dst);
 }
 
@@ -652,7 +646,7 @@ void NameList_Remove(char *s) {
             for (j = i; j < gNameListCount; j++) {
                 gNameList[j] = gNameList[j + 1];
             }
-            gNameList[j] = &D_80100BB0;
+            gNameList[j] = &sNameListEmpty;
             gNameListCount--;
             return;
         }
@@ -663,7 +657,7 @@ void NameList_Clear(void) {
     u8 i;
 
     for (i = 0; i < gNameListCount; i++) {
-        gNameList[i] = &D_80100BB0;
+        gNameList[i] = &sNameListEmpty;
     }
     gNameListCount = 0;
 }
