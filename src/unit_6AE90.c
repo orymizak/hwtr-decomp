@@ -15,7 +15,7 @@ extern s32 (*svcRandRange)(s32);
 void PauseUi_PlaceItem(TextAnim *t);
 extern void (*svcWorldUpdate)(s32);
 extern void (*svcScreenBeginFrame)(void);
-extern void (*D_801416AC)(void);
+extern void (*svcScreenBeginScene)(void);
 extern void (*svcCameraSetPerspective)(f32, f32, f32, f32);
 extern void (*svcDraw2DBeginPrim)(s32, s32, s32, s32);
 void RaceView_DrawScene(s32);
@@ -30,7 +30,7 @@ extern u32 gPauseTextUsed;
 extern u8 gPauseFadeTarget;
 extern s8 gPauseFadeAlpha;
 extern s32 (*svcScreenEndFrame)();
-extern s32 (*D_801416B0)();
+extern s32 (*svcScreenEndScene)();
 
     /* TODO (Bug check / Clean version): [evaluated 2026-11-18: point 3 tried as a wrapper over
     an inline PauseUi_CenterItem: changes the ROM; the guard of point 1 too]
@@ -333,7 +333,7 @@ void PauseUi_BeginFrame(void) {
 
     svcWorldUpdate(0);
     svcScreenBeginFrame();
-    D_801416AC();
+    svcScreenBeginScene();
     RaceView_DrawScene(0);
     svcCameraSetPerspective(CAM_NEAR, CAM_FAR, CAM_FOV_60DEG, CAM_ASPECT_4_3);
     a = gPauseFadeAlpha;
@@ -359,7 +359,7 @@ void PauseUi_FadeOut(void) {
 }
 
 void PauseUi_EndFrame(void) {
-    D_801416B0();
+    svcScreenEndScene();
     svcScreenEndFrame();
 }
 

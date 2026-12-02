@@ -1,23 +1,22 @@
 #include "common.h"
 #include "include_asm.h"
 #include "car.h"
-typedef struct { s32 flags; u8 p4[0x13]; u8 b17; u8 p18; u8 b19; u8 b1A; } TrkCfg_;
-typedef struct { u8 p0[0x440]; s32 w440; u8 b444[0xC]; s32 w450[8]; s32 w470; u8 p474[4]; u8 b478; u8 b479; } CrA76_;
+#include "race.h"
 extern void (*svcHudCountdown)(s32);
 s32 Bld_GetLapLength(void);
 extern u32 gLapLength;
 s32 Car_IsPlayer(s32);
 extern void (*audSfxPlay)(s32, s32, f32, f32);
 void Hud_ShowLapTime(u8, u32, u8);
-extern s32 D_800F3908;
+extern s32 gLapTrackId;
 extern u32 gLapCount;
 extern s32 gCheckpointCount;
-extern u8 D_800F3918;
-extern u8 D_800F3919;
-extern u8 D_800F391A;
+extern u8 gLapBestLapMode;
+extern u8 gLapNoFinish;
+extern u8 gLapDisableTiming;
 
 extern s32 gRaceClock;
-extern s32 D_800F3904;
+extern s32 gRacePreStartClock;
 
 void RaceClock_Advance(s32 arg0) {
     gRaceClock += arg0;
@@ -28,7 +27,7 @@ s32 RaceClock_Get(void) {
 }
 
 s32 RaceClock_GetPreStart(void) {
-    return D_800F3904;
+    return gRacePreStartClock;
 }
 
 void RaceClock_Reset(void) {
@@ -39,28 +38,28 @@ void RaceClock_Start(void) {
     u8 i;
     u8 j;
     s32 z;
-    CrA76_ *c;
+    Car *c;
 
     gLapLength = Bld_GetLapLength();
     audSfxPlay(9, 1, 1.0f, 1.0f);
     svcHudCountdown(0);
     z = 0;
-    D_800F3904 = gRaceClock;
+    gRacePreStartClock = gRaceClock;
     gRaceClock = 0;
     for (i = 0; i < 6; i++) {
         c = Car_Get(i);
-        c->w440 = z;
-        c->b478 = 0;
-        c->w470 = 0;
-        c->b479 = 0;
+        c->raceStartTime = z;
+        c->lap = 0;
+        c->bestLap = 0;
+        c->checkpoint = 0;
         for (j = 0; j < 10; j++) {
-            c->b444[j] = 0;
+            c->checkpoints[j] = 0;
         }
         for (j = 0; j < 8; j++) {
-            c->w450[j] = 0;
+            c->lapStart[j] = 0;
         }
-        if (D_800F3918) {
-            c->w450[0] = z;
+        if (gLapBestLapMode) {
+            c->lapStart[0] = z;
         }
     }
 }
@@ -86,7 +85,7 @@ s32 Lap_PassCheckpoint(u8 ch, u8 cp) {
             break;
         }
     }
-    if ((D_800F391A == 0) & (ok == 0)) {
+    if ((gLapDisableTiming == 0) & (ok == 0)) {
         if ((u8)Car_IsPlayer(ch) != 0) {
             if (c->checkpoint != 0 || k != gCheckpointCount - 1) {
                 if (k != c->checkpoint - 1) {
@@ -99,7 +98,7 @@ s32 Lap_PassCheckpoint(u8 ch, u8 cp) {
         return 0;
     }
     if (k < (u32)(gCheckpointCount - 1)) {
-        if (D_800F391A == 0) {
+        if (gLapDisableTiming == 0) {
             if ((u8)Car_IsPlayer(ch) != 0) {
                 audSfxPlay(10, 0, 1.0f, 1.0f);
             }
@@ -111,12 +110,12 @@ s32 Lap_PassCheckpoint(u8 ch, u8 cp) {
     if (k != gCheckpointCount - 1) {
         return 1;
     }
-    if (D_800F391A == 0) {
+    if (gLapDisableTiming == 0) {
         if ((u8)Car_IsPlayer(ch) != 0) {
             audSfxPlay(12, 0, 1.0f, 1.0f);
         }
         t = gRaceClock;
-        if (D_800F3918 == 1) {
+        if (gLapBestLapMode == 1) {
             if (c->bestLap == 0 || t - c->lapStart[0] < c->bestLap) {
                 c->bestLap = t - c->lapStart[0];
                 best = 1;
@@ -136,7 +135,7 @@ s32 Lap_PassCheckpoint(u8 ch, u8 cp) {
             }
             c->lapStart[c->lap] = t;
             c->lap++;
-            if (D_800F3919 == 0 && c->lap == gLapCount) {
+            if (gLapNoFinish == 0 && c->lap == gLapCount) {
                 c->finished = 1;
             }
         }
@@ -149,27 +148,25 @@ done:
     return 1;
 }
 
-s32 Lap_Init(void *arg0) {
-    TrkCfg_ *cfg = arg0;
-
-    D_800F3904 = 0;
-    D_800F3908 = cfg->b17;
-    gLapCount = cfg->b19;
-    gCheckpointCount = cfg->b1A;
+s32 Lap_Init(RaceSetup *cfg) {
+    gRacePreStartClock = 0;
+    gLapTrackId = cfg->track;
+    gLapCount = cfg->f19;
+    gCheckpointCount = cfg->f1A;
     if (cfg->flags & 2) {
-        D_800F391A = 1;
+        gLapDisableTiming = 1;
     } else {
-        D_800F391A = 0;
+        gLapDisableTiming = 0;
     }
     if (cfg->flags & 4) {
-        D_800F3919 = 1;
+        gLapNoFinish = 1;
     } else {
-        D_800F3919 = 0;
+        gLapNoFinish = 0;
     }
     if (cfg->flags & 8) {
-        D_800F3918 = 1;
+        gLapBestLapMode = 1;
     } else {
-        D_800F3918 = 0;
+        gLapBestLapMode = 0;
     }
     return 1;
 }

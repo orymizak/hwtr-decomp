@@ -22,7 +22,7 @@ typedef struct {
     /* 0x19 */ u8 f19;
     /* 0x1A */ u8 f1A;
     /* 0x1B */ u8 p1B;
-    /* 0x1C */ u32 cheats;     /* Profile.cheats of the player (bit 0x200: show FPS) */
+    /* 0x1C */ u32 cheats;     /* Profile.cheats of the player (bit 0x200: ghost/translucent cars) */
     /* 0x20 */ s32 timeLimit;
     /* 0x24 */ RacerSetup p[6];
     /* 0x9C */ u8 f9C;         /* GameSave.option0, or 0xFF */
@@ -35,9 +35,10 @@ typedef struct {
     /* 0x13 */ u8 pad13[0x19];
 } RacerResult; /* size = 0x2C */
 typedef struct {
-    /* 0x00 */ s32 outcome;    /* gRaceOutcome */
-    /* 0x04 */ u8 pad4[0x2C];
-    /* 0x30 */ RacerResult r[1]; /* gRacerCount entries */
+    /* 0x00 */ s32 outcome;             /* gRaceOutcome */
+    /* 0x04 */ u32 unlockedCars[2][2];  /* 64-bit unlocked mystery car bitmask per player (P1, P2) */
+    /* 0x14 */ u8 pad14[0x1C];
+    /* 0x30 */ RacerResult r[1];        /* gRacerCount entries */
 } RaceResult;
 #define RACE_RESULT_SIZE 0x124
 

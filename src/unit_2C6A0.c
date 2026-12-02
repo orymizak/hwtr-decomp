@@ -4,18 +4,46 @@
 #include "physics.h"
 #include "include_asm.h"
 #include "car.h"
+
 extern void (*svcGamePauseBegin)(void);
 extern void (*audSfxPlay)(s32, s32, f32, f32);
 extern u8 (*audSndSrcCreate)(void);
-typedef struct { u8 id; u8 b; u8 pad[2]; s32 c; } Ent8_;
-typedef struct { u8 b0; u8 pad1[3]; s32 flags; s32 obj; s32 wC; } E10_; /* track sound marker source */
-typedef struct { u8 b0; u8 loopA; u8 pad2[2]; f32 rpm; u8 loop; u8 pad9[3]; u32 hold; } E10b_;
-extern E10b_ D_801184C8[];
-extern u8 D_801184C2;
-extern s32 D_80118528;
+
+typedef struct {
+    /* 0x0 */ u8 id;
+    /* 0x1 */ u8 looping;
+    /* 0x2 */ u8 pad[2];
+    /* 0x4 */ s32 lastTime;
+} RaceSfxSlot; /* size = 0x8 */
+
+typedef struct {
+    /* 0x0 */ u8 srcId;
+    /* 0x1 */ u8 pad1[3];
+    /* 0x4 */ s32 flags;
+    /* 0x8 */ s32 animObj;
+    /* 0xC */ s32 sndType;
+} TrackSndMarker; /* size = 0x10 */
+
+typedef struct {
+    /* 0x0 */ u8 carId;
+    /* 0x1 */ u8 slipLoop;
+    /* 0x2 */ u8 pad2[2];
+    /* 0x4 */ f32 rpm;
+    /* 0x8 */ u8 hitLoop;
+    /* 0x9 */ u8 pad9[3];
+    /* 0xC */ u32 hitHold;
+} RaceCarAudio; /* size = 0x10 */
+
+typedef struct {
+    /* 0x0 */ u32 time;
+    /* 0x4 */ u32 best;
+    /* 0x8 */ u8 id;
+} RacerFinishEntry;
+
+extern RaceCarAudio gRaceAudioCars[];
+extern u8 gRaceAudioHumanCount;
+extern s32 gRaceAudioSilenced;
 extern void (*audCarSndInit)(u8, u8, RaceSetup *);
-typedef struct { u32 time; u32 best; u8 id; } Res8C_;
-typedef struct { u8 id; u8 b; u8 pad[2]; s32 c; } Ent8b_;
 extern void (*audCarSndStopEngine[])(u8);
 extern void (*audMusicStop)(void);
 void RaceAudio_Pause(void);
@@ -39,7 +67,7 @@ void RaceClock_Start(void);
 u32 Replay_GetCount(void);
 void Replay_Show(u32);
 void Pause_SetPlayer(u8);
-extern s32 D_800F3740[];
+extern s32 gTrackSongTable[];
 extern s32 gRaceEndTime;
 extern u8 gRaceSkipArmed;
 void Replay_Record(void);
@@ -48,9 +76,9 @@ void Hud_SetResultRacer(u8, u8);
 void Hud_SetBestLapRacer(u8);
 void RaceAudio_Silence(void);
 extern u8 gHumanRacer[];
-extern u8 D_801184A8;
-extern u8 D_801184A9;
-extern u8 D_801184AA;
+extern u8 gRaceCountdown3Done;
+extern u8 gRaceCountdown2Done;
+extern u8 gRaceCountdown1Done;
 extern u8 gRaceIsDemo;
 extern u8 gRacePausePlayer;
 extern s32 gRaceStartDelay;
@@ -111,9 +139,9 @@ u8 Rumble_Shutdown(RaceResult *);
 u8 Bld_Free();
 u8 AnimTrack_Shutdown(RaceResult *);
 u8 Hud_Shutdown(RaceResult *);
-extern u8 D_801184C1;
-extern u8 D_800F3700;
-extern E10_ *D_800F3704;
+extern u8 gRaceAudioCarCount;
+extern u8 gTrackSndMarkerCount;
+extern TrackSndMarker *gTrackSndMarkers;
 extern void (*audCarSndStartEngine)(u8, s32);
 extern void (*audSndSrcPlay)(u8, s32, s32, s32);
 extern s32 (*audMusicGetTrack)();
@@ -124,11 +152,11 @@ extern u32 gHumanCount;
 extern u8 gHumanFinished[];
 u32 RaceClock_Get(void);
 u8 Car_CheckFinished(u8);
-extern Ent8_ gRaceSfx[];
+extern RaceSfxSlot gRaceSfx[];
 extern void (*audSndSrcStop)(s32);
-extern s32 D_800F378C[];
-extern s32 D_800F3770[];
-extern s32 D_80141448;
+extern s32 gJukeboxTitles[];
+extern s32 gJukeboxArtists[];
+extern s32 gJukeboxDefaultStr;
 extern s32 gGameStateFuncs[];
 extern s32 gGameState;
 
@@ -136,9 +164,9 @@ extern s32 gRacePhase;
 extern s32 gRaceLoadSteps;
 extern s32 gRaceLoadStep;
 extern s32 (*svcLoadingProgress)(s32);
-extern s32 D_8011852C;
-extern u8 D_80118530;
-extern u32 D_80118534;
+extern s32 gRaceAnnouncerKind;
+extern u8 gRaceAnnouncerIdle;
+extern u32 gRaceAnnouncerTimer;
 
 void Race_LoadProgressInit(RaceSetup *cfg);
 void Race_LoadProgressStep(void);
@@ -166,9 +194,9 @@ s32 Race_Init(RaceSetup *cfg) {
         gRaceHasTimeLimit = 0;
     }
     gRaceIsDemo = cfg->flags & 1;
-    D_801184AA = 0;
-    D_801184A9 = 0;
-    D_801184A8 = 0;
+    gRaceCountdown1Done = 0;
+    gRaceCountdown2Done = 0;
+    gRaceCountdown3Done = 0;
     gRaceShowResults = 0;
     gRacePauseReleased = 1;
     gRacePausePlayer = 0;
@@ -327,12 +355,12 @@ s32 Game_RunState(void) {
     gRacePoints[p->id] = (p->time != 0 && (u32)i < 6) ? sPointsTable[i] : 0;
     */
 void Race_ComputeResults(void) {
-    Res8C_ r[6];
-    Res8C_ tmp;
+    RacerFinishEntry r[6];
+    RacerFinishEntry tmp;
     s8 i;
     s8 j;
     s8 b;
-    Res8C_ *p;
+    RacerFinishEntry *p;
 
     Replay_Record();
     gRaceEndTime = gRaceLastTime;
@@ -491,26 +519,26 @@ void Race_Update(void) {
         } else if (sysInputIsKeyHeldAny(KEY_A)) {
             gRaceStartDelay = RaceClock_Get();
         }
-        if (RaceClock_Get() >= gRaceStartDelay + COUNTDOWN_3_MS && D_801184A8 == 0) {
+        if (RaceClock_Get() >= gRaceStartDelay + COUNTDOWN_3_MS && gRaceCountdown3Done == 0) {
             audSfxPlay(6, 1, 1.0f, 1.0f);
             svcHudCountdown(3);
-            D_801184A8 = 1;
-        } else if (RaceClock_Get() >= gRaceStartDelay + COUNTDOWN_2_MS && D_801184A9 == 0) {
+            gRaceCountdown3Done = 1;
+        } else if (RaceClock_Get() >= gRaceStartDelay + COUNTDOWN_2_MS && gRaceCountdown2Done == 0) {
             audSfxPlay(7, 1, 1.0f, 1.0f);
             svcHudCountdown(2);
-            D_801184A9 = 1;
-        } else if (RaceClock_Get() >= gRaceStartDelay + COUNTDOWN_1_MS && D_801184AA == 0) {
+            gRaceCountdown2Done = 1;
+        } else if (RaceClock_Get() >= gRaceStartDelay + COUNTDOWN_1_MS && gRaceCountdown1Done == 0) {
             audSfxPlay(8, 1, 1.0f, 1.0f);
             svcHudCountdown(1);
-            D_801184AA = 1;
+            gRaceCountdown1Done = 1;
         } else if (RaceClock_Get() >= gRaceStartDelay + COUNTDOWN_GO_MS) {
             Replay_Record();
             RaceClock_Start();
             gRacePhase = 1;
             svcRacePhaseChanged(1);
-            D_801184A8 = 0;
-            D_801184A9 = 0;
-            D_801184AA = 0;
+            gRaceCountdown3Done = 0;
+            gRaceCountdown2Done = 0;
+            gRaceCountdown1Done = 0;
         }
         break;
     case 1:
@@ -660,7 +688,6 @@ u8 Race_IsFinished(void) {
 
 extern u8 gHumanRacer[];
 extern s32 (*sysInputGetControl[])(s32, s32);
-extern u8 gTuning[];
 void RaceCam_SetFlag4A(u8, u8);
 void Hud_SetVisible(u8, u8);
 
@@ -682,10 +709,10 @@ void Race_ReadPlayerControls(u8 pl) {
     s = (f32)((u8)sysInputGetControl[0](pl, 1) - (u8)sysInputGetControl[0](pl, 0)) / 255.0f;
     c->yaw = s;
     c->yaw = s * c->k4CC;
-    lim = gTuning[0x08] * 17.6f;
+    lim = gTuning[TUNING_STEER_SPEED_MIN] * 17.6f;
     if (lim < c->speed) {
-        f32 a = gTuning[0x09];
-        f32 b = gTuning[0x3A];
+        f32 a = gTuning[TUNING_STEER_SCALE_MAX];
+        f32 b = gTuning[TUNING_STEER_SCALE_MIN];
 
         t = 1.0f - (c->speed - lim) / (2304.0f - lim);
         t = ((t < 0.0f ? 0.0f : t) > 1.0f) ? 1.0f : (t < 0.0f ? 0.0f : t);
@@ -720,27 +747,25 @@ void Race_LoadProgressStep(void) {
 
 s32 Jukebox_GetArtist(u32 i) {
     if (i <= 6) {
-        return D_800F3770[i];
+        return gJukeboxArtists[i];
     }
-    return D_80141448;
+    return gJukeboxDefaultStr;
 }
-
 
 s32 Jukebox_GetTitle(u32 i) {
     if (i <= 6) {
-        return D_800F378C[i];
+        return gJukeboxTitles[i];
     }
-    return D_80141448;
+    return gJukeboxDefaultStr;
 }
 
 s32 Music_GetSongTrack(u32 i) {
     i &= 0xFF;
     if (i < 12) {
-        return D_800F3740[i];
+        return gTrackSongTable[i];
     }
     return 0;
 }
-
 
     /* TODO (Bug potential): In the loop populating D_801184C8, index 'D_801184C1' (total racer count) is used instead of 'D_801184C2' (player index):
     D_801184C8[D_801184C1].b0 = i; // Overwrites the same slot at index 'n', potentially out of bounds when n == 6!
@@ -752,24 +777,24 @@ u8 RaceAudio_Init(RaceSetup *t) {
     u8 n;
     u8 i;
 
-    memset(D_801184C8, 0, 0x60);
-    memset(&D_8011852C, 0, 0xC);
-    D_80118530 = 1;
+    memset(gRaceAudioCars, 0, 0x60);
+    memset(&gRaceAnnouncerKind, 0, 0xC);
+    gRaceAnnouncerIdle = 1;
     n = t->count;
-    D_801184C2 = 0;
-    D_801184C1 = n;
-    for (i = 0; i < D_801184C1; i++) {
+    gRaceAudioHumanCount = 0;
+    gRaceAudioCarCount = n;
+    for (i = 0; i < gRaceAudioCarCount; i++) {
         if (t->p[i].kind == 1) {
-            D_801184C8[D_801184C1].b0 = i;
-            D_801184C2++;
+            gRaceAudioCars[gRaceAudioCarCount].carId = i;
+            gRaceAudioHumanCount++;
         }
     }
-    audCarSndInit(D_801184C2, D_801184C1, t);
-    D_80118528 = 0;
+    audCarSndInit(gRaceAudioHumanCount, gRaceAudioCarCount, t);
+    gRaceAudioSilenced = 0;
     return 1;
 }
 
-extern u8 D_801184C0;
+extern u8 gRaceAudioUse3D;
 extern u8 (*svcTrackGetMarkerCount)(void);
 extern void (*svcTrackGetMarker)(u8, s32 *, s32 *, s32 *, u32 *);
 s32 AnimTrack_FindById(u8);
@@ -782,30 +807,30 @@ u8 RaceAudio_Load(void) {
     u8 i;
     void (**fp)();
 
-    D_801184C0 = D_801184C2 < 2;
-    for (i = 0; i < D_801184C1; i++) {
-        D_801184C8[i].b0 = i;
+    gRaceAudioUse3D = gRaceAudioHumanCount < 2;
+    for (i = 0; i < gRaceAudioCarCount; i++) {
+        gRaceAudioCars[i].carId = i;
     }
-    for (i = 0; i < D_801184C1; i++) {
+    for (i = 0; i < gRaceAudioCarCount; i++) {
         audCarSndStartEngine(i, 0);
     }
-    D_800F3700 = svcTrackGetMarkerCount();
-    if (D_800F3700 != 0) {
-        D_800F3704 = Memory_Alloc(D_800F3700 * 0x10);
+    gTrackSndMarkerCount = svcTrackGetMarkerCount();
+    if (gTrackSndMarkerCount != 0) {
+        gTrackSndMarkers = Memory_Alloc(gTrackSndMarkerCount * sizeof(TrackSndMarker));
         i = 0;
-        if (i < D_800F3700) {
+        if (i < gTrackSndMarkerCount) {
             fp = (void (**)())&audSndSrcCreate;
             do {
-                D_800F3704[i].b0 = ((u8 (*)(void))fp[0])();
-                svcTrackGetMarker(i, pos, &D_800F3704[i].flags, &D_800F3704[i].wC, &vol);
-                if (D_800F3704[i].flags & 1) {
-                    D_800F3704[i].obj = AnimTrack_FindById(i);
+                gTrackSndMarkers[i].srcId = ((u8 (*)(void))fp[0])();
+                svcTrackGetMarker(i, pos, &gTrackSndMarkers[i].flags, &gTrackSndMarkers[i].sndType, &vol);
+                if (gTrackSndMarkers[i].flags & 1) {
+                    gTrackSndMarkers[i].animObj = AnimTrack_FindById(i);
                 }
-                ((void (*)(u8, f32))fp[5])(D_800F3704[i].b0, vol / 255.0f);
-                ((void (*)(u8, s32, s32, s32))fp[1])(D_800F3704[i].b0, pos[0], pos[1], pos[2]);
-                ((void (*)(u8, s32, s32, s32))fp[3])(D_800F3704[i].b0, D_800F3704[i].wC, 0, 1);
+                ((void (*)(u8, f32))fp[5])(gTrackSndMarkers[i].srcId, vol / 255.0f);
+                ((void (*)(u8, s32, s32, s32))fp[1])(gTrackSndMarkers[i].srcId, pos[0], pos[1], pos[2]);
+                ((void (*)(u8, s32, s32, s32))fp[3])(gTrackSndMarkers[i].srcId, gTrackSndMarkers[i].sndType, 0, 1);
                 i++;
-            } while (i < D_800F3700);
+            } while (i < gTrackSndMarkerCount);
         }
     }
     RaceSfx_Init();
@@ -821,22 +846,22 @@ u8 RaceAudio_Unload(RaceResult *unused) {
     void (**cfp)(u8);
 
     RaceSfx_Shutdown();
-    if (D_800F3700 != 0) {
+    if (gTrackSndMarkerCount != 0) {
         i = 0;
-        if (i < D_800F3700) {
+        if (i < gTrackSndMarkerCount) {
             fp = &audSndSrcStop;
             do {
-                fp[0](D_800F3704[i].b0);
-                fp[-2](D_800F3704[i].b0); /* audSndSrcDestroy */
+                fp[0](gTrackSndMarkers[i].srcId);
+                fp[-2](gTrackSndMarkers[i].srcId); /* audSndSrcDestroy */
                 i++;
-            } while (i < D_800F3700);
+            } while (i < gTrackSndMarkerCount);
         }
-        Memory_Free(D_800F3704);
-        D_800F3704 = NULL;
-        D_800F3700 = 0;
+        Memory_Free(gTrackSndMarkers);
+        gTrackSndMarkers = NULL;
+        gTrackSndMarkerCount = 0;
     }
     i = 0;
-    if (D_801184C1 != 0) {
+    if (gRaceAudioCarCount != 0) {
         cfp = audCarSndStopEngine;
         do {
             cfp[0](i);
@@ -846,7 +871,7 @@ u8 RaceAudio_Unload(RaceResult *unused) {
             cfp[12](i);
             cfp[10](i);
             i++;
-        } while (i < D_801184C1);
+        } while (i < gRaceAudioCarCount);
     }
     return audCarSndShutdown();
 }
@@ -862,9 +887,9 @@ typedef struct {
     void (*startLoopA)(u8, u8);
     void (*stopLoopA)(u8);
     void (*setLoopAVol)(u8, f32);
-} AudLoop_;
+} CarSndApi;
 
-extern void (*D_8014C138)(void);
+extern void (*audUpdate)(void);
 extern void (*audVoicePlayRandom)(s32);
 extern void (*audCarSndStopLoopB)(u8);
 extern void (*audListenerSetPosition)(Vec3f);
@@ -873,8 +898,8 @@ extern void (*audListenerSetVelocity)(Vec3f);
 extern void (*audCarSndUpdate)(void);
 extern void (*audCarSndUpdateSplit)(void);
 extern void (*audSndSrcSetPosition)(u8, Vec3f);
-extern AudLoop_ audCarSndSetPosition;
-extern u8 D_800F3708[][2];
+extern CarSndApi audCarSndSetPosition;
+extern u8 gSurfaceSlipSnd[][2];
 void Car_GetAudioInfo(u8 id, Vec3f *pos, Vec3f *vel, f32 *rpm, f32 *load, u8 *surface, f32 *contact, f32 *slip, f32 *reverb);
 void RaceCam_GetListener(Vec3f *pos, Vec3f *vel, Vec3f *fwd, Vec3f *up);
 void AnimTrack_GetPos(s32 obj, Vec3f *pos);
@@ -892,65 +917,65 @@ void RaceAudio_Update(u32 dt) {
     f32 reverb;
     u8 loop;
     u8 i;
-    E10_ *p;
+    TrackSndMarker *p;
     u32 *tp;
 
-    D_8014C138();
-    if (D_80118528 == 1) {
+    audUpdate();
+    if (gRaceAudioSilenced == 1) {
         return;
     }
-    tp = &D_80118534;
+    tp = &gRaceAnnouncerTimer;
     *tp += dt;
-    if (D_80118530 == 0 && *tp > 300) {
-        D_80118530 = 1;
+    if (gRaceAnnouncerIdle == 0 && *tp > 300) {
+        gRaceAnnouncerIdle = 1;
         *tp = 0;
-        if (D_8011852C == 3) {
+        if (gRaceAnnouncerKind == 3) {
             audSfxPlay(0x39, 1, 1.0f, 1.0f);
         } else {
-            audVoicePlayRandom(D_8011852C);
+            audVoicePlayRandom(gRaceAnnouncerKind);
         }
     }
-    for (i = 0; i < D_801184C1; i++) {
-        Car_GetAudioInfo(D_801184C8[i].b0, &pos, &vel, &rpm, &throttle, &surface, &slipA, &slipB, &reverb);
+    for (i = 0; i < gRaceAudioCarCount; i++) {
+        Car_GetAudioInfo(gRaceAudioCars[i].carId, &pos, &vel, &rpm, &throttle, &surface, &slipA, &slipB, &reverb);
         rpm = MIN(MAX(rpm, 1000.0f), 12000.0f);
-        if (D_801184C8[i].rpm < rpm) {
-            D_801184C8[i].rpm += MIN(rpm - D_801184C8[i].rpm, 1000.0f);
+        if (gRaceAudioCars[i].rpm < rpm) {
+            gRaceAudioCars[i].rpm += MIN(rpm - gRaceAudioCars[i].rpm, 1000.0f);
         } else {
-            D_801184C8[i].rpm -= MIN(D_801184C8[i].rpm - rpm, 1000.0f);
+            gRaceAudioCars[i].rpm -= MIN(gRaceAudioCars[i].rpm - rpm, 1000.0f);
         }
-        audCarSndSetPosition.setRpm(i, D_801184C8[i].rpm);
+        audCarSndSetPosition.setRpm(i, gRaceAudioCars[i].rpm);
         audCarSndSetPosition.setThrottle(i, throttle);
-        if (D_801184C2 == 1) {
+        if (gRaceAudioHumanCount == 1) {
             audCarSndSetPosition.setReverb(i, reverb);
         }
-        if (D_801184C0 != 0) {
+        if (gRaceAudioUse3D != 0) {
             audCarSndSetPosition.setPos(i, pos);
             audCarSndSetPosition.setVel(i, vel);
         }
-        if (i <= D_801184C2) {
+        if (i <= gRaceAudioHumanCount) {
             loop = 0;
             if (surface != 0) {
-                loop = D_800F3708[surface][slipB < slipA ? 0 : 1];
+                loop = gSurfaceSlipSnd[surface][slipB < slipA ? 0 : 1];
             }
             if (loop != 0) {
-                if (D_801184C8[i].loopA != loop) {
-                    audCarSndSetPosition.stopLoopA(D_801184C8[i].b0);
-                    audCarSndSetPosition.startLoopA(D_801184C8[i].b0, loop);
+                if (gRaceAudioCars[i].slipLoop != loop) {
+                    audCarSndSetPosition.stopLoopA(gRaceAudioCars[i].carId);
+                    audCarSndSetPosition.startLoopA(gRaceAudioCars[i].carId, loop);
                 }
-                audCarSndSetPosition.setLoopAVol(D_801184C8[i].b0, MAX(slipA, slipB));
-            } else if (D_801184C8[i].loopA != 0) {
-                audCarSndSetPosition.stopLoopA(D_801184C8[i].b0);
+                audCarSndSetPosition.setLoopAVol(gRaceAudioCars[i].carId, MAX(slipA, slipB));
+            } else if (gRaceAudioCars[i].slipLoop != 0) {
+                audCarSndSetPosition.stopLoopA(gRaceAudioCars[i].carId);
             }
-            D_801184C8[i].loopA = loop;
+            gRaceAudioCars[i].slipLoop = loop;
         }
-        if (D_801184C8[i].hold <= dt) {
+        if (gRaceAudioCars[i].hitHold <= dt) {
             audCarSndStopLoopB(i);
-            D_801184C8[i].hold = 0;
+            gRaceAudioCars[i].hitHold = 0;
         } else {
-            D_801184C8[i].hold -= dt;
+            gRaceAudioCars[i].hitHold -= dt;
         }
     }
-    if (D_801184C0 != 0) {
+    if (gRaceAudioUse3D != 0) {
         RaceCam_GetListener(&pos, &vel, &fwd, &up);
         audListenerSetPosition(pos);
         audListenerSetVelocity(vel);
@@ -959,48 +984,44 @@ void RaceAudio_Update(u32 dt) {
     } else {
         audCarSndUpdateSplit();
     }
-    for (i = 0, p = D_800F3704; i < D_800F3700; p++, i++) {
+    for (i = 0, p = gTrackSndMarkers; i < gTrackSndMarkerCount; p++, i++) {
         if (p->flags & 1) {
-            AnimTrack_GetPos(p->obj, &pos);
-            audSndSrcSetPosition(p->b0, pos);
+            AnimTrack_GetPos(p->animObj, &pos);
+            audSndSrcSetPosition(p->srcId, pos);
         }
     }
 }
 
-/* Per-car surface sound state (D_801184C8): current surface loop and its hold time. */
-typedef struct { u8 b0; u8 pad1[7]; u8 loop; u8 pad9[3]; s32 hold; } CarSurfSnd_;
-typedef struct { u8 pad0[0x64]; Car *car; } ContactOwner_;
-typedef struct { ContactOwner_ *owner; u8 pad4[0x18]; u8 surface; } Contact_;
-extern u8 D_800F3724[][2];
+extern u8 gSurfaceContactSnd[][2];
 extern void (*audCarSndStopLoopC)(u8);
 extern void (*audCarSndStartLoopB)(u8, u8);
 extern void (*audCarSndPlayOneShot2)(u8, u8, f32);
 extern void (*audCarSndSetLoopBVolume)(u8, f32);
 
 /* Ground contact: plays the surface hit sound and keeps its rolling loop, scaled by speed. */
-void RaceAudio_OnContact(Contact_ *c) {
+void RaceAudio_OnContact(Contact *c) {
     Car *car;
-    CarSurfSnd_ *st;
+    RaceCarAudio *st;
     f32 vol;
     u8 hit;
     u8 loop;
 
-    if (D_80118528 != 1) {
-        car = c->owner->car;
+    if (gRaceAudioSilenced != 1) {
+        car = (Car *)c->o->owner;
         if (car != NULL) {
             vol = car->speed * 0.056818184f;
-            st = &((CarSurfSnd_ *)D_801184C8)[car->id];
-            hit = D_800F3724[c->surface][0];
-            loop = D_800F3724[c->surface][1];
+            st = &gRaceAudioCars[car->id];
+            hit = gSurfaceContactSnd[c->surface][0];
+            loop = gSurfaceContactSnd[c->surface][1];
             vol = MIN(MAX(vol, 20.0f), 100.0f);
             vol /= 100.0f;
-            if (st->hold != 0) {
-                if (loop != st->loop) {
+            if (st->hitHold != 0) {
+                if (loop != st->hitLoop) {
                     audCarSndStopLoopC(car->id);
                     if (loop != 0) {
                         audCarSndStartLoopB(car->id, loop);
                     }
-                    st->loop = loop;
+                    st->hitLoop = loop;
                 }
             } else {
                 if (hit != 0) {
@@ -1009,10 +1030,10 @@ void RaceAudio_OnContact(Contact_ *c) {
                 if (loop != 0) {
                     audCarSndStartLoopB(car->id, loop);
                 }
-                st->loop = loop;
+                st->hitLoop = loop;
             }
             audCarSndSetLoopBVolume(car->id, vol);
-            st->hold = 200;
+            st->hitHold = 200;
         }
     }
 }
@@ -1023,7 +1044,7 @@ void RaceAudio_OnCollision(Collider **pair) {
     f32 d;
     Vec3f v;
 
-    if (D_80118528 != 1) {
+    if (gRaceAudioSilenced != 1) {
         s = pair[0]->owner;
         t = pair[1]->owner;
         if ((u32) s < (u32) t) {
@@ -1071,14 +1092,14 @@ void RaceSfx_Init(void) {
     at audSndSrcCreate, changes the base register and the offsets, so the ROM changes.] */
 void RaceSfx_Shutdown(void) {
     u32 i;
-    Ent8b_ *e;
+    RaceSfxSlot *e;
     void (**fp)(s32);
 
-    for (i = 0, fp = &audSndSrcStop, e = ((Ent8b_ *)&gRaceSfx); i < 2; i++, e++) {
+    for (i = 0, fp = &audSndSrcStop, e = gRaceSfx; i < 2; i++, e++) {
         fp[0](e->id);
         fp[-2](e->id); /* audSndSrcDestroy */
     }
-    memset(((Ent8b_ *)&gRaceSfx), 0, 16);
+    memset(gRaceSfx, 0, 16);
 }
 
 extern void (*audSndSrcSetPosition)(u8, Vec3f);
@@ -1089,17 +1110,17 @@ u8 RaceSfx_Play(Vec3f pos, u8 bank, u8 vol, u8 loop) {
     u32 best;
     u32 i;
     u32 slot;
-    Ent8_ *e;
+    RaceSfxSlot *e;
 
-    if (D_80118528 == 1) {
+    if (gRaceAudioSilenced == 1) {
         return 0xFF;
     }
     slot = 10000;
     now = RaceClock_Get();
     best = now;
     for (i = 0, e = gRaceSfx; i < 2; i++, e++) {
-        if (e->b == 0 && (u32)e->c < best) {
-            best = e->c;
+        if (e->looping == 0 && (u32)e->lastTime < best) {
+            best = e->lastTime;
             slot = i;
         }
     }
@@ -1111,30 +1132,29 @@ u8 RaceSfx_Play(Vec3f pos, u8 bank, u8 vol, u8 loop) {
     audSndSrcSetPosition(e->id, pos);
     audSndSrcSetVolume(e->id, vol / 255.0f);
     audSndSrcPlay(e->id, bank, 1, loop);
-    e->c = now;
+    e->lastTime = now;
     if (loop) {
-        e->b = 1;
+        e->looping = 1;
     }
     return slot;
 }
 
 void RaceSfx_Stop(u8 i) {
-    Ent8_ *e = &gRaceSfx[i];
+    RaceSfxSlot *e = &gRaceSfx[i];
 
     audSndSrcStop(e->id);
-    e->b = 0;
-    e->c = 0;
+    e->looping = 0;
+    e->lastTime = 0;
 }
-
 
 void RaceSfx_SetPosition(s32 a, Vec3f b) {
 }
 
 void RaceAudio_QueueAnnouncer(s32 arg0) {
-    if ((arg0 == 3) || ((D_80118530 != 0) && ((u32) D_80118534 >= 0x3E9U))) {
-        D_80118530 = 0;
-        D_8011852C = arg0;
-        D_80118534 = 0;
+    if ((arg0 == 3) || ((gRaceAnnouncerIdle != 0) && ((u32) gRaceAnnouncerTimer >= 0x3E9U))) {
+        gRaceAnnouncerIdle = 0;
+        gRaceAnnouncerKind = arg0;
+        gRaceAnnouncerTimer = 0;
     }
 }
 
@@ -1145,13 +1165,13 @@ void RaceAudio_Silence(void) {
     for (i = 0; i < 2; i++) {
         audSndSrcStop(gRaceSfx[i].id);
     }
-    if (D_800F3700 != 0) {
-        for (i = 0; i < D_800F3700; i++) {
-            audSndSrcStop(D_800F3704[i].b0);
+    if (gTrackSndMarkerCount != 0) {
+        for (i = 0; i < gTrackSndMarkerCount; i++) {
+            audSndSrcStop(gTrackSndMarkers[i].srcId);
         }
     }
     i = 0;
-    if (D_801184C1 != 0) {
+    if (gRaceAudioCarCount != 0) {
         fp = audCarSndStopEngine;
         do {
             fp[0](i);
@@ -1161,9 +1181,9 @@ void RaceAudio_Silence(void) {
             fp[12](i);
             fp[10](i);
             i++;
-        } while (i < D_801184C1);
+        } while (i < gRaceAudioCarCount);
     }
-    D_80118528 = 1;
+    gRaceAudioSilenced = 1;
 }
 
 void RaceAudio_Pause(void) {
@@ -1171,7 +1191,7 @@ void RaceAudio_Pause(void) {
     void (**fp)(u8);
 
     i = 0;
-    if (D_801184C1 != 0) {
+    if (gRaceAudioCarCount != 0) {
         fp = audCarSndStopEngine;
         do {
             fp[0](i);
@@ -1181,10 +1201,10 @@ void RaceAudio_Pause(void) {
             fp[12](i);
             fp[10](i);
             i++;
-        } while (i < D_801184C1);
+        } while (i < gRaceAudioCarCount);
     }
-    for (i = 0; i < D_800F3700; i++) {
-        audSndSrcStop(D_800F3704[i].b0);
+    for (i = 0; i < gTrackSndMarkerCount; i++) {
+        audSndSrcStop(gTrackSndMarkers[i].srcId);
     }
     audMusicStop();
 }
@@ -1192,11 +1212,11 @@ void RaceAudio_Pause(void) {
 void RaceAudio_Resume(void) {
     u8 i;
 
-    for (i = 0; i < D_801184C1; i++) {
+    for (i = 0; i < gRaceAudioCarCount; i++) {
         audCarSndStartEngine(i, 0);
     }
-    for (i = 0; i < D_800F3700; i++) {
-        audSndSrcPlay(D_800F3704[i].b0, D_800F3704[i].wC, 0, 1);
+    for (i = 0; i < gTrackSndMarkerCount; i++) {
+        audSndSrcPlay(gTrackSndMarkers[i].srcId, gTrackSndMarkers[i].sndType, 0, 1);
     }
     audMusicPlayTrack(audMusicGetTrack());
 }

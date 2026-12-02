@@ -151,7 +151,7 @@ extern void *svcModelSetTransform;
 extern void *svcModelSetWheel;
 extern void *svcModelSetEngineShake;
 extern void *svcModelSetShadowPlane;
-extern s32 D_80141768;
+extern s32 svcModelSetStealth;
 extern void *svcFxCarScrape;
 extern void *svcGamePauseBegin;
 extern void *svcGamePauseEnd;
@@ -354,7 +354,7 @@ s32 Svc_Uninstall(void) {
     svcModelSetWheel = 0;
     svcModelSetShadowPlane = 0;
     svcModelSetEngineShake = 0;
-    D_80141768 = 0;
+    svcModelSetStealth = 0;
     sysScreenBeginFrame = 0;
     svcScreenEndFrame = 0;
     svcScreenGetWidth = 0;

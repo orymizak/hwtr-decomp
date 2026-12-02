@@ -109,9 +109,17 @@ Each task proposes the final file name in the table below; R1 applies all rename
       removed `Replay_Record` match-debt (`end = q - REPLAY_HDR_SIZE`), reviewed `Coll_LoadLevel`
       `MEM_IN_STRUCT_P` reload (kept with one-line reason), and left the user's `TODO (Bug check)`
       in `unit_4FB80.c` untouched.
-- [ ] **L4** Race: `unit_2C6A0` (RaceAudio), `unit_2F4F0` (RaceCam), `unit_482C0`
-      (RaceClock), `unit_4F640` (RaceView), `unit_28C10` (Pickup, Trick; adopt `Collider.pickup`
-      from `include/physics.h`).
+- [x] **L4** (2026-12-01) Race: `unit_2C6A0` (Race/RaceAudio), `unit_2F4F0` (RaceCam),
+      `unit_482C0` (RaceClock), `unit_4F640` (RaceView), `unit_28C10` (Pickup, Trick). 70 `D_`,
+      1 `unk` (`RaceCam.id`) and 1 `TODO(match-debt)` (`Pickup_Shutdown` `asm("$4")`) eliminated
+      (0 `D_`/`func_`/`unk`/`debt` left in L4 files); sized `gTrickPriority`/`gTrickTurbos`/
+      `gTrickPoints`/`gTrickNames`/`gRaceAudioCars`/`gRaceSfx`/`gRaceCams` (collapsing 110+
+      inner labels); named pickup/mystery-car, trick, race/audio/jukebox, camera, clock/lap
+      and service-table globals (`svcModelSetStealth`, `svcScreenBeginScene`,
+      `svcScreenEndScene`, `svcScreenDrawLine`, `audUpdate`); adopted `Collider.pickup`,
+      `Contact`, `Car`, `RaceSetup` and `RaceResult.unlockedCars` and added steer/cam `TUNING_*`
+      enums in `include/physics.h`. All 10 user `TODO` comments remain untouched (one in
+      `unit_2C6A0` still cites `D_801184C8`/`D_801184C1`/`D_801184C2`).
 - [ ] **L5** HUD: `unit_49CF0`.
 - [ ] **L6** Graphics core: `unit_103B0`, `unit_13490`, `unit_19D40`, `screen.c`,
       `gfx_pools.c`, `util.c`.
@@ -142,13 +150,18 @@ Each task proposes the final file name in the table below; R1 applies all rename
 | Current | New |
 |---|---|
 | `src/unit_22440.c` | `src/ai.c` |
+| `src/unit_28C10.c` | `src/pickup.c` |
+| `src/unit_2C6A0.c` | `src/race.c` |
+| `src/unit_2F4F0.c` | `src/race_cam.c` |
 | `src/unit_31E10.c` | `src/car.c` |
 | `src/unit_39C90.c` | `src/collision.c` |
 | `src/unit_464D0.c` | `src/debris.c` |
 | `src/unit_47B70.c` | `src/car_engine.c` |
+| `src/unit_482C0.c` | `src/race_clock.c` |
 | `src/unit_48B00.c` | `src/containers.c` |
 | `src/unit_48FA0.c` | `src/quat.c` |
 | `src/unit_4D480.c` | `src/rigid_body.c` |
+| `src/unit_4F640.c` | `src/race_view.c` |
 | `src/unit_4FB80.c` | `src/replay.c` |
 | `src/unit_4FE30.c` | `src/track_obj.c` |
 
