@@ -29,4 +29,9 @@ tools/*
 !tools/objdiff_report.py
 !tools/treemap.py
 !tools/check_no_asm.py
+!tools/prune_undefined_syms.py
+!tools/check_shiftability.py
+!tools/match/
+tools/match/*
+!tools/match/verify_funcs.py
 !tools/asm_allowlist.txt

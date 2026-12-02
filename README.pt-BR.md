@@ -38,7 +38,9 @@ A ROM é reconstruída de forma idêntica; o código restante ainda está em ass
   usa seus cabeçalhos do SDK (`PR/ultratypes.h`, …).
 - **.rodata:** começa no offset `0x9F3B0` da ROM e está dividida por unidade em `asm/data/`. `tools/cc.py`
   faz o código C usar esses símbolos em vez de emitir duplicatas.
-- **A fazer:** o restante do código do jogo e do driver de áudio.
+- **A fazer:** a libc e o assembly escrito à mão da libultra. O código do jogo, do áudio e do sistema está concluído.
+- **Deslocável:** ponteiros e offsets da ROM passam por símbolos, então o código pode mudar de tamanho;
+  veja [docs/SHIFTABILITY.md](docs/SHIFTABILITY.md).
 
 ## ROM necessária
 
@@ -91,7 +93,8 @@ make extract
 | `hotwheelsturbo.yaml` | mapa da ROM para [splat](https://github.com/ethteck/splat) |
 | `symbol_addrs.txt` | símbolos identificados |
 | `tools/extract_files.py` | extrator e descompactador de arquivos |
-| `tools/match/` | ferramentas de matching (veja seu README) |
+| `tools/check_no_asm.py`, `tools/check_shiftability.py`, `tools/match/verify_funcs.py` | verificações do build |
+| `docs/` | notas técnicas |
 
 `make split` gera `asm/`, `assets/` e o script de linker a partir da sua ROM. Nada disso é versionado.
 

@@ -2470,3 +2470,15 @@ gSecondaryHeap = 0x80138B18;
 gExpansionHeap = 0x8014C0A0;
 gSecondaryHeapOn = 0x800F21A0;
 gExpansionHeapOn = 0x800F21A1;
+// Shiftability: objects whose inner addresses are used on their own (see docs/SHIFTABILITY.md)
+D_800F1CC8 = 0x800F1CC8; // size:0x30
+D_800F1CF8 = 0x800F1CF8;
+D_800F1EB8 = 0x800F1EB8;
+D_800F1F20 = 0x800F1F20;
+D_800F9FE0 = 0x800F9FE0; // size:0x30
+D_800E87D0 = 0x800E87D0;
+D_800E9B60 = 0x800E9B60;
+D_800EACF0 = 0x800EACF0;
+D_800EBE80 = 0x800EBE80;
+D_800ED210 = 0x800ED210;
+D_800EE3A0 = 0x800EE3A0;

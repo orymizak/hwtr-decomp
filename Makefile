@@ -69,6 +69,7 @@ toolchain:
 split:
 	$(PYTHON) -m splat split $(YAML)
 	$(PYTHON) tools/fix_jump_labels.py
+	$(PYTHON) tools/prune_undefined_syms.py
 
 extract:
 	$(PYTHON) tools/extract_files.py

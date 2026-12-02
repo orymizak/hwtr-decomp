@@ -1,5 +1,13 @@
 # Sesión de Decompilación HWTR
 
+## Session 82 (2026-12-01): closing stage starts, shiftability fixed (ROM unchanged, **98.35 % objdiff**)
+- **Tag:** `v1.0-game-100pct` on `b37050b` (game, audio and system 100 %).
+- **Rules:** `AGENTS.md` rewritten for the closing stage (approved by the user): ROM never changes on `main`, no new fixed addresses, libc in scope, libultra frozen, non-matching branches only after `v1.1-clean-legacy`, one agent.
+- **Shiftability:** new `tools/check_shiftability.py`; fixed all HIGH/MEDIUM findings: `gFileTable` from linker symbols (`ROM_FILES` X-macro), `tools/prune_undefined_syms.py` after `make split` (102 labels were pinned by `undefined_syms_auto.txt`), microcode, physical display-list and `__osCleanupThread` symbols relative to their objects, sizes for `D_800F1CC8` and `D_800F9FE0`. A +0x70 shift test in a scratch copy kept every pointer correct. Report: `docs/SHIFTABILITY.md`.
+- **READMEs:** status and layout updated in English, Spanish and Portuguese.
+- **Plan:** goal is the legacy version at 100 % (identical ROM, original form, readable code); libultra unfrozen to link ultralib's original `.s` files. Task sequence C0…F3 in `AGENTS.md`, one task per session.
+- **Verification:** `make` (SHA-1 OK), `verify_funcs.py` (1,817 fn / 499,912 B), `check_no_asm.py`, `check_shiftability.py --fail-on medium`, `objdiff_report.py` (98.35 %). Uncommitted, waiting for the user's `make clean && make`.
+
 ## Sesión 81 (2026-12-01) — 1 MATCH exacto: `Password_Decode` (+1,304 B, unidad `unit_50510` 100 %, **100.00 % juego**) → **98.35 % objdiff**
 - **REA:** ejecutado para `Password_Decode` (OK; `Callers: ['Password_Apply']`, `Callees: ['strcmp']`).
 - **`Password_Decode` (`src/unit_50510.c`, 1,304 B) — MATCH 326/326 (+1,304 B, unidad 100 %):** desensamblado `_canon_reg`, `_set_nonzero_bits_and_sign_copies`, `_nonzero_bits` y `_combine_instructions` en `tools/gcc_2.7.2/cc1`: (1) copiar `s32 d = v - prev;` a `s16 dr = d;` (`HImode`) evita que `cse` fusione `dr` con `d` (`SImode`), manteniendo `bltz $v0` con `addu $v1, $v0, $zero` en `0x2E0`, `addu $v0, $v1, $zero` en `0x2E8` y `addiu $v0, $v1, 0x20` en `0x2F4` (`325/326`); (2) compartir `u32 idx;` entre el bucle de trucos (`idx = bi;`) y la búsqueda de carácter (`idx = fi; ... v = idx; goto found;`) da `reg_n_sets[idx] > 1`, haciendo que en la pasada 1 de `combine` (`_nonzero_sign_valid == 0`) `nonzero_bits(idx)` devuelva `0xFFFFFFFF` tras la etiqueta de salida y `combine` conserve `andi $v0, $v0, 0xFF` después de `sb D_80123D2C` (`0x2D4`), logrando `326/326` exactos y eliminando `#ifdef NON_MATCHING` y los helpers auxiliares (`Password_FindChar_`/`Password_Wrap32_`/`Password_DecodeChar_`).
