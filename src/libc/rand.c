@@ -1,13 +1,13 @@
 #include <stdlib.h>
 
 /* Seed of the linear congruential generator (in .bss). */
-extern int D_801345A0;
+extern int __rand_seed;
 
 int rand(void) {
-    D_801345A0 = D_801345A0 * 1103515245 + 12345;
-    return ((D_801345A0 + 1) >> 16) & 0x7FFF;
+    __rand_seed = __rand_seed * 1103515245 + 12345;
+    return ((__rand_seed + 1) >> 16) & 0x7FFF;
 }
 
 void srand(unsigned seed) {
-    D_801345A0 = seed;
+    __rand_seed = seed;
 }

@@ -57,12 +57,13 @@ Each task proposes the final file name in the table below; R1 applies all rename
       `strcasecmp`, `memset`, `strcat`, `strcpy`, `strcmp`): compare with ultralib first.
       Done in `src/libc/`, one file per object; also `lldiv` (same object as `ldiv`) and
       `setmem` (was `func_800E6BF0`, same object as `memset`). KMC libc builds with `-O1`.
-- [ ] **K2** libc batch 2 (`asm/libc/math.s`: `sin`, `cos`, `tan`, `__sincos`;
-      `asm/libc/ll.s`: `__muldi3`, `__divdi3` (was `func_800E76B0`), `__udivdi3`, `__umoddi3`,
-      `func_800E74E8`, `func_800E75E4`, `func_800E7880`, `func_800E79A0`). Try `-O1` first.
-      Name the libc data: `D_800FCA20` (ctype table) and `D_801345A0` (rand seed).
+- [x] **K2** (2026-12-01) libc batch 2: `sin`, `cos`, `tan`, `__sincos` in `src/libc/math.c`
+      (`-O1`). `ll.s` is KMC's handwritten assembly (not compiler output): named
+      (`__ll_udivrem`, `__ll_udivrem32`, `__moddi3`, `__fixdfdi`, `__floatdidf`, `__ll_pad`) and
+      left for U1 to count like libultra's `.s`. Data: `__ctype`, `__sincos_atan`, `__rand_seed`.
 - [ ] **U1** libultra: identify `func_800E2D40`…`func_800E2D90`; replace the 32
       `INCLUDE_ASM` functions with ultralib's original `.s` files; objdiff counts them.
+      Count `asm/libc/ll.s` (KMC handwritten, 10 functions) the same way.
 - [ ] **U2** Library names: the 123 `D_`, 22 `unk` and 6 `func_` left in `src/unit_7*`–`8*`
       (libultra, nusys, n_audio), named after ultralib/nusys sources.
 - [ ] **L1** Car physics: `unit_31E10` (Car), `include/car.h`, `unit_47B70`, `unit_4D480`

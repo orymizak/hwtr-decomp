@@ -206,7 +206,7 @@ void Car_RemovePickup(P_8010 *p, Car *c) {
     }
 }
 
-extern u8 D_800FCA20[];
+extern u8 __ctype[];
 s32 strcmp(const char *, const char *);
 inline s32 Str_EqualNoCase(u8 *a, u8 *b) {
     char bufA[128];
@@ -214,7 +214,7 @@ inline s32 Str_EqualNoCase(u8 *a, u8 *b) {
     s32 i;
 
     for (i = 0; *a != 0; a++) {
-        if (D_800FCA20[*a] & 4) {
+        if (__ctype[*a] & 4) {
             bufA[i++] = *a - 0x20;
         } else {
             bufA[i++] = *a;
@@ -222,7 +222,7 @@ inline s32 Str_EqualNoCase(u8 *a, u8 *b) {
     }
     bufA[i] = 0;
     for (i = 0; *b != 0; b++) {
-        if (D_800FCA20[*b] & 4) {
+        if (__ctype[*b] & 4) {
             bufB[i++] = *b - 0x20;
         } else {
             bufB[i++] = *b;

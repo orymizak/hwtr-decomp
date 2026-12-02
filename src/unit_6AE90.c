@@ -254,7 +254,7 @@ void PauseUi_ResetTextBuffer(void) {
 
 extern char *gLangText[];
 extern u8 gPauseTextBuf[];
-extern u8 D_800FCA20[]; /* ctype table; bit 2 = lowercase */
+extern u8 __ctype[]; /* ctype table; bit 2 = lowercase */
 u32 strlen(const char *);
 
 /* Takes size bytes from the 0x800-byte text buffer; NULL when it runs out. */
@@ -274,7 +274,7 @@ void PauseUi_BuildText(E18c_ *t) {
         t->buf = Buf_Alloc(t->len * 10);
         for (i = 0; i < t->len; i++) {
             c = gLangText[t->id][i];
-            if (D_800FCA20[c] & 4) {
+            if (__ctype[c] & 4) {
                 t->buf[i * 10] = c - 0x20;
             } else {
                 t->buf[i * 10] = c;
@@ -293,7 +293,7 @@ void PauseUi_BuildText2(E18c_ *t) {
         t->buf = Buf_Alloc(t->len * 10);
         for (i = 0; i < t->len; i++) {
             c = gLangText[t->id][i];
-            if (D_800FCA20[c] & 4) {
+            if (__ctype[c] & 4) {
                 t->buf[i * 10] = c - 0x20;
             } else {
                 t->buf[i * 10] = c;

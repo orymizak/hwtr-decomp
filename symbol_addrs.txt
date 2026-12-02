@@ -190,9 +190,23 @@ strcasecmp = 0x800E7360; // type:func
 strlwr = 0x800E73F0; // type:func
 tolower = 0x800E7450; // type:func
 toupper = 0x800E7480; // type:func
+// KMC's handwritten ll.s: leading nop, then __ll_udivrem (64/64 unsigned divide, quotient v0:v1,
+// remainder a0:a1) and __ll_udivrem32 (64/32 unsigned divide, quotient v0:v1, remainder t1).
+__ll_pad = 0x800E74B0; // type:func
 __muldi3 = 0x800E74B4; // type:func
+__ll_udivrem = 0x800E74E8; // type:func
+__ll_udivrem32 = 0x800E75E4; // type:func
 __divdi3 = 0x800E76B0; // type:func
+__moddi3 = 0x800E7760; // type:func
 __udivdi3 = 0x800E7820; // type:func
+__umoddi3 = 0x800E7840; // type:func
+__fixdfdi = 0x800E7880; // type:func
+__floatdidf = 0x800E79A0; // type:func
+// libc data: character class flags (0x02 upper, 0x04 lower), atan(2^-i) * 2^60 for the CORDIC
+// in __sincos, and the rand() seed.
+__ctype = 0x800FCA20; // size:0x100
+__sincos_atan = 0x800FCB20; // size:0x200
+__rand_seed = 0x801345A0; // type:s32
 
 // libultra: datos
 __osThreadTail = 0x800FB600; // type:s32
@@ -334,7 +348,6 @@ _Genld = 0x800E63A4;  // type:func
 ldiv = 0x800E6990;  // type:func
 lldiv = 0x800E6A14;  // type:func
 viThreadStack = 0x80133440; // size:0x1000
-__umoddi3 = 0x800E7840;  // type:func
 Config_CheckCheatCode = 0x80087864; // type:func
 gCheatButtonCodes = 0x800F2FE0; // size:0x28
 gAudioTask = 0x80138AB8;

@@ -40,6 +40,7 @@ $(BUILD)/src/unit_7FD20.o: OPTFLAGS := -O3
 $(BUILD)/src/unit_7EFB0.o: OPTFLAGS := -O3
 
 # KMC libc: -O1 (ldiv.c comes from ultralib and uses the default -O2).
+$(BUILD)/src/libc/math.o: OPTFLAGS := -O1
 $(BUILD)/src/libc/memset.o: OPTFLAGS := -O1
 $(BUILD)/src/libc/rand.o: OPTFLAGS := -O1
 $(BUILD)/src/libc/strcat.o: OPTFLAGS := -O1

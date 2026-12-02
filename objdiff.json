@@ -2680,13 +2680,15 @@
     },
     {
       "name": "libc/math",
-      "target_path": "build/expected/asm/libc/math.o",
+      "target_path": "build/expected/src/libc/math.o",
       "metadata": {
         "progress_categories": [
           "libc"
         ],
-        "source_path": "asm/libc/math.s"
-      }
+        "source_path": "src/libc/math.c",
+        "complete": true
+      },
+      "base_path": "build/base/src/libc/math.o"
     },
     {
       "name": "libc/strcat",

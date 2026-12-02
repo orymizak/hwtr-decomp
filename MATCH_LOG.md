@@ -1307,3 +1307,8 @@ Nota de entorno: `rea` no está disponible en `PATH` en esta sesión (análisis 
 - **KMC libc, `-O1`:** `memset` + `setmem` (`src/libc/memset.c`), `rand` + `srand` (`src/libc/rand.c`; at `-O2` the scheduler moves the seed store after the return value, 12/16 words), `strcat`, `strcmp`, `strcpy`, `strcasecmp`, `strlwr`, `tolower`, `toupper` (one file each).
 - **Shapes that mattered:** `strcmp` reuses the difference variable `d` as the byte mask and tests the low byte as `w1 << 24`; byte loops are `for (;;) { ...; if (d != 0 || c == 0) return d; }`. `strcat` uses two `for` loops (alignment, then word scan) and `goto copy`. `strlwr` needs a `char c` local (`lbu` + `sll`/`sra`).
 
+
+## libc batch 2 (session 85, 2026-12-01): 4 exact matches, +1,136 B
+- **`__sincos`, `sin`, `cos`, `tan`** (`src/libc/math.c`, 0x470 B with padding): KMC libc at `-O1`, matched on the first draft. `__sincos` is a 52-step CORDIC in 2^60 fixed point (`long long`; gcc inlines the 64-bit shifts and calls `__fixdfdi`/`__floatdidf`); `sin`/`cos`/`tan` round `x / pi` to `n`, subtract `n * pi`, and flip the sign when `n` is odd.
+- **Forms that mattered:** the small-angle test is `(x < 1e-8) & (x > -1e-8)` (two store-flags and an `and`, not branches) and the sign flip is `return (n & 1) ? -s : s;` (`bnel` + `neg.d` in the delay slot). The 2 `nop`s after `c.lt.d` come from the assembler (objdump prints them as `...`).
+- **`ll.s` stays assembly:** it is handwritten (`xor r,r,r` zeroing, `$ra` saved in `$t5`, `__umoddi3` reading the remainder from `$t1` of `__ll_udivrem32`), so no compiler produces it. Named: `__ll_pad`, `__muldi3`, `__ll_udivrem`, `__ll_udivrem32`, `__divdi3`, `__moddi3` (new label inside the old `__divdi3`), `__udivdi3`, `__umoddi3`, `__fixdfdi`, `__floatdidf`.

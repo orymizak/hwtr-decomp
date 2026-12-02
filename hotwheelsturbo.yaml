@@ -289,7 +289,7 @@ segments:
       - [0x87590, c, libc/ldiv] # ultralib src/libc/ldiv.c
       - [0x87750, c, libc/memset] # KMC libc (-O1 from here on)
       - [0x87820, c, libc/rand]
-      - [0x87860, asm, libc/math] # __sincos, sin, cos, tan
+      - [0x87860, c, libc/math] # __sincos, sin, cos, tan
       - [0x87CD0, c, libc/strcat]
       - [0x87D80, c, libc/strcmp]
       - [0x87E90, c, libc/strcpy]
@@ -297,7 +297,7 @@ segments:
       - [0x87FF0, c, libc/strlwr]
       - [0x88050, c, libc/tolower]
       - [0x88080, c, libc/toupper]
-      - [0x880B0, asm, libc/ll] # 64-bit arithmetic
+      - [0x880B0, asm, libc/ll] # 64-bit arithmetic, handwritten assembly
       - [0x886A0, bin, rsp_text] # rspboot + microcódigos RSP (texto)
       - [0x90860, data]
       - [0x911F0, .data, file_table]

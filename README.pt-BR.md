@@ -20,12 +20,12 @@ A ROM é reconstruída de forma idêntica; o código restante ainda está em ass
 <!-- progress -->
 | Área | Funções | Bytes de código | Progresso |
 |---|---|---|---|
-| total | 1871/1916 | 546912/554576 | 98.62% |
+| total | 1875/1917 | 548048/554576 | 98.82% |
 | jogo | 1373/1373 | 446896/446896 | 100.00% |
 | audio | 188/188 | 32608/32608 | 100.00% |
 | sistema | 87/87 | 10064/10064 | 100.00% |
 | libultra | 210/242 | 55632/60640 | 91.74% |
-| libc | 13/26 | 1712/4368 | 39.19% |
+| libc | 17/27 | 2848/4368 | 65.20% |
 <!-- /progress -->
 
 `make progress` atualiza esta tabela.

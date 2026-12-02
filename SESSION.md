@@ -1,5 +1,11 @@
 # Sesión de Decompilación HWTR
 
+## Session 85 (2026-12-01): K2, libc batch 2 (ROM unchanged, **98.85 % objdiff**)
+- **Matches (4 functions, +1,136 B):** `__sincos` (52-step CORDIC in 2^60 fixed point), `sin`, `cos`, `tan` in `src/libc/math.c`, KMC libc at `-O1`; rodata constants through `rodata_refs.txt`.
+- **`ll.s`:** handwritten assembly, kept as `asm`; every function named (`__ll_pad`, `__ll_udivrem`, `__ll_udivrem32`, `__moddi3` at 0x800E7760, `__fixdfdi`, `__floatdidf`). Counting it as complete is added to U1.
+- **Data:** `D_800FCA20` → `__ctype`, `D_800FCB20` → `__sincos_atan`, `D_801345A0` → `__rand_seed`. Tested with `make split` + `make` in a scratch copy first.
+- **Verification:** `make clean && make` (SHA-1 OK), `verify_funcs.py` (1,834 fn / 502,216 B), `check_no_asm.py`, `check_shiftability.py --fail-on medium`, `objdiff_report.py` (**98.85 %**, 1,869 / 1,912 fn), `progress.py --readme` (libc 17/27), `legibility_report.py`.
+
 ## Session 84 (2026-12-01): K1, libc batch 1 in C (ROM unchanged, **98.64 % objdiff**)
 - **Layout:** the `libc` asm segment split into one segment per object: `src/libc/{ldiv,memset,rand,strcat,strcmp,strcpy,strcasecmp,strlwr,tolower,toupper}.c`, with `asm/libc/math.s` (`__sincos`, `sin`, `cos`, `tan`) and `asm/libc/ll.s` (64-bit helpers) left for K2. Tested with `make split` + `make` in a scratch copy first.
 - **Matches (13 functions, +1,712 B):** `ldiv`/`lldiv` are ultralib's `src/libc/ldiv.c` verbatim (`-O2`). The rest is KMC libc built with `-O1` (`rand` only matches at `-O1`: the seed store comes before the return value): `memset` + `setmem` (`func_800E6BF0`, named from KMC's `<memory.h>`), `rand`/`srand`, word-at-a-time `strcat`/`strcmp`/`strcpy`, `strcasecmp`, `strlwr`, `tolower`, `toupper` (table `D_800FCA20`: 0x02 upper, 0x04 lower).
