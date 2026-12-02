@@ -1,29 +1,27 @@
 #include "common.h"
 #include "ultra64.h"
-#include "PR/sched.h"
 #include "nusys.h"
-#include "include_asm.h"
-extern OSScTask gAudioTask; /* audio RSP task */
-extern u8 gAudioTaskFrame;
-extern void (*gAudioTaskCallback)(s32, u8);
-s32 Snd_Init(s32);
-s32 Snd_SetTaskHooks(void *);
-extern s8 gAudioTaskEnabled;
-extern u8 gAudioTaskHooks;
-extern void *D_80138AD0;
-extern void *D_80138B08;
-s32 nuScAddClient(void *, void *,s32);
-extern OSMesg D_80127900[4];
-extern OSMesg D_80127910[1];
-extern OSMesgQueue D_80134780; /* audio task reply queue */
-extern u8 D_80144450;
-extern OSMesgQueue D_80145528; /* scheduler events for audio */
 
-void AudioTask_Init(s32 arg0) {
+extern NUScTask gAudioTask;
+extern u8 gAudioTaskFrame;
+extern void (*gAudioTaskCallback)(s16, u8);
+extern s8 gAudioTaskEnabled;
+extern void *gAudioTaskHooks[];
+extern OSMesg gAudioTaskSchedMesgBuf[4];
+extern OSMesg gAudioTaskReplyMesgBuf[1];
+extern OSMesgQueue gAudioTaskReplyMesgQ;
+extern NUScClient gAudioTaskClient;
+extern OSMesgQueue gAudioTaskSchedMesgQ;
+
+s32 Snd_Init(void *);
+s32 Snd_SetTaskHooks(void *);
+void nuScAddClient(NUScClient *, OSMesgQueue *, u16);
+
+void AudioTask_Init(void *config) {
     u8 *start = (u8 *)rspbootTextStart;
 
     gAudioTaskEnabled = 1;
-    gAudioTask.msgQ = &D_80134780;
+    gAudioTask.msgQ = &gAudioTaskReplyMesgQ;
     gAudioTask.list.t.type = M_AUDTASK;
     gAudioTask.list.t.ucode_boot_size = (u8 *)rspbootTextEnd - start;
     gAudioTask.msg = NULL;
@@ -35,27 +33,27 @@ void AudioTask_Init(s32 arg0) {
     gAudioTask.list.t.output_buff_size = 0;
     gAudioTask.list.t.yield_data_ptr = NULL;
     gAudioTask.list.t.yield_data_size = 0;
-    Snd_SetTaskHooks(&gAudioTaskHooks);
-    Snd_Init(arg0);
+    Snd_SetTaskHooks(gAudioTaskHooks);
+    Snd_Init(config);
 }
 
 void AudioTask_CreateQueues(void) {
-    osCreateMesgQueue(&D_80145528, D_80127900, 4);
-    osCreateMesgQueue(&D_80134780, D_80127910, 1);
-    nuScAddClient(&D_80144450, &D_80145528, 3);
+    osCreateMesgQueue(&gAudioTaskSchedMesgQ, gAudioTaskSchedMesgBuf, 4);
+    osCreateMesgQueue(&gAudioTaskReplyMesgQ, gAudioTaskReplyMesgBuf, 1);
+    nuScAddClient(&gAudioTaskClient, &gAudioTaskSchedMesgQ, NU_SC_RETRACE_N | NU_SC_PRENMI_N);
 }
 
 void AudioTask_WaitRetrace(void) {
     s16 *msg;
 
     for (;;) {
-        osRecvMesg(&D_80145528, (OSMesg *)&msg, OS_MESG_BLOCK);
-        if (*msg == OS_SC_RETRACE_MSG) {
+        osRecvMesg(&gAudioTaskSchedMesgQ, (OSMesg *)&msg, OS_MESG_BLOCK);
+        if (*msg == NU_SC_RETRACE_MSG) {
             return;
         }
-        if (*msg == OS_SC_DONE_MSG) {
+        if (*msg == NU_SC_PRENMI_MSG) {
             if (gAudioTaskCallback != NULL) {
-                gAudioTaskCallback(2, gAudioTaskFrame);
+                gAudioTaskCallback(NU_SC_PRENMI_MSG, gAudioTaskFrame);
             }
             gAudioTaskFrame++;
         }
@@ -69,10 +67,10 @@ void AudioTask_Run(u32 *a) {
         gAudioTask.list.t.ucode = (u64 *)a[2];
         gAudioTask.list.t.ucode_data = (u64 *)a[3];
         osSendMesg(&nusched.audioRequestMQ, &gAudioTask, OS_MESG_BLOCK);
-        osRecvMesg(&D_80134780, NULL, OS_MESG_BLOCK);
+        osRecvMesg(&gAudioTaskReplyMesgQ, NULL, OS_MESG_BLOCK);
     }
-    if (gAudioTaskCallback != 0 && gAudioTaskFrame != 0) {
-        gAudioTaskCallback(1, gAudioTaskFrame);
+    if (gAudioTaskCallback != NULL && gAudioTaskFrame != 0) {
+        gAudioTaskCallback(NU_SC_RETRACE_MSG, gAudioTaskFrame);
         gAudioTaskFrame++;
     }
 }

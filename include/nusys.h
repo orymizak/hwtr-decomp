@@ -3,6 +3,12 @@
 
 #include "ultra64.h"
 
+/* NuSystem scheduler event message IDs and client mask bits. */
+#define NU_SC_RETRACE_MSG 1
+#define NU_SC_PRENMI_MSG  2
+#define NU_SC_RETRACE_N   1
+#define NU_SC_PRENMI_N    2
+
 /* NuSystem scheduler task (nusys.h): an OSTask plus the scheduler's bookkeeping. */
 typedef struct NUScTask_s {
     /* 0x00 */ struct NUScTask_s *next;

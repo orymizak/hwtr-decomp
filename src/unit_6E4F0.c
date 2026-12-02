@@ -1,14 +1,13 @@
 #include "common.h"
 #include "ultra64.h"
-#include "include_asm.h"
 
-extern s32 gAudioTaskCallback;
+extern void (*gAudioTaskCallback)(s16, s32);
 
-/* Sets the callback with interrupts masked (OS_IM_NONE). */
-void AudioTask_SetCallback(s32 arg0) {
-    s32 mask;
+/* Sets the audio task event callback with interrupts masked (OS_IM_NONE). */
+void AudioTask_SetCallback(void (*callback)(s16, s32)) {
+    OSIntMask mask;
 
     mask = osSetIntMask(OS_IM_NONE);
-    gAudioTaskCallback = arg0;
+    gAudioTaskCallback = callback;
     osSetIntMask(mask);
 }

@@ -177,8 +177,25 @@ Each task proposes the final file name in the table below; R1 applies all rename
       and removed `Song_Relocate` by making `Snd_RelocatePtrs` inline (`__MusIntRemapPtrs`);
       re-verified the remaining `Snd_PlaySongAtMarker` `goto` loop and preserved all 3 user
       `TODO (Clean version)` comments verbatim (one still cites `unk68`/`unkDC`/`unk20`).
-- [ ] **L9** Game audio: `unit_01050` (CarSnd), `unit_6E0C0`, `unit_6E200`, `unit_6E480`,
-      `unit_6E4B0`, `unit_6E4F0`, `unit_6E530`, `unit_6E5A0`, `unit_69E80`.
+- [x] **L9** (2026-12-02) Game audio, NuSys audio task & track-SFX/FSM: `unit_01050`, `unit_6E0C0`,
+      `unit_6E200`, `unit_6E480`, `unit_6E4B0`, `unit_6E4F0`, `unit_6E530`, `unit_6E5A0`, `unit_69E80`,
+      `include/nusys.h`. 39 `D_`, 2 `func_` (`Svc_StubTrue`, `Audio_StubTrue`), and 1 `TODO`
+      eliminated (0 `D_`/`func_`/`unk` left across all 9 L9 files and `include/nusys.h`); unified
+      `AudioState gAudio` (`0x800EFC64`, size `0x4A4`, collapsing `gSndSrcCount`, `gMusicHandle`,
+      `gMusicVolume`, `gSfxVolume`, `gVoiceVolume`, `gSongTable`, `gSfxTable`, `D_800EFD88`
+      [`trackSndTable[12][8]`], `gListener*`, `gCarSnd`, `D_800EFF40..7F`, `gSndSrcList`,
+      `gTrackSndIndex`, `gMusicTrack` and ~200 inner `.data` labels); named announcer tables
+      (`gVoiceCrashSfx`/`Count`, `gVoiceTrickASfx`/`Count`, `gVoiceTrickBSfx`/`Count`),
+      `svcCameraUnused`, `sTuningPrmName`, `gIdleStack` (`0x2000`), `gAudioTaskSchedMesgBuf`/
+      `ReplyMesgBuf`/`ReplyMesgQ`/`Client`/`SchedMesgQ`, and sized `gAudioTask` (`0x58`),
+      `gSndConfig` (`0x44`), `gIdleThread`/`gMainThread` (`0x1B0`); replaced all 9 `.rodata` `D_`
+      constants in `unit_01050.c` with plain C literals via `rodata_refs.txt`; added
+      `NU_SC_RETRACE_MSG`/`NU_SC_PRENMI_MSG` to `include/nusys.h` (resolving `unit_6E530.c`'s
+      `TODO`); unified `MenuObj`/`MenuText`/`MenuSprite`/`MenuField`/`TrackSfxDef`/`Fsm`/`FsmState`
+      and `Vec3f` in `unit_69E80.c` and adopted `RaceSetup`/`SndConfig`/`SndSrcNode`/`CarSndSlot`
+      in `unit_01050.c`; re-verified the 4 remaining `TODO(match-debt)` items (`Audio_Init`
+      barrier, 3× `MenuTexts_*`/`MenuObjs_CopyTexts` `addu` operand order) and preserved the user
+      `TODO (Bug potential)` in `unit_6E0C0.c`.
 - [ ] **L10** Menus, part 1: `unit_53B30` first half (302 `D_` in the file).
 - [ ] **L11** Menus, part 2: `unit_53B30` second half.
 - [ ] **L12** Menus, pause, input and save: `unit_50510`, `unit_68D10`, `unit_699E0`,
@@ -227,6 +244,7 @@ Each task proposes the final file name in the table below; R1 applies all rename
 
 | Current | New |
 |---|---|
+| `src/unit_01050.c` | `src/audio.c` |
 | `src/unit_06050.c` | `src/world.c` |
 | `src/unit_0D1F0.c` | `src/effects.c` |
 | `src/unit_103B0.c` | `src/gfx.c` |
@@ -251,6 +269,14 @@ Each task proposes the final file name in the table below; R1 applies all rename
 | `src/unit_4F640.c` | `src/race_view.c` |
 | `src/unit_4FB80.c` | `src/replay.c` |
 | `src/unit_4FE30.c` | `src/track_obj.c` |
+| `src/unit_69E80.c` | `src/menu_fsm.c` |
+| `src/unit_6E0C0.c` | `src/boot.c` |
+| `src/unit_6E200.c` | `src/audio_task.c` |
+| `src/unit_6E480.c` | `src/snd_alloc_global.c` |
+| `src/unit_6E4B0.c` | `src/snd_play.c` |
+| `src/unit_6E4F0.c` | `src/audio_task_cb.c` |
+| `src/unit_6E530.c` | `src/audio_task_event.c` |
+| `src/unit_6E5A0.c` | `src/snd_mem.c` |
 | `src/unit_6E610.c` | `src/snd_driver.c` |
 
 ## Verification after each task

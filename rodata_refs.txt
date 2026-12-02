@@ -8,8 +8,11 @@ CarSnd_UpdateSplit D_800FE818 D_800FE820 D_800FE828 D_800FE830 D_800FE838 D_800F
 Audio_SetReverb D_800FE848
 CarSnd_StartEngine D_800FE850 D_800FE858 D_800FE860
 CarSnd_SetThrottle D_800FE868
-SndSrc_Play jtbl_800FE870
+SndSrc_Create D_800FE7B8
+SndSrc_Play D_800FE7B8 jtbl_800FE870
 Audio_SetMusicVolume D_800FE890
+Audio_SetSfxVolume D_800FE898
+Audio_SetVoiceVolume D_800FE8A0
 Audio_SetAmbientVolume D_800FE8A8
 Snd3D_GetVolume D_800FE8B0
 Snd3D_GetDoppler D_800FE8B8 D_800FE8C0
