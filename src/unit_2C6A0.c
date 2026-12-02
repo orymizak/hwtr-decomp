@@ -407,11 +407,11 @@ u8 Race_IsFinished(void);
 static inline void Car_StopAtFinish(Car *c) {
     if (c->flags & 3) {
         c->yaw = 1.0f;
-        c->unk014 = 0.0f;
-        c->unk018 = 0.0f;
-        c->unk024 = 1;
-        c->unk025 = 0;
-        c->unk027 = 0;
+        c->throttle = 0.0f;
+        c->brake = 0.0f;
+        c->handbrake = 1;
+        c->respawnBtn = 0;
+        c->turboBtn = 0;
     }
 }
 
@@ -660,9 +660,7 @@ u8 Race_IsFinished(void) {
 
 extern u8 gHumanRacer[];
 extern s32 (*sysInputGetControl[])(s32, s32);
-extern u8 D_80138D40[];
-extern u8 D_80138D41;
-extern u8 D_80138D72;
+extern u8 gTuning[];
 void RaceCam_SetFlag4A(u8, u8);
 void Hud_SetVisible(u8, u8);
 
@@ -673,35 +671,35 @@ void Race_ReadPlayerControls(u8 pl) {
     f32 t;
 
     if (c->finished != 0) {
-        c->unk014 = 0;
-        c->unk018 = 0;
-        c->unk024 = 1;
-        c->unk025 = 0;
-        c->unk027 = 0;
+        c->throttle = 0;
+        c->brake = 0;
+        c->handbrake = 1;
+        c->respawnBtn = 0;
+        c->turboBtn = 0;
         c->yaw = 1.0f;
         return;
     }
     s = (f32)((u8)sysInputGetControl[0](pl, 1) - (u8)sysInputGetControl[0](pl, 0)) / 255.0f;
     c->yaw = s;
     c->yaw = s * c->k4CC;
-    lim = D_80138D40[0] * 17.6f;
-    if (lim < c->fBC) {
-        f32 a = D_80138D41;
-        f32 b = D_80138D72;
+    lim = gTuning[0x08] * 17.6f;
+    if (lim < c->speed) {
+        f32 a = gTuning[0x09];
+        f32 b = gTuning[0x3A];
 
-        t = 1.0f - (c->fBC - lim) / (2304.0f - lim);
+        t = 1.0f - (c->speed - lim) / (2304.0f - lim);
         t = ((t < 0.0f ? 0.0f : t) > 1.0f) ? 1.0f : (t < 0.0f ? 0.0f : t);
         t = (t * (b - a) + a) / 100.0f;
         c->yaw = t * c->yaw;
     }
-    c->unk014 = (f32)(u8)sysInputGetControl[0](pl, 2) / 255.0f;
-    c->unk018 = (f32)(u8)sysInputGetControl[0](pl, 3) / 255.0f;
-    c->unk01C = (f32)((u8)sysInputGetControl[0](pl, 4) - (u8)sysInputGetControl[0](pl, 5)) / 255.0f;
-    c->unk020 = (f32)((u8)sysInputGetControl[0](pl, 6) - (u8)sysInputGetControl[0](pl, 7)) / 255.0f;
-    c->unk024 = sysInputGetControl[0](pl, 8);
-    c->unk025 = sysInputGetControl[0](pl, 9);
-    c->unk026 = sysInputGetControl[0](pl, 10);
-    c->unk027 = sysInputGetControl[0](pl, 10);
+    c->throttle = (f32)(u8)sysInputGetControl[0](pl, 2) / 255.0f;
+    c->brake = (f32)(u8)sysInputGetControl[0](pl, 3) / 255.0f;
+    c->airSteer = (f32)((u8)sysInputGetControl[0](pl, 4) - (u8)sysInputGetControl[0](pl, 5)) / 255.0f;
+    c->airPitch = (f32)((u8)sysInputGetControl[0](pl, 6) - (u8)sysInputGetControl[0](pl, 7)) / 255.0f;
+    c->handbrake = sysInputGetControl[0](pl, 8);
+    c->respawnBtn = sysInputGetControl[0](pl, 9);
+    c->actionBtn = sysInputGetControl[0](pl, 10);
+    c->turboBtn = sysInputGetControl[0](pl, 10);
     RaceCam_SetFlag4A(pl, sysInputGetControl[0](pl, 11));
     Hud_SetVisible(pl, sysInputGetControl[0](pl, 12));
 }
@@ -990,7 +988,7 @@ void RaceAudio_OnContact(Contact_ *c) {
     if (D_80118528 != 1) {
         car = c->owner->car;
         if (car != NULL) {
-            vol = car->fBC * 0.056818184f;
+            vol = car->speed * 0.056818184f;
             st = &((CarSurfSnd_ *)D_801184C8)[car->id];
             hit = D_800F3724[c->surface][0];
             loop = D_800F3724[c->surface][1];

@@ -42,9 +42,48 @@ typedef struct {
     /* 0x48 */ u8 pad48[0x14];
     /* 0x5C */ s32 kind;
     /* 0x60 */ RigidBody *body;
-    /* 0x64 */ u8 *owner;     /* the car or object this collider belongs to */
+    /* 0x64 */ void *owner;   /* the car or object this collider belongs to */
     /* 0x68 */ u8 pad68[0x1C];
     /* 0x84 */ u32 weight;    /* 0 = immovable */
 } Collider; /* size = 0x88 */
+
+/* Contact against the static world (body + contact point + normal). */
+typedef struct {
+    Collider *o;
+    Vec3f p;
+    Vec3f n;
+} Contact;
+
+/* Contact between two colliders. */
+typedef struct {
+    Collider *o0;
+    Collider *o1;
+    Vec3f p;
+    Vec3f n;
+} ContactPair;
+
+/* Global tuning table loaded from Tuning.prm (0x100 bytes). */
+extern u8 gTuning[0x100];
+
+enum {
+    TUNING_AERO_SPEED_BONUS  = 0x0A,
+    TUNING_AI_CRASH_MIN      = 0x0E,
+    TUNING_AI_CRASH_MAX      = 0x0F,
+    TUNING_PLAYER_CRASH_MIN  = 0x10,
+    TUNING_PLAYER_CRASH_MAX  = 0x11,
+    TUNING_RESTIT_CAR_CAR    = 0x2A,
+    TUNING_RESTIT_AI_AI      = 0x2B,
+    TUNING_RESTIT_CAR_AI     = 0x2C,
+    TUNING_RESTIT_OTHER      = 0x2D,
+    TUNING_RUMBLE_SMASH      = 0x30,
+    TUNING_RUMBLE_HAZARD     = 0x31,
+    TUNING_RUMBLE_CRASH      = 0x32,
+    TUNING_OFFROAD_DRAG      = 0x33,
+    TUNING_SIDE_RIGHT_TIME   = 0x35,
+    TUNING_PITCH_RIGHT_TIME  = 0x36,
+    TUNING_FLIP_RIGHT_TIME   = 0x37,
+    TUNING_FLIP_CRASH_CHANCE = 0x38,
+    TUNING_FLIP_CRASH_DELAY  = 0x39
+};
 
 #endif

@@ -122,7 +122,7 @@ s32 Lap_PassCheckpoint(u8 ch, u8 cp) {
                 best = 1;
             }
             if ((u8)Car_IsPlayer(ch) != 0) {
-                Hud_ShowLapTime(c->unk00C, t - c->lapStart[0], best);
+                Hud_ShowLapTime(c->playerIdx, t - c->lapStart[0], best);
             }
             c->lapStart[0] = t;
             c->lap = 1;
@@ -132,7 +132,7 @@ s32 Lap_PassCheckpoint(u8 ch, u8 cp) {
                 best = 1;
             }
             if ((u8)Car_IsPlayer(ch) != 0) {
-                Hud_ShowLapTime(c->unk00C, t - c->lapStart[c->lap - 1], best);
+                Hud_ShowLapTime(c->playerIdx, t - c->lapStart[c->lap - 1], best);
             }
             c->lapStart[c->lap] = t;
             c->lap++;
@@ -182,11 +182,11 @@ s32 Car_CheckFinished(u8 i) {
     Car *p = Car_Get(i);
 
     if (p->finished != 0) {
-        p->unk014 = 0.0f;
-        p->unk018 = 0.0f;
-        p->unk024 = 1;
-        p->unk025 = 0;
-        p->unk027 = 0;
+        p->throttle = 0.0f;
+        p->brake = 0.0f;
+        p->handbrake = 1;
+        p->respawnBtn = 0;
+        p->turboBtn = 0;
         p->yaw = 1.0f;
         return 1;
     }

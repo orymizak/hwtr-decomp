@@ -1,67 +1,77 @@
 #include "common.h"
 #include "include_asm.h"
-typedef struct Nd8_ { s32 a; struct Nd8_ *prev; struct Nd8_ *next; u16 cnt; } Nd8_;
-typedef struct { s16 a; s16 b; s32 c; s32 d; } Obj0C_;
-typedef struct { u16 size; u16 cap; u16 count; u16 pad; u8 *data; } VecA7_;
+
+typedef struct RefNode {
+    /* 0x0 */ s32 key;
+    /* 0x4 */ struct RefNode *prev;
+    /* 0x8 */ struct RefNode *next;
+    /* 0xC */ u16 count;
+} RefNode;
+
+typedef struct {
+    /* 0x0 */ u16 elemSize;
+    /* 0x2 */ u16 growStep;
+    /* 0x4 */ u16 count;
+    /* 0x6 */ u16 pad;
+    /* 0x8 */ u8 *data;
+} DynArray;
+
 void *memcpy(void *, const void *, size_t);
 void *Memory_Alloc(s32 size);
 s32 Memory_Free(void *);
 
+DynArray *Array_New(s16 elemSize, s16 growStep) {
+    DynArray *a = Memory_Alloc(sizeof(DynArray));
 
-
-Obj0C_ *Array_New(s16 a, s16 b) {
-    Obj0C_ *o = Memory_Alloc(0xC);
-
-    memset(o, 0, 0xC);
-    o->a = a;
-    o->b = b;
-    return o;
+    memset(a, 0, sizeof(DynArray));
+    a->elemSize = elemSize;
+    a->growStep = growStep;
+    return a;
 }
 
-void Array_Free(VecA7_ *v) {
+void Array_Free(DynArray *v) {
     if (v->data != NULL) {
         Memory_Free(v->data);
     }
     Memory_Free(v);
 }
 
-void *Array_Push(VecA7_ *v) {
+void *Array_Push(DynArray *v) {
     u8 *n;
 
-    if (v->count % v->cap == 0) {
-        n = Memory_Alloc(v->size * (v->count + v->cap));
-        memcpy(n, v->data, v->size * v->count);
+    if (v->count % v->growStep == 0) {
+        n = Memory_Alloc(v->elemSize * (v->count + v->growStep));
+        memcpy(n, v->data, v->elemSize * v->count);
         Memory_Free(v->data);
         v->data = n;
     }
-    return v->data + v->size * v->count++;
+    return v->data + v->elemSize * v->count++;
 }
 
-
-/* Removes element i. Note: when shrinking, the tail goes to n + i rather than n + size * i (original behavior). */
-void Array_Remove(VecA7_ *v, u16 i) {
+/* Removes element i. Note: when shrinking, the tail goes to n + i rather than n + elemSize * i (original behavior). */
+void Array_Remove(DynArray *v, u16 i) {
     u8 *n;
     u16 j;
 
-    if ((v->count - 1) % v->cap == 0) {
-        n = Memory_Alloc(v->size * (v->count - 1));
-        memcpy(n, v->data, v->size * i);
-        memcpy(n + i, v->data + v->size * (i + 1), v->size * v->count - i - 1);
+    if ((v->count - 1) % v->growStep == 0) {
+        n = Memory_Alloc(v->elemSize * (v->count - 1));
+        memcpy(n, v->data, v->elemSize * i);
+        memcpy(n + i, v->data + v->elemSize * (i + 1), v->elemSize * v->count - i - 1);
         Memory_Free(v->data);
         v->data = n;
     } else {
         for (j = i + 1; j < v->count; j++) {
-            memcpy(v->data + v->size * (j - 1), v->data + v->size * j, v->size);
+            memcpy(v->data + v->elemSize * (j - 1), v->data + v->elemSize * j, v->elemSize);
         }
     }
     v->count--;
 }
 
-u8 *Array_At(VecA7_ *v, u16 i) {
-    return v->data + v->size * i;
+u8 *Array_At(DynArray *v, u16 i) {
+    return v->data + v->elemSize * i;
 }
 
-u16 Array_Count(VecA7_ *v) {
+u16 Array_Count(DynArray *v) {
     return v->count;
 }
 
@@ -72,9 +82,9 @@ void *RefList_New(void) {
     return p;
 }
 
-void RefList_Free(Nd8_ **list) {
-    Nd8_ *n;
-    Nd8_ *next;
+void RefList_Free(RefNode **list) {
+    RefNode *n;
+    RefNode *next;
 
     next = *list;
     n = next;
@@ -86,39 +96,38 @@ void RefList_Free(Nd8_ **list) {
     Memory_Free(list);
 }
 
-void RefList_Add(Nd8_ **list, s32 key) {
-    Nd8_ *n;
+void RefList_Add(RefNode **list, s32 key) {
+    RefNode *n;
 
     for (n = *list; n != NULL; n = n->next) {
-        if (n->a == key) {
+        if (n->key == key) {
             break;
         }
     }
     if (n == NULL) {
-        n = Memory_Alloc(0x10);
-        n->a = key;
+        n = Memory_Alloc(sizeof(RefNode));
+        n->key = key;
         n->prev = NULL;
         n->next = *list;
-        n->cnt = 0;
+        n->count = 0;
         *list = n;
         if (n->next != NULL) {
             n->next->prev = n;
         }
     }
-    n->cnt++;
+    n->count++;
 }
 
-
-void RefList_Release(Nd8_ **list, s32 key) {
-    Nd8_ *n;
+void RefList_Release(RefNode **list, s32 key) {
+    RefNode *n;
 
     for (n = *list; n != NULL; n = n->next) {
-        if (n->a == key) {
+        if (n->key == key) {
             break;
         }
     }
     if (n != NULL) {
-        if (--n->cnt == 0) {
+        if (--n->count == 0) {
             if (n->next != NULL) {
                 n->next->prev = n->prev;
             }

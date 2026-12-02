@@ -31,7 +31,7 @@ extern RaceCam gRaceCams[];
 extern u8 gRaceCamCount;
 typedef struct { s32 mode; Vec3f_ ofs; f32 dist; } CamT_;
 extern u8 D_80118550;
-extern u8 D_80138D43;
+extern u8 gTuning[];
 s32 Race_GetPhase(void);
 void RaceCam_UpdateIntro(RaceCam *);
 void RaceCam_SmoothTo(Vec3f_, Vec3f_, Vec3f_, Vec3f_ *, f32, f32, f32, f32);
@@ -150,10 +150,10 @@ void RaceCam_Update(u32 dt) {
         if (Race_GetPhase() != 0) {
             vis = car->b13C;
         }
-        b3E7 = car->cnt3E7;
-        b4C0 = car->b4C0;
-        f4C4 = car->f4C4;
-        fBC = car->fBC;
+        b3E7 = car->wheelsOnGround;
+        b4C0 = car->boosted;
+        f4C4 = car->boostSpeed;
+        fBC = car->speed;
         switch ((*cam).mode) {
         case 0:
             tmp.x = m[0][0] * (((CamT_ *)D_80118624)[(*cam).pt]).ofs.x + m[0][1] * (((CamT_ *)D_80118624)[(*cam).pt]).ofs.y + m[0][2] * (((CamT_ *)D_80118624)[(*cam).pt]).ofs.z;
@@ -207,7 +207,7 @@ void RaceCam_Update(u32 dt) {
                 if (!(flags & 4)) {
                     vel.z = 0.0f;
                 }
-                if (sqrtf(VEC3_DOT(vel, vel)) < D_80138D43 * 17.6f) {
+                if (sqrtf(VEC3_DOT(vel, vel)) < gTuning[0x0B] * 17.6f) {
                     if (b3E7 != 0 || (*cam).b60 != 0 || (*cam).reset != 0) {
                         t.x = m[0][1];
                         t.y = m[1][1];
@@ -369,7 +369,7 @@ void RaceCam_Update(u32 dt) {
                 (*cam).mode = (((CamT_ *)D_80118624)[idx]).mode;
                 (*cam).reset = 1;
                 if ((*cam).b60 != 0) {
-                    car->cnt3E7 = car->nPoints;
+                    car->wheelsOnGround = car->nPoints;
                     (*cam).b60 = 0;
                 }
             }
@@ -554,7 +554,7 @@ void RaceCam_UpdateTrackside(RaceCam *cam, u32 dt) {
             cam->mode = w;
             for (j = 0; j < 10; j++) {
                 cam->car = svcRandRange(Cars_GetCount());
-                if (Car_Get(cam->car)->b4B8 == 0) {
+                if (Car_Get(cam->car)->crashed == 0) {
                     break;
                 }
             }

@@ -3383,7 +3383,7 @@ void Coll_ApplyRoomFlags(RObj_ *o, u16 idx, s32 arg2) {
     r = &gCollLevel->rooms[idx];
     if (o->type == 3 || o->type == 4) {
         c = o->car;
-        if (c->b4B8 == 0) {
+        if (c->crashed == 0) {
             if ((r->flags & 1) && (u8)arg2 == 0) {
                 Lap_PassCheckpoint(c->id, r->param.b[1], 1);
             }
@@ -3435,9 +3435,9 @@ void Coll_ApplyRoomFlags(RObj_ *o, u16 idx, s32 arg2) {
                 c->flags |= 0x4000;
             } else {
                 c->flags &= ~0x4000;
-                c->unk474 = r->time * 10;
-                if (c->unk474 < D_8011C830[c->checkpoint]) {
-                    c->unk474 += gCollLapLength;
+                c->trackDist = r->time * 10;
+                if (c->trackDist < D_8011C830[c->checkpoint]) {
+                    c->trackDist += gCollLapLength;
                 }
             }
             if (r->flags & 0x2000) {
@@ -3569,7 +3569,7 @@ void Car_CheckWrongWay(Car *c, u32 dt) {
 
     bestDot = 0.0f;
     best = -1;
-    if (c->cnt3E7 == c->nPoints) {
+    if (c->wheelsOnGround == c->nPoints) {
         fwd.x = c->rot.m[0][1];
         fwd.y = c->rot.m[1][1];
         fwd.z = c->rot.m[2][1];

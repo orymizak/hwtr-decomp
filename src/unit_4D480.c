@@ -3,9 +3,6 @@
 #include "math.h"
 #include "physics.h"
 #include "include_asm.h"
-typedef struct { Collider *o; Vec3f p; Vec3f n; } Contact;        /* body against the world */
-typedef struct { Collider *o0; Collider *o1; Vec3f p; Vec3f n; } ContactPair;
-extern u8 D_80138D38[];
 
 
 
@@ -361,17 +358,17 @@ f32 RigidBody_ResolvePairContact(ContactPair *c) {
         return 0.0f;
     }
     if (o0->kind == 3 && o1->kind == 3) {
-        idx = 0x2A;
+        idx = TUNING_RESTIT_CAR_CAR;
     } else if (o0->kind == 4 && o1->kind == 4) {
-        idx = 0x2B;
+        idx = TUNING_RESTIT_AI_AI;
     } else if (o0->kind == 3 && o1->kind == 4) {
-        idx = 0x2C;
+        idx = TUNING_RESTIT_CAR_AI;
     } else if (o0->kind == 4 && o1->kind == 3) {
-        idx = 0x2C;
+        idx = TUNING_RESTIT_CAR_AI;
     } else {
-        idx = 0x2D;
+        idx = TUNING_RESTIT_OTHER;
     }
-    num = -(D_80138D38[idx] / 10.0f) * vn;
+    num = -(gTuning[idx] / 10.0f) * vn;
     if (b1 != NULL) {
         VEC3_SUB(r1, p, b1->pos);
     }

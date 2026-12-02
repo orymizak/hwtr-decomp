@@ -1305,7 +1305,7 @@ void Menu_UpdateFade(void);
 extern char *D_80141230;
 
 /* TODO(match-debt): register asm for opt and ff preserves GCC 2.7.2 register allocation */
-extern u8 D_80138D58;
+extern u8 gTuning[];
 
 void Save_InitDefault(void *save) {
     GameSave *g = save;
@@ -1343,7 +1343,7 @@ void Save_InitDefault(void *save) {
             t->e[j] = c;
         }
     }
-    opt = D_80138D58;
+    opt = gTuning[0x20];
     ff = 0xFF;
     g->musicVolume = ff;
     g->voiceVolume = ff;
@@ -7152,7 +7152,7 @@ void Race_StartDemo(void) {
     strcpy((s32 *)gRaceSetup.name, D_800F9FD0[gRaceSetup.cup]);
     gRaceSetup.count = 6;
     gRaceSetup.f19 = 1;
-    gRaceSetup.f9C = D_80138D58;
+    gRaceSetup.f9C = gTuning[0x20];
     gRaceSetup.f1A = ((u8 *)D_800FA010)[gRaceSetup.track - 1];
     memset(D_80124D10, 1, 0x29);
     for (i = 0; i < gRaceSetup.count; i++) {

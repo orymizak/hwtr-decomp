@@ -79,8 +79,15 @@ Each task proposes the final file name in the table below; R1 applies all rename
       in `n_audio.h`, `SndConfig` (`musConfig`) in `unit_72CF0.c`, `gMainStack` reloc in `reloc_addrs.txt`,
       `rspbootTextStart`/`rspbootTextEnd`/`n_aspMain*`; split `unit_730F0.c` from `unit_72FB0.c`,
       removing `asm("nop")` from `Snd_InitFrameSize` and `tools/asm_allowlist.txt`.
-- [ ] **L1** Car physics: `unit_31E10` (Car), `include/car.h`, `unit_47B70`, `unit_4D480`
-      (RigidBody), `unit_48FA0` (Quat), `unit_48B00` (Array/RefList), `unit_464D0` (Debris).
+- [x] **L1** (2026-12-01) Car physics: `unit_31E10` (Car), `include/car.h`, `unit_47B70`,
+      `unit_4D480` (RigidBody), `unit_48FA0` (Quat), `unit_48B00` (Array/RefList), `unit_464D0`
+      (Debris). 51 `D_`, 1 `func_` (`Car_UpdateUnused`), 87 `unk` (all 33 in `include/car.h`)
+      and 4 `TODO(match-debt)` eliminated (0 `D_`/`func_`/`unk`/`debt` left in L1 files);
+      `gTuning` (`0x100` B) + `TUNING_*` enums and `Contact`/`ContactPair` in `physics.h`,
+      `CarEngine` + typed `CarPoint` fields in `car.h`, unified `Debris`/`DynArray`/`RefNode`,
+      `DEBUG_NOP()` removed from `Car_GetState` (`f32 (*rot)[3]`). The user's 4
+      `TODO (Clean version)` comments in `unit_4D480` remain untouched (one still cites `D_80138D38`,
+      now `gTuning`).
 - [ ] **L2** AI: `unit_22440`.
 - [ ] **L3** Collision and track objects: `unit_39C90`, `unit_4FE30`, `unit_4FB80`.
 - [ ] **L4** Race: `unit_2C6A0` (RaceAudio), `unit_2F4F0` (RaceCam), `unit_482C0`
@@ -113,6 +120,12 @@ Each task proposes the final file name in the table below; R1 applies all rename
 
 | Current | New |
 |---|---|
+| `src/unit_31E10.c` | `src/car.c` |
+| `src/unit_464D0.c` | `src/debris.c` |
+| `src/unit_47B70.c` | `src/car_engine.c` |
+| `src/unit_48B00.c` | `src/containers.c` |
+| `src/unit_48FA0.c` | `src/quat.c` |
+| `src/unit_4D480.c` | `src/rigid_body.c` |
 
 ## Verification after each task
 

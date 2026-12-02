@@ -258,7 +258,7 @@ void Hud_DrawTimeLeft(u8 idx, u8 flag) {
     }
     svcFontDrawChar(1, 1, x, color, 2);
     svcDraw2DSetColor(0, 0xFF, 0);
-    t = gHudTimeLimit - (((s32 (*)(void))RaceClock_Get)() - p->unk440);
+    t = gHudTimeLimit - (((s32 (*)(void))RaceClock_Get)() - p->raceStartTime);
     if (t < 0) {
         t = 0;
     }
@@ -613,7 +613,7 @@ s32 Hud_DrawPlayer(u8 idx) {
     if (gHudFlags[idx] & 0x10) {
         p = Car_Get((&gHudRacer)[idx]);
         svcDraw2DSetColor(0xFF, 0xFF, 0xFF);
-        if (p->unk6DC != 0) {
+        if (p->pickupIcon != 0) {
             if ((u8)two == 0) {
                 x = 0x102;
                 y = 0xB2;
@@ -624,7 +624,7 @@ s32 Hud_DrawPlayer(u8 idx) {
                     y = 0x46;
                 }
             }
-            svcFontDrawChar(1, (u8)(p->unk6DC + 10), x, y, 2);
+            svcFontDrawChar(1, (u8)(p->pickupIcon + 10), x, y, 2);
         }
     }
     if (gHudFlags[idx] & 2) {
@@ -839,7 +839,7 @@ void Hud_DrawScoreboard(void) {
     } else {
         cars[1] = NULL;
     }
-    t = ((s32 (*)(void))RaceClock_Get)() - cars[0]->unk440;
+    t = ((s32 (*)(void))RaceClock_Get)() - cars[0]->raceStartTime;
     if (t < gHudTimeLimit) {
         gHudTimeLimit = t;
     }

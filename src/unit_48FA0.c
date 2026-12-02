@@ -6,7 +6,7 @@ f32 Math_Acos(f32);
 
 
 
-extern s32 D_800F3920[3];
+extern s32 gQuatNextAxis[3];
 /* Converts a rotation matrix to a quaternion (Shoemake's method). */
 Quat Quat_FromMtx3(f32 m[3][3]) {
     Quat q;
@@ -33,8 +33,8 @@ Quat Quat_FromMtx3(f32 m[3][3]) {
         if (m[2][2] > m[i][i]) {
             i = 2;
         }
-        j = D_800F3920[i];
-        k = D_800F3920[j];
+        j = gQuatNextAxis[i];
+        k = gQuatNextAxis[j];
         s = sqrtf(m[i][i] - m[j][j] - m[k][k] + 1.0f);
         *p[i] = s * 0.5f;
         s = 0.5f / s;
@@ -116,8 +116,8 @@ Quat Quat_FromDir(Vec3f *dir) {
         if (m[2][2] > m[i][i]) {
             i = 2;
         }
-        j = D_800F3920[i];
-        k = D_800F3920[j];
+        j = gQuatNextAxis[i];
+        k = gQuatNextAxis[j];
         s = sqrtf(m[i][i] - m[j][j] - m[k][k] + 1.0f);
         *p[i] = s * 0.5f;
         s = 0.5f / s;

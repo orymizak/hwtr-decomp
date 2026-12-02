@@ -15,7 +15,7 @@ s32 MenuTexts_Free();
 extern char D_80101080[];
 extern s32 (*sysFileGetSize)(char *);
 extern s32 (*sysFileLoad)(char *, void *);
-extern u8 D_80138D38[];
+extern u8 gTuning[];
 void AnimTrack_SeekKey(u16, u16, s32);
 void AnimTrack_GetPos(u16, V12_ *);
 u8 RaceSfx_Play(V12_, u8, u8, s32);
@@ -297,7 +297,7 @@ s32 Tuning_Load(void) {
 
     sprintf(buf, D_80101080);
     if (sysFileGetSize(buf) == 0x100) {
-        return sysFileLoad(buf, D_80138D38) == 0x100;
+        return sysFileLoad(buf, gTuning) == 0x100;
     }
     return 0;
 }

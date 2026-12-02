@@ -85,9 +85,9 @@ void Car_ApplyPickup(u8 *arg0, u8 *arg1) {
     c->k[22] *= p->f[11];
     c->k530 *= p->f[10];
     c->k[23] *= p->f[12];
-    c->r3EC.hi *= p->f[21];
-    c->r3EC.lo *= p->f[22];
-    c->k42C *= p->f[23];
+    c->engine.maxRpm *= p->f[21];
+    c->engine.minRpm *= p->f[22];
+    c->engine.peakTorque *= p->f[23];
     if (p->flags & 8) {
         c->pickupFx[1] = 1;
     }
@@ -178,9 +178,9 @@ void Car_RemovePickup(P_8010 *p, Car *c) {
         c->k[22] /= p->f[11];
         c->k530 /= p->f[10];
         c->k[23] /= p->f[12];
-        c->r3EC.hi /= p->f[21];
-        c->r3EC.lo /= p->f[22];
-        c->k42C /= p->f[23];
+        c->engine.maxRpm /= p->f[21];
+        c->engine.minRpm /= p->f[22];
+        c->engine.peakTorque /= p->f[23];
         if (p->flags & 8) {
             c->pickupFx[1] = 0;
         }
@@ -369,7 +369,7 @@ u8 Pickup_Init(RaceSetup *cfg) {
         PickupModel_Load((u8 *)name);
     }
     for (i = 0; i < 6; i++) {
-        Car_Get(i)->unk6DC = 0;
+        Car_Get(i)->pickupIcon = 0;
     }
     D_800F3028 = 1;
     return 1;
@@ -645,7 +645,7 @@ void Pickup_Update(void) {
             l = next;
         }
         if (n == 0) {
-            p->unk6DC = 0;
+            p->pickupIcon = 0;
         }
     }
     for (i = 0; i < gPickupSpawnCount; i++) {
