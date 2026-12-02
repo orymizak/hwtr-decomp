@@ -1,34 +1,39 @@
 #include "common.h"
 #include "math.h"
 #include "physics.h"
-#include "include_asm.h"
-typedef struct { u32 flags; u8 pad4[3]; u8 b7; u8 pad8[3]; u8 bB; } Inf12b_;
+
+/* Per-object metadata for breakable/animated track props (0x0C, gTrackObjInfo). */
+typedef struct {
+    /* 0x00 */ u32 flags;
+    /* 0x04 */ u8 pad04[3];
+    /* 0x07 */ u8 sfxBank;
+    /* 0x08 */ u8 pad08[3];
+    /* 0x0B */ u8 sfxVol;
+} TrackObjInfo;
+
 extern void (*svcTrackSmashObject[])(s32, Vec3f);
 u8 RaceSfx_Play(Vec3i, u8, u8, s32);
 extern u32 (*svcTrackGetLinkCount)(void);
-extern Vec3f D_80100B00;
 void *Memory_Alloc(s32 size);
-void CollShape_InitBox(Vec3i *, Vec3f, Vec3f, f32 *, s32);
+void CollShape_InitBox(void *, Vec3f, Vec3f, f32 *, s32);
 void RigidBody_Init(RigidBody *, f32, f32, f32, f32, Vec3f);
 void Coll_Register(Collider *o);
 extern void (*svcTrackGetLink)(u32, Vec3i *, f32 *, f32 *, f32 *, f32 *, f32 *, f32 *);
 extern void (*svcTrackSetLinkTransform)(u32, f32, f32, f32, void *);
-void RigidBody_Integrate(void *, f32);
+void RigidBody_Integrate(RigidBody *, f32);
 void Mtx3_Orthonormalize(void *);
 extern Collider *gTrackObjs;
-extern void *gTrackObjInfo;
+extern TrackObjInfo *gTrackObjInfo;
 extern u32 gTrackObjCount;
-s32 Coll_Unregister(s32 *);
+void Coll_Unregister(Collider *);
 void CollShape_Free(void *);
 void Memory_Free(void *);
-
-
 
 s32 TrackObj_Init(void) {
     Vec3f pos;
     Vec3f dir;
     f32 m[9];
-    Vec3f dflt;
+    Vec3f dflt = { 0.0f, 0.0f, 0.0f };
     u32 val;
     Collider *e;
     u32 *info;
@@ -36,17 +41,16 @@ s32 TrackObj_Init(void) {
     RigidBody *obj;
     s32 fl;
 
-    dflt = D_80100B00;
     gTrackObjCount = svcTrackGetLinkCount();
     if (gTrackObjCount == 0) {
         return 1;
     }
     gTrackObjs = Memory_Alloc(gTrackObjCount * sizeof(Collider));
     memset(gTrackObjs, 0, gTrackObjCount * sizeof(Collider));
-    gTrackObjInfo = Memory_Alloc(gTrackObjCount * 12);
-    memset(gTrackObjInfo, 0, gTrackObjCount * 12);
+    gTrackObjInfo = Memory_Alloc(gTrackObjCount * sizeof(TrackObjInfo));
+    memset(gTrackObjInfo, 0, gTrackObjCount * sizeof(TrackObjInfo));
     e = gTrackObjs;
-    info = gTrackObjInfo;
+    info = (u32 *)gTrackObjInfo;
     for (i = 0; i < gTrackObjCount; e++, i++, info += 3) {
         svcTrackGetLink(i, (Vec3i *)&pos, m, (f32 *)&dir, (f32 *)&val, (f32 *)info, (f32 *)(info + 1), (f32 *)(info + 2));
         if (info[0] & 1) {
@@ -98,7 +102,7 @@ s32 TrackObj_Shutdown(void) {
     if (gTrackObjs != NULL) {
         e = gTrackObjs;
         for (i = 0; i < gTrackObjCount; i++) {
-            Coll_Unregister((s32 *)e);
+            Coll_Unregister(e);
             if (e->kind == 1) {
                 Memory_Free(e->body);
             }
@@ -157,12 +161,12 @@ void TrackObj_Update(void) {
 
 void TrackObj_Smash(Collider *e, Vec3f v) {
     s32 idx = e - gTrackObjs;
-    Inf12b_ *inf = &((Inf12b_ *)gTrackObjInfo)[idx];
+    TrackObjInfo *inf = &gTrackObjInfo[idx];
 
     e->flags |= 1;
     svcTrackSmashObject[0](idx, v);
     if (inf->flags & 4) {
-        RaceSfx_Play(e->pos, inf->b7, inf->bB, 0);
+        RaceSfx_Play(e->pos, inf->sfxBank, inf->sfxVol, 0);
     }
 }
 

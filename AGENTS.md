@@ -96,9 +96,22 @@ Each task proposes the final file name in the table below; R1 applies all rename
       (`AiPath` + public `Ai_*` prototypes) and AI `TUNING_*` constants in `include/physics.h`,
       merged local `CarD_`/`CarG_`/`BlkD_`/`BlkG_`/`PlaneAi_` stubs and dropped `AiSlot` union
       workarounds.
-- [ ] **L3** Collision and track objects: `unit_39C90`, `unit_4FE30`, `unit_4FB80`.
+- [x] **L3** (2026-12-01) Collision, track objects and replay: `unit_39C90`, `unit_4FE30`,
+      `unit_4FB80`. 9 `D_` and 1 `TODO(match-debt)` eliminated (0 `D_`/`func_`/`unk` left);
+      named `gSurfaceFriction`, `sCollScnFmt`, `gCollSepDepth` (`0x40`, collapsing 7 BSS
+      labels), `gCollTrackFlags`, `gCollCheckpointCount` (`0x8`), `gCollCheckpointDist`
+      (`0x30`, replacing `D_8011C82C[idx]` with `gCollCheckpointDist[idx - 1]`), sized
+      `gCollNodePool` (`0x2000`); replaced `D_80100B00` in `TrackObj_Init` with a zero `Vec3f`
+      literal via `rodata_refs.txt`; added `CollNode`, `CollShape`, full `Collider` and
+      `Contact.surface` in `include/physics.h` plus `Car.groundDist` in `include/car.h`;
+      collapsed 50+ local structs in `unit_39C90.c` into `CollObj`/`CollLevel`/`CollRoom`/
+      `CollQuad`/`CollPortal`/`CollEdge`/`CollEvent`/`CollPlane`/`CollSeg`/`Car`/`RigidBody`;
+      removed `Replay_Record` match-debt (`end = q - REPLAY_HDR_SIZE`), reviewed `Coll_LoadLevel`
+      `MEM_IN_STRUCT_P` reload (kept with one-line reason), and left the user's `TODO (Bug check)`
+      in `unit_4FB80.c` untouched.
 - [ ] **L4** Race: `unit_2C6A0` (RaceAudio), `unit_2F4F0` (RaceCam), `unit_482C0`
-      (RaceClock), `unit_4F640` (RaceView), `unit_28C10` (Pickup, Trick).
+      (RaceClock), `unit_4F640` (RaceView), `unit_28C10` (Pickup, Trick; adopt `Collider.pickup`
+      from `include/physics.h`).
 - [ ] **L5** HUD: `unit_49CF0`.
 - [ ] **L6** Graphics core: `unit_103B0`, `unit_13490`, `unit_19D40`, `screen.c`,
       `gfx_pools.c`, `util.c`.
@@ -130,11 +143,14 @@ Each task proposes the final file name in the table below; R1 applies all rename
 |---|---|
 | `src/unit_22440.c` | `src/ai.c` |
 | `src/unit_31E10.c` | `src/car.c` |
+| `src/unit_39C90.c` | `src/collision.c` |
 | `src/unit_464D0.c` | `src/debris.c` |
 | `src/unit_47B70.c` | `src/car_engine.c` |
 | `src/unit_48B00.c` | `src/containers.c` |
 | `src/unit_48FA0.c` | `src/quat.c` |
 | `src/unit_4D480.c` | `src/rigid_body.c` |
+| `src/unit_4FB80.c` | `src/replay.c` |
+| `src/unit_4FE30.c` | `src/track_obj.c` |
 
 ## Verification after each task
 

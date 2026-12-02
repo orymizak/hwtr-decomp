@@ -187,7 +187,7 @@ typedef struct Car {
     /* 0x744 */ u8 b744;
     /* 0x745 */ u8 pad745[0x3];
     /* 0x748 */ Vec3f groundNormal;
-    /* 0x754 */ u8 pad754[0x4];
+    /* 0x754 */ f32 groundDist;
     /* 0x758 */ CarRoomObj *roomObj;
     /* 0x75C */ u32 sideStuckTime;  /* ms spent resting on a side */
     /* 0x760 */ u32 pitchStuckTime; /* ms spent resting on nose/tail */

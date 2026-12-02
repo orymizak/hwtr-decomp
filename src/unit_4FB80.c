@@ -1,5 +1,5 @@
 #include "common.h"
-#include "include_asm.h"
+
 extern s32 gReplayLastTime;
 s32 RaceClock_Get(void);
 s32 Cars_SaveReplay(u8 *, s32);
@@ -45,10 +45,9 @@ s32 Replay_Shutdown(void) {
 void Replay_Record(void) {
     u8 *h;
     u8 *q;
+    u8 *end;
     u32 room;
     u32 i;
-    /* TODO(match-debt): the header size only goes through a variable here; a literal folds into q - (h + 0x18). */
-    s32 hdr = REPLAY_HDR_SIZE;
 
     if (gReplayCount != 0 && (u32)(RaceClock_Get() - gReplayLastTime) < 1000) {
         return;
@@ -87,7 +86,8 @@ void Replay_Record(void) {
         return;
     }
     q += REPLAY_SNAP(h)->sizes[4];
-    REPLAY_SNAP(h)->total = (q - hdr) - h;
+    end = q - REPLAY_HDR_SIZE;
+    REPLAY_SNAP(h)->total = end - h;
     gReplayCount++;
     gReplayUsed += REPLAY_HDR_SIZE + REPLAY_SNAP(h)->total;
     gReplayLastTime = RaceClock_Get();

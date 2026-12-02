@@ -30,37 +30,70 @@ typedef struct {
     /* 0x111 */ u8 pad111[3];
     /* 0x114 */ s32 x114;
 } RigidBody;
-/* Collision object (0x88): track objects, cars, debris (registered with Coll_Register). */
+/* Doubly-linked reference-counted list node (0x10) used by collision lists and rooms. */
+typedef struct CollNode {
+    /* 0x0 */ s32 key;
+    /* 0x4 */ struct CollNode *prev;
+    /* 0x8 */ struct CollNode *next;
+    /* 0xC */ u16 cnt;
+    /* 0xE */ u8 pad0E[2];
+} CollNode; /* size = 0x10 */
+
+/* Oriented bounding box and room-tracked vertices (0x50, embedded at Collider + 0x0C). */
 typedef struct {
-    /* 0x00 */ u8 pad0[4];
+    /* 0x00 */ Vec3f pos;
+    /* 0x0C */ Vec3f half;
+    /* 0x18 */ f32 rot[3][3];
+    /* 0x3C */ u8 nVerts;
+    /* 0x3D */ u8 pad3D[3];
+    /* 0x40 */ Vec3f *localVerts;
+    /* 0x44 */ Vec3f *worldVerts;
+    /* 0x48 */ u16 *vertRooms;
+    /* 0x4C */ f32 radius;
+} CollShape; /* size = 0x50 */
+
+/* Collision object (0x88): track objects, cars, pickups, debris (registered with Coll_Register). */
+typedef struct {
+    /* 0x00 */ s32 id;
     /* 0x04 */ s32 flags;
-    /* 0x08 */ u8 state;      /* copy of body->frozen */
+    /* 0x08 */ u8 state;          /* copy of body->frozen */
     /* 0x09 */ u8 pad9[3];
-    /* 0x0C */ Vec3i pos;     /* start of the collision shape */
-    /* 0x18 */ u8 pad18[0xC];
+    /* 0x0C */ Vec3i pos;         /* start of the collision shape (CollShape) */
+    /* 0x18 */ Vec3f half;
     /* 0x24 */ f32 m[9];
-    /* 0x48 */ u8 pad48[0x14];
+    /* 0x48 */ u8 nVerts;
+    /* 0x49 */ u8 pad49[3];
+    /* 0x4C */ Vec3f *localVerts;
+    /* 0x50 */ Vec3f *worldVerts;
+    /* 0x54 */ u16 *vertRooms;
+    /* 0x58 */ f32 radius;
     /* 0x5C */ s32 kind;
     /* 0x60 */ RigidBody *body;
-    /* 0x64 */ void *owner;   /* the car or object this collider belongs to */
-    /* 0x68 */ u8 pad68[0x1C];
-    /* 0x84 */ u32 weight;    /* 0 = immovable */
+    /* 0x64 */ void *owner;       /* the car or object this collider belongs to */
+    /* 0x68 */ void *pickup;      /* pickup spawn entry for kind == 5 */
+    /* 0x6C */ s32 broadFrame;    /* last broad-phase frame stamp */
+    /* 0x70 */ CollNode *rooms;   /* room list membership */
+    /* 0x74 */ s32 contactFrame;  /* last world-contact frame stamp */
+    /* 0x78 */ Vec3f contactNorm; /* last world-contact normal */
+    /* 0x84 */ u32 weight;        /* 0 = immovable */
 } Collider; /* size = 0x88 */
 
-/* Contact against the static world (body + contact point + normal). */
+/* Contact against the static world (body + contact point + normal + surface). */
 typedef struct {
-    Collider *o;
-    Vec3f p;
-    Vec3f n;
-} Contact;
+    /* 0x00 */ Collider *o;
+    /* 0x04 */ Vec3f p;
+    /* 0x10 */ Vec3f n;
+    /* 0x1C */ u8 surface;
+    /* 0x1D */ u8 pad1D[3];
+} Contact; /* size = 0x20 */
 
 /* Contact between two colliders. */
 typedef struct {
-    Collider *o0;
-    Collider *o1;
-    Vec3f p;
-    Vec3f n;
-} ContactPair;
+    /* 0x00 */ Collider *o0;
+    /* 0x04 */ Collider *o1;
+    /* 0x08 */ Vec3f p;
+    /* 0x14 */ Vec3f n;
+} ContactPair; /* size = 0x20 */
 
 /* Global tuning table loaded from Tuning.prm (0x100 bytes). */
 extern u8 gTuning[0x100];

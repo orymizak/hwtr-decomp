@@ -67,7 +67,7 @@ Lap_GetTimes D_80100A50 D_80100A58
 Quat_FromDir D_80100A60
 RigidBody_ResolvePairContact D_80100AE0 D_80100AE8
 RaceView_Draw D_80100AF8
-TrackObj_Init D_80100B10
+TrackObj_Init D_80100B00 D_80100B10
 Menu_Animate D_80100BB8
 Menu_DeltaTenths D_80100BC0
 Menu_DeltaSeconds D_80100BC8
