@@ -14,9 +14,9 @@ typedef struct {
     /* 0x07 */ u8 lengthBits;
 } LZHeader; /* size = 0x8 */
 
-extern u16 D_800F2650[];
-extern u16 D_800F2660[];
-extern u8 D_8010C400;
+extern u16 gLzByteMask[];  /* 0xFF << n: the byte at bit offset n */
+extern u16 gLzBitMask[];   /* (1 << n) - 1 */
+extern u8 gLzBitPos;       /* bit offset of the read position in the current byte */
 
 u8 *LZ_AdvanceBits(u8 n, u8 *p);
 
@@ -40,19 +40,19 @@ s32 LZ_Decompress(u8 *src, u8 *dst) {
     in = src + 8;
     out = dst;
     unused = 0;
-    D_8010C400 = 0;
+    gLzBitPos = 0;
     totalBits = hdr->lengthBits + hdr->u.bytes[1];
     lengthBits = hdr->lengthBits;
     prefix = (1 << hdr->u.windowBits) + 1;
     for (i = 0; i < prefix; i++) {
         *out++ = *in++;
     }
-    D_8010C400 = 0;
+    gLzBitPos = 0;
     while ((u32)(out - dst) < hdr->size) {
-        flag = *in & (1 << D_8010C400);
+        flag = *in & (1 << gLzBitPos);
         in = LZ_AdvanceBits(1, in);
         if (flag) {
-            value = ((in[0] | ((in[1] << 8) | (in[2] << 16))) >> D_8010C400) & D_800F2660[totalBits];
+            value = ((in[0] | ((in[1] << 8) | (in[2] << 16))) >> gLzBitPos) & gLzBitMask[totalBits];
             in = LZ_AdvanceBits(totalBits, in);
             distance = (value >> lengthBits) + 1;
             length = value << (16 - lengthBits);
@@ -65,7 +65,7 @@ s32 LZ_Decompress(u8 *src, u8 *dst) {
                 *out++ = *(out - (distance + 1));
             }
         } else {
-            *out++ = ((in[0] | (in[1] << 8)) & D_800F2650[D_8010C400]) >> D_8010C400;
+            *out++ = ((in[0] | (in[1] << 8)) & gLzByteMask[gLzBitPos]) >> gLzBitPos;
             in = LZ_AdvanceBits(8, in);
         }
     }
@@ -73,10 +73,10 @@ s32 LZ_Decompress(u8 *src, u8 *dst) {
 }
 
 u8 *LZ_AdvanceBits(register u8 n, register u8 *p) {
-    D_8010C400 += n;
-    while (D_8010C400 >= 8) {
-        D_8010C400 -= 8;
-        if (D_8010C400 >= 0x10) {
+    gLzBitPos += n;
+    while (gLzBitPos >= 8) {
+        gLzBitPos -= 8;
+        if (gLzBitPos >= 0x10) {
             LZ_HANG(); /* the original hangs here as well */
         }
         p++;

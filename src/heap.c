@@ -2,7 +2,7 @@
 #include "include_asm.h"
 typedef struct {
     /* 0x00 */ u32 size;
-    /* 0x04 */ u8 unk04[0x1C];
+    /* 0x04 */ u8 pad[0x1C]; /* pads the header to HEAP_HDR_SIZE; never read */
 } HeapBlock; /* size = HEAP_HDR_SIZE */
 
 typedef struct {

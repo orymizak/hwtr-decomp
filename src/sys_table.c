@@ -7,7 +7,7 @@ extern void *sysGameStartRace;
 extern void *sysGameEndRace;
 extern void *sysGameUpdate;
 extern void *sysSfxPlay;
-extern void *D_80140FB0;
+extern void *sysUnused; /* cleared by Sys_ClearTable, never set or called */
 extern void *sysModelFree;
 extern void *sysCarInfoLoad;
 extern void *sysModelLoadAsync;
@@ -185,7 +185,7 @@ s32 Sys_InitTable(void) {
     subsystem interface instance (e.g., `memset(&sysInterface, 0, sizeof(sysInterface))`).
     */
 s32 Sys_ClearTable(void) {
-    D_80140FB0 = 0;
+    sysUnused = 0;
     sysModelFree = 0;
     sysModelDrawWithLookAt = 0;
     sysFileLoad = 0;

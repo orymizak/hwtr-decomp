@@ -7,7 +7,7 @@
 typedef struct {
     /* 0x00 */ u32 duration;
     /* 0x04 */ u32 keyCount;
-    /* 0x08 */ u8 unk08[4];
+    /* 0x08 */ s32 flags;    /* path flags from Track_GetPath; not read here */
     /* 0x0C */ s32 id;
     /* 0x10 */ u32 time;
     /* 0x14 */ u8 active;
@@ -29,7 +29,7 @@ void Memory_Free(void *ptr);
 /* Track path services: three consecutive pointers starting at svcTrackGetPathCount. */
 typedef struct {
     s32 (*count)(void);
-    void (*info)(s32, u32 *, u32 *, u8 *, s32 *);
+    void (*info)(s32, u32 *, u32 *, s32 *, s32 *);
     void (*keys)(s32, s32, Vec3f *, Quat *);
 } AnimIf_;
 extern AnimIf_ svcTrackGetPathCount;
@@ -43,7 +43,7 @@ s32 AnimTrack_Init(void) {
         }
         memset(gAnimTracks, 0, gAnimTrackCount * sizeof(AnimTrack));
         for (i = 0; i < gAnimTrackCount; i++) {
-            svcTrackGetPathCount.info(i, &gAnimTracks[i].duration, &gAnimTracks[i].keyCount, gAnimTracks[i].unk08, &gAnimTracks[i].id);
+            svcTrackGetPathCount.info(i, &gAnimTracks[i].duration, &gAnimTracks[i].keyCount, &gAnimTracks[i].flags, &gAnimTracks[i].id);
             svcTrackGetPathCount.keys(i, 0, &gAnimTracks[i].pos0, &gAnimTracks[i].rot0);
             svcTrackGetPathCount.keys(i, 1, &gAnimTracks[i].pos1, &gAnimTracks[i].rot1);
         }

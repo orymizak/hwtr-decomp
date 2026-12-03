@@ -228,8 +228,12 @@ Each task proposes the final file name in the table below; R1 applies all rename
       `pause_ui.c`, `unit_6C240` → `pause_menu.c`, `unit_6ADC0` → `pause.c`, `unit_0B140` → `input.c`,
       `unit_27A40` → `menu_text.c`. Left for L13: `game_config.c` adopting `include/fsm.h`
       (`gMenuFsm`). Left for F1: `unit_53B30` prototypes of the `Menu_*`/`Scroller_*` functions.
-- [ ] **L13** System files: `anim_track.c`, `debug_text.c`, `file_table.c`, `font.c`,
-      `game_config.c`, `game_init.c`, `heap.c`, `lz.c`, `memory.c`, `sys_table.c`.
+- [x] **L13** (2026-12-02) System files: `anim_track.c`, `debug_text.c`, `file_table.c`, `font.c`,
+      `game_config.c`, `game_init.c`, `heap.c`, `lz.c`, `memory.c`, `sys_table.c`. 14 `D_`, 2 `func_`
+      and 8 `unk` eliminated (0 left in the whole tree): LZ, font, debug font, car-unlock cheat and pak
+      state names, `gMainHeapStart = main_BSS_END`, `NUContPakFile`/typed `AsyncRead` in `file_table.c`,
+      `gMenuFsm` on `include/fsm.h`. 3 match-debt kept (already documented). The user's Spanish `TODO`
+      in `anim_track.c` is left for F2.
 - [ ] **R1** Apply the module renames (`hotwheelsturbo.yaml`, `Makefile`, `objdiff.json`,
       `asm/data` names; scratch copy first, then `make clean && make`).
 - [ ] **F1** Global pass: shared types consolidated in `include/` (e.g., `unit_31E10` adopting

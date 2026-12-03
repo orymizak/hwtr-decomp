@@ -8,7 +8,7 @@ typedef struct {
 extern Heap gSecondaryHeap;
 extern Heap gMainHeap;
 extern Heap gExpansionHeap;
-extern u8 D_8014ECD0[];
+extern u8 gMainHeapStart[]; /* end of the main segment BSS (undefined_syms.txt) */
 extern u8 gSecondaryHeapOn;
 extern u8 gExpansionHeapOn;
 
@@ -27,7 +27,7 @@ void Heap_AddRegion(Heap *heap, void *start, u32 size);
 
 void Memory_InitMain(void) {
     Heap_Clear(&gMainHeap);
-    Heap_AddRegion(&gMainHeap, D_8014ECD0, MAIN_HEAP_END - (u32)D_8014ECD0);
+    Heap_AddRegion(&gMainHeap, gMainHeapStart, MAIN_HEAP_END - (u32)gMainHeapStart);
 }
 
 inline void Memory_InitSecondary(void) {

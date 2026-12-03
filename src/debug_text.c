@@ -1,7 +1,7 @@
 #include "common.h"
 #include "include_asm.h"
-typedef struct { u8 start; u8 count; } FontRange_;
-extern FontRange_ D_800F01D0[];
+typedef struct { u8 start; u8 count; } DebugFontRange;
+extern DebugFontRange gDebugFontRanges[];
 
 #define CHAR_SPACE 1
 #define CHAR_FIRST 0xF
@@ -11,7 +11,7 @@ extern FontRange_ D_800F01D0[];
 #define GLYPH_WIDTH 16
 #define SHADOW_OFFSET_PIXELS (SCREEN_WIDTH + 1) /* one pixel down and right */
 
-extern u16 *D_8014EB38;
+extern u16 *gDebugFontGlyphs;
 extern u16 *gDebugTextCursor;
 
 void Debug_InitFont(u16 *buf) {
@@ -24,13 +24,13 @@ void Debug_InitFont(u16 *buf) {
     s32 k;
     u16 *dst;
 
-    D_8014EB38 = buf;
+    gDebugFontGlyphs = buf;
     for (n = 0x33F; n >= 0; n--) {
         *buf++ = 0;
     }
     for (i = 0; i < 3; i++) {
-        dst = &D_8014EB38[D_800F01D0[i].start * 16 + 2];
-        for (j = 0; j < D_800F01D0[i].count; j++) {
+        dst = &gDebugFontGlyphs[gDebugFontRanges[i].start * 16 + 2];
+        for (j = 0; j < gDebugFontRanges[i].count; j++) {
             for (k = 0; k < 14; k++) {
                 bit += 13;
                 if (bit & ~31) {
@@ -110,7 +110,7 @@ inline void Debug_DrawChar(s32 c, u16 color, u16 shadow) {
             c = CHAR_UNKNOWN;
         }
         pixel = gDebugTextCursor;
-        glyph = D_8014EB38 + (c - CHAR_FIRST) * GLYPH_WIDTH;
+        glyph = gDebugFontGlyphs + (c - CHAR_FIRST) * GLYPH_WIDTH;
         for (row = 0; row < GLYPH_WIDTH; row++) {
             for (bit = GLYPH_WIDTH - 1; bit >= 0; bit--) {
                 if ((*glyph >> bit) & 1) {

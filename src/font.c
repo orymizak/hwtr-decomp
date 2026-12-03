@@ -1,7 +1,7 @@
 #include "common.h"
 #include "gfx.h"
 #include "include_asm.h"
-extern char D_800FF790[];
+extern char sFontFileExt[];
 
 #define FONT_NO_GLYPH 0xFF
 #define FONT_SPACE 0x2E
@@ -13,11 +13,12 @@ extern char D_800FF790[];
 #define UI_SCALE_X 0.9
 #define UI_SCALE_Y 0.95
 
+/* Same layout as Texture (gfx.h), with the data address as a u32. */
 typedef struct {
     /* 0x00 */ u8 width;
     /* 0x01 */ u8 height;
     /* 0x02 */ u8 format;
-    /* 0x03 */ u8 unk03;
+    /* 0x03 */ u8 pad03;
     /* 0x04 */ u32 data;
 } Glyph; /* size = 0x8 */
 
@@ -28,11 +29,11 @@ typedef struct {
 } Font;
 
 typedef struct {
-    /* 0x00 */ s32 unk00[8];
+    /* 0x00 */ s32 unused[8]; /* zeroed by Font_Init, never read */
     /* 0x20 */ Font *fonts[8];
 } FontTable;
 
-extern FontTable D_801415C0;
+extern FontTable gFontTable;
 
 void *Memory_Alloc(u32 size);
 void Memory_Free(void *ptr);
@@ -49,8 +50,8 @@ s32 Font_Init(void) {
     s32 i;
 
     for (i = 0; i < 8; i++) {
-        D_801415C0.unk00[i] = 0;
-        D_801415C0.fonts[i] = NULL;
+        gFontTable.unused[i] = 0;
+        gFontTable.fonts[i] = NULL;
     }
     return 1;
 }
@@ -63,10 +64,10 @@ s32 Font_Load(u8 id, char *name) {
     u32 i;
 
     strcpy(buf, name);
-    strcat(buf, D_800FF790);
+    strcat(buf, sFontFileExt);
     f = Memory_Alloc(File_GetSize(buf));
     File_Load(buf, f);
-    D_801415C0.fonts[id] = f;
+    gFontTable.fonts[id] = f;
     g = (Glyph *)f->glyphData;
     n = 0;
     for (i = 0; i < 0x100; i++) {
@@ -86,15 +87,15 @@ s32 Font_Load(u8 id, char *name) {
 }
 
 s32 Font_Free(u8 id) {
-    if (D_801415C0.fonts[id] != NULL) {
-        Memory_Free(D_801415C0.fonts[id]);
-        D_801415C0.fonts[id] = NULL;
+    if (gFontTable.fonts[id] != NULL) {
+        Memory_Free(gFontTable.fonts[id]);
+        gFontTable.fonts[id] = NULL;
     }
     return 1;
 }
 
 inline f32 Font_GetCharWidthF(u8 id, u8 c) {
-    Font *font = D_801415C0.fonts[id];
+    Font *font = gFontTable.fonts[id];
     u8 index = font->glyphIndex[c];
 
     if (index == FONT_NO_GLYPH) {
@@ -121,7 +122,7 @@ s32 Font_DrawCharScaled(u8 id, u8 c, f32 x, f32 y, f32 scale) {
     Glyph *glyph;
 
     if (c != FONT_SPACE) {
-        font = D_801415C0.fonts[id];
+        font = gFontTable.fonts[id];
         index = font->glyphIndex[c];
         if (index != 0xFF) {
             glyph = font->glyphs[index];
@@ -136,7 +137,7 @@ s32 Font_DrawCharScaled(u8 id, u8 c, f32 x, f32 y, f32 scale) {
 }
 
 inline u8 Font_DrawChar(u8 id, u8 c, s32 x, s32 y) {
-    Font *font = D_801415C0.fonts[id];
+    Font *font = gFontTable.fonts[id];
     u8 index = font->glyphIndex[c];
     Glyph *glyph;
 

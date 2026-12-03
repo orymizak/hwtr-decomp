@@ -2,6 +2,7 @@
 #include "ultra64.h"
 #include "pak.h"
 #include "input.h"
+#include "nusys.h"
 #include "include_asm.h"
 
 typedef enum {
@@ -20,16 +21,11 @@ typedef struct {
     /* 0x18 */ u32 romEnd;
 } FileEntry; /* size = 0x1C */
 
-typedef struct {
-    /* 0x00 */ u8 unk00[8];
-    /* 0x08 */ s32 status;
-    /* 0x0C */ u8 unk0C[4];
-} PakHandle; /* size = 0x10 */
 
 typedef struct {
     /* 0x00 */ FileEntry *table;
     /* 0x04 */ s32 count;
-    /* 0x08 */ PakHandle *handles[4];
+    /* 0x08 */ NUContPakFile *handles[4];
     /* 0x18 */ u8 initialized[4];
 } FileSystem; /* size = 0x1C */
 
@@ -44,18 +40,18 @@ typedef struct {
 #define LZ_CHUNK_HEADER_SIZE 8 /* u32 size of the next chunk + 4 bytes of padding */
 
 typedef struct {
-    /* 0x00 */ u8 ioMesg[0x18];
-    /* 0x18 */ u8 queue[0x18];
-    /* 0x30 */ void *msg;
-    /* 0x34 */ u8 unk34[4];
+    /* 0x00 */ OSIoMesg ioMesg;
+    /* 0x18 */ OSMesgQueue queue;
+    /* 0x30 */ OSMesg msg;
+    /* 0x34 */ u8 pad34[4];
     /* 0x38 */ void *buffer;
     /* 0x3C */ void *dst;
-    /* 0x40 */ u8 unk40[4];
+    /* 0x40 */ u8 pad40[4];
     /* 0x44 */ u8 active;
     /* 0x45 */ u8 type;
 } AsyncRead; /* size = 0x48 */
 
-extern u8 D_80102220[];
+extern u8 gLzChunkBuffer[];
 
 /* Every file in the ROM file area, in ROM order: symbol, name, type, stored size,
    size, first chunk size. ROM bounds come from the linker (rom_files_<sym>_ROM_START/END),
@@ -271,8 +267,8 @@ ROM_FILES(ROM_FILE_EXTERN)
 FileEntry gFileTable[] = { ROM_FILES(ROM_FILE_ENTRY) };
 FileSystem gFileSystem = { 0 };
 AsyncRead gAsyncReads[2] = { 0 };
-u8 D_800F1C98[4] = { 0 };
-s32 D_800F1C9C[5] = { 0 };
+u8 gPakStateCached[4] = { 0 };
+s32 gPakState[5] = { 0 };
 
 s32 File_LoadLZ(s32 index, void *dst);
 s32 File_LoadLZChunked(s32 index, u8 *dst);
@@ -280,12 +276,12 @@ s32 File_LoadLZChunkedAsync();
 void *Memory_Alloc(u32 size);
 void Memory_Free(void *ptr);
 void nuPiReadRom(u32 romAddr, void *dst, u32 size);
-void nuContPakOpen(PakHandle *handle, s32 port);
-void nuContPakRepairId(PakHandle *handle);
+void nuContPakOpen(NUContPakFile *handle, s32 port);
+void nuContPakRepairId(NUContPakFile *handle);
 void nuContRmbModeSet(s32 port, s32 arg1);
 u8 Rumble_Probe(u8 port);
-void nuContPakFileOpenJis(PakHandle *handle, const char *name, const char *ext, s32 create, s32 size);
-void nuContPakFileReadWrite(PakHandle *handle, s32 offset, s32 size, void *buffer, s32 write);
+void nuContPakFileOpenJis(NUContPakFile *handle, const char *name, const char *ext, s32 create, s32 size);
+void nuContPakFileReadWrite(NUContPakFile *handle, s32 offset, s32 size, void *buffer, s32 write);
 s32 Pak_Open(s32 port);
 s32 File_LoadLZAsync(s32 index, void *dst, s32 slot);
 s32 File_FinishLZAsync(s32 slot);
@@ -495,47 +491,47 @@ const char sPakGameName[16] = "Hot Wheels";
 const char sPakExtName[8] = "";
 
 s32 Pak_Open(s32 port) {
-    PakHandle *handle;
+    NUContPakFile *handle;
 
-    D_800F1C98[port] = 1;
+    gPakStateCached[port] = 1;
     gFileSystem.initialized[port] = 0;
     if (gFileSystem.handles[port] != NULL) {
         Memory_Free(gFileSystem.handles[port]);
         gFileSystem.handles[port] = NULL;
     }
-    handle = Memory_Alloc(sizeof(PakHandle));
-    memset(handle, 0, sizeof(PakHandle));
+    handle = Memory_Alloc(sizeof(NUContPakFile));
+    memset(handle, 0, sizeof(NUContPakFile));
     nuContPakOpen(handle, port);
     if (port == 0) {
-        osSyncPrintf(sPakStatusFormat, handle->status);
+        osSyncPrintf(sPakStatusFormat, handle->error);
     }
-    if (handle->status != 0) {
+    if (handle->error != 0) {
         gFileSystem.handles[port] = handle;
-        switch (handle->status) {
+        switch (handle->error) {
             case PFS_ERR_NOPACK:
                 Memory_Free(handle);
                 gFileSystem.handles[port] = NULL;
-                D_800F1C9C[port] = PAK_STATE_NONE;
+                gPakState[port] = PAK_STATE_NONE;
                 return PAK_STATE_NONE;
             case PFS_ERR_DEVICE: /* not a Controller Pak: probe for a Rumble Pak */
                 Memory_Free(handle);
                 gFileSystem.handles[port] = NULL;
                 if (Rumble_Probe(port)) {
-                    D_800F1C9C[port] = PAK_STATE_NONE;
+                    gPakState[port] = PAK_STATE_NONE;
                 } else {
-                    D_800F1C9C[port] = PAK_STATE_RUMBLE;
+                    gPakState[port] = PAK_STATE_RUMBLE;
                 }
-                return D_800F1C9C[port];
+                return gPakState[port];
             case PFS_ERR_NEW_PACK:
-                D_800F1C9C[port] = PAK_STATE_CHANGED;
+                gPakState[port] = PAK_STATE_CHANGED;
                 return PAK_STATE_CHANGED;
             case PFS_ERR_ID_FATAL:
                 gInput.pads[port].pak = INPUT_PAK_CONTROLLER;
-                D_800F1C9C[port] = PAK_STATE_DAMAGED;
+                gPakState[port] = PAK_STATE_DAMAGED;
                 return PAK_STATE_DAMAGED;
             case PFS_ERR_INCONSISTENT:
             default:
-                D_800F1C9C[port] = PAK_STATE_NONE;
+                gPakState[port] = PAK_STATE_NONE;
                 return PAK_STATE_NONE;
         }
     }
@@ -543,49 +539,49 @@ s32 Pak_Open(s32 port) {
         nuContRmbModeSet(port, 0);
     }
     nuContPakFileOpenJis(handle, sPakGameName, sPakExtName, 0, 0);
-    if (handle->status != 0) {
+    if (handle->error != 0) {
         gFileSystem.handles[port] = handle;
-        switch (handle->status) {
+        switch (handle->error) {
             case PFS_ERR_NOPACK:
                 Memory_Free(handle);
                 gFileSystem.handles[port] = NULL;
                 gInput.pads[port].pak = INPUT_PAK_NONE;
-                D_800F1C9C[port] = PAK_STATE_NONE;
+                gPakState[port] = PAK_STATE_NONE;
                 return PAK_STATE_NONE;
             case PFS_ERR_NEW_PACK:
-                D_800F1C9C[port] = PAK_STATE_CHANGED;
+                gPakState[port] = PAK_STATE_CHANGED;
                 return PAK_STATE_CHANGED;
             case PFS_ERR_INVALID:
-                D_800F1C9C[port] = PAK_STATE_NO_FILE;
+                gPakState[port] = PAK_STATE_NO_FILE;
                 return PAK_STATE_NO_FILE;
             case PFS_ERR_CONTRFAIL:
-                D_800F1C9C[port] = PAK_STATE_NONE;
+                gPakState[port] = PAK_STATE_NONE;
                 return PAK_STATE_NONE;
         }
     }
     gFileSystem.initialized[port] = 1;
     gFileSystem.handles[port] = handle;
-    D_800F1C9C[port] = PAK_STATE_OK;
+    gPakState[port] = PAK_STATE_OK;
     return PAK_STATE_OK;
 }
 
 s32 Pak_GetState(s32 port) {
-    PakHandle *handle;
+    NUContPakFile *handle;
 
-    if (D_800F1C98[port]) {
-        return D_800F1C9C[port];
+    if (gPakStateCached[port]) {
+        return gPakState[port];
     }
     handle = gFileSystem.handles[port];
     if (handle == NULL) {
         return PAK_STATE_NONE;
     }
     if (!gFileSystem.initialized[port]) {
-        if (handle->status == PFS_DATA_FULL || handle->status == PFS_DIR_FULL) {
+        if (handle->error == PFS_DATA_FULL || handle->error == PFS_DIR_FULL) {
             return PAK_STATE_FULL;
         }
         return PAK_STATE_NONE;
     }
-    switch (handle->status) {
+    switch (handle->error) {
         case 0:
             return PAK_STATE_OK;
         case PFS_ERR_NEW_PACK:
@@ -617,17 +613,17 @@ u8 Save_IsChecksumValid(SaveBlock *block) {
 s32 Save_Read(s32 port, SaveBlock *dst) {
     SaveBlock *blocks[2];
     u8 errors[2];
-    PakHandle *handle;
+    NUContPakFile *handle;
 
     blocks[0] = Memory_Alloc(sizeof(SaveBlock));
     blocks[1] = Memory_Alloc(sizeof(SaveBlock));
-    D_800F1C98[port] = 0;
+    gPakStateCached[port] = 0;
     handle = gFileSystem.handles[port];
     if (handle != NULL && gFileSystem.initialized[port]) {
         nuContPakFileReadWrite(handle, 0, sizeof(SaveBlock), blocks[0], 0);
-        errors[0] = handle->status != 0;
+        errors[0] = handle->error != 0;
         nuContPakFileReadWrite(handle, sizeof(SaveBlock), sizeof(SaveBlock), blocks[1], 0);
-        errors[1] = handle->status != 0;
+        errors[1] = handle->error != 0;
         if (Save_IsChecksumValid(blocks[0]) && !errors[0]) {
             goto first_valid;
         }
@@ -681,16 +677,16 @@ done:
 }
 
 s32 Save_Write(s32 port, SaveBlock *src) {
-    PakHandle *handle;
+    NUContPakFile *handle;
 
-    D_800F1C98[port] = 0;
+    gPakStateCached[port] = 0;
     handle = gFileSystem.handles[port];
     if (handle == NULL) {
         return 0;
     }
     if (!gFileSystem.initialized[port]) {
         nuContPakFileOpenJis(handle, sPakGameName, sPakExtName, 1, 0x1B40);
-        if (handle->status != 0) {
+        if (handle->error != 0) {
             return 0;
         }
         gFileSystem.initialized[port] = 1;
@@ -699,19 +695,19 @@ s32 Save_Write(s32 port, SaveBlock *src) {
        leaves the pak without one valid block (Save_Read restores the bad one). */
     nuContPakFileReadWrite(handle, 0, sizeof(SaveBlock), src, 1);
     nuContPakFileReadWrite(handle, sizeof(SaveBlock), sizeof(SaveBlock), src, 1);
-    return handle->status == 0;
+    return handle->error == 0;
 }
 
 s32 Pak_Repair(s32 port) {
-    PakHandle *handle;
+    NUContPakFile *handle;
 
-    D_800F1C98[port] = 0;
+    gPakStateCached[port] = 0;
     handle = gFileSystem.handles[port];
     if (handle == NULL) {
         return 0;
     }
     nuContPakRepairId(handle);
-    if (handle->status == 0) {
+    if (handle->error == 0) {
         return Pak_Open(port) != 10;
     }
     return 0;
@@ -738,7 +734,7 @@ s32 File_LoadLZ(s32 index, void *dst) {
 
 s32 File_LoadLZChunked(s32 index, u8 *dst) {
     u8 mesg[0x38];
-    u8 *buffer = D_80102220;
+    u8 *buffer = gLzChunkBuffer;
     /* TODO (Clean version): [evaluated 2026-11-18: `mesg` cannot become a local
        AsyncRead, which is 0x48 bytes and would change the stack frame; only its
        first 0x38 bytes are used here. The header size is now LZ_CHUNK_HEADER_SIZE.] */
@@ -787,24 +783,24 @@ s32 File_LoadLZChunkedAsync() {
     return 0;
 }
 
-s32 func_8006F0EC(void) {
+s32 File_StubFalse1(void) {
     return 0;
 }
 
-s32 func_8006F0F4(void) {
+s32 File_StubFalse2(void) {
     return 0;
 }
 
 void Rom_ReadAsync(u32 romAddr, void *dst, u32 size, AsyncRead *read) {
     osInvalDCache(dst, size);
-    osCreateMesgQueue(read->queue, &read->msg, 1);
-    osPiStartDma(read, 0, 0, romAddr, dst, size, read->queue);
+    osCreateMesgQueue(&read->queue, &read->msg, 1);
+    osPiStartDma(&read->ioMesg, OS_MESG_PRI_NORMAL, OS_READ, romAddr, dst, size, &read->queue);
 }
 
 void Rom_WaitAsync(AsyncRead *read) {
-    osRecvMesg(read->queue, NULL, 1);
+    osRecvMesg(&read->queue, NULL, OS_MESG_BLOCK);
 }
 
 u8 Rom_PollAsync(AsyncRead *read) {
-    return osRecvMesg(read->queue, NULL, 0) == 0;
+    return osRecvMesg(&read->queue, NULL, OS_MESG_NOBLOCK) == 0;
 }

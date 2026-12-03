@@ -1,19 +1,18 @@
 #include "common.h"
 #include "profile.h"
+#include "fsm.h"
 #include "include_asm.h"
 
-extern u8 gMenuFsm[];
+extern Fsm gMenuFsm;
 extern char *gTrackNames[4][3];
 
 s32 strcmp(const char *a, const char *b);
 u8 Tables_InstallAll(void);
 u8 Tables_UninstallAll(void);
-void Fsm_Reset(void *arg0);
-s32 Fsm_Update(void *arg0);
 
 s32 Game_InitMenus(void) {
     if (Tables_InstallAll()) {
-        Fsm_Reset(gMenuFsm);
+        Fsm_Reset(&gMenuFsm);
         return 1;
     }
     return 0;
@@ -24,7 +23,7 @@ s32 Game_ShutdownMenus(void) {
 }
 
 s32 Game_MenuFrame(void) {
-    return Fsm_Update(gMenuFsm) == 0;
+    return Fsm_Update(&gMenuFsm) == 0;
 }
 
 /* Tracks are grouped in four cups of three (gTrackNames[cup][track]). */
@@ -46,8 +45,8 @@ s32 Track_FindByName(char *name) {
 }
 
 extern char *gCheatButtonCodes[];
-extern char *D_800F3008[];
-extern char *D_800F300C[];
+extern char *gCarUnlockCodes[];
+extern char *gCarUnlockCars[];
 s8 CarModel_FindByName(char *s);
     /* TODO (Clean version): [evaluated 2026-11-18: kept as two inline helpers; a shared table
     walker changes the ROM]
@@ -66,7 +65,7 @@ s8 CarModel_FindByName(char *s);
         return 0;
     }
     */
-static inline u8 func_find(char *code, Profile *cfg) {
+static inline u8 Config_FindCheat(char *code, Profile *cfg) {
     u32 i;
 
     for (i = 0; i < 10; i++) {
@@ -77,7 +76,7 @@ static inline u8 func_find(char *code, Profile *cfg) {
     }
     return 0;
 }
-static inline u8 func_find2(char *code, Profile *cfg) {
+static inline u8 Config_FindCarUnlock(char *code, Profile *cfg) {
     s32 j;
     s8 bit;
 
@@ -88,10 +87,10 @@ static inline u8 func_find2(char *code, Profile *cfg) {
         It can be refactored into a direct condition check or structured to handle 
         multiple entries cleanly if the array size expands.
         */
-        if (strcmp(code, D_800F3008[j]) == 0) {
+        if (strcmp(code, gCarUnlockCodes[j]) == 0) {
             /* For bit >= 32, 1 << bit is undefined in C, but MIPS sllv only uses the low five bits,
                so this sets bit (bit - 32) as intended. */
-            bit = CarModel_FindByName(D_800F300C[j]);
+            bit = CarModel_FindByName(gCarUnlockCars[j]);
             if (bit < 32) {
                 cfg->carUnlocks[0] |= 1 << bit;
             } else {
@@ -103,14 +102,15 @@ static inline u8 func_find2(char *code, Profile *cfg) {
     return 0;
 }
 
-/* Trucos de botones del menú de opciones: cada código son 8 dígitos ASCII, uno por botón
- * ('1' C-arriba, '2' C-abajo, '3' Z, '4' R, '5' C-izquierda, '6' C-derecha). El código coincidente
- * pone su bit en cfg->cheats. Las entradas con "77777777" no se pueden teclear (truco desactivado). */
+/* Button cheats from the options menu: each code is 8 ASCII digits, one per button
+ * ('1' C-up, '2' C-down, '3' Z, '4' R, '5' C-left, '6' C-right). A matching code sets its bit
+ * in cfg->cheats. Entries with "77777777" cannot be typed (cheat disabled). A matching entry
+ * of gCarUnlockCodes ("12345612") unlocks the car named in gCarUnlockCars ("towjam"). */
 s32 Config_CheckCheatCode(char *code, Profile *cfg) {
-    if (func_find(code, cfg)) {
+    if (Config_FindCheat(code, cfg)) {
         return 1;
     }
-    if (func_find2(code, cfg)) {
+    if (Config_FindCarUnlock(code, cfg)) {
         return 1;
     }
     return 0;
