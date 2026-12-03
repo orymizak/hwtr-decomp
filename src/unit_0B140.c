@@ -3,17 +3,18 @@
 #include "input.h"
 #include "gfx.h"
 #include "include_asm.h"
-/* Per-controller state (0x54). */
-typedef struct { s32 state; u32 time; s32 mode; u32 k[14]; u8 keys[14]; u8 p52[2]; } SlotC_;
-extern SlotC_ gRumbleState[];
 extern u8 gRumbleStrength[];
 void nuContRmbForceStopEnd(void);
-typedef struct { u16 button; s8 stick_x; s8 stick_y; u8 errnum; u8 pad; } Pad_;
-typedef struct { u8 buf[8]; s32 st; s32 mode; } PakSt_;
-typedef struct { u8 c[0x54]; } Row6B_;
-typedef struct { f32 x; f32 y; f32 z; f32 vx; f32 vy; u8 type; } EntAA_;
-typedef struct { s32 keys[21]; } KeySetB_;
-typedef struct { s32 mode; s32 k[15]; u8 pad[0x54 - 0x40]; } Bind6C_;
+#include "nusys.h"
+/* One drifting cloud billboard (0x18). */
+typedef struct {
+    /* 0x00 */ f32 x;
+    /* 0x04 */ f32 y;
+    /* 0x08 */ f32 z;
+    /* 0x0C */ Vec2f vel;
+    /* 0x14 */ u8 tex; /* 0-2, or 3 for an unused slot */
+    /* 0x15 */ u8 pad15[3];
+} Cloud; /* size = 0x18 */
 void Input_Update(u8 pad);
 s32 Input_Rumble();
 extern void *sysInputIsKeyHeld;
@@ -21,30 +22,24 @@ extern void *sysInputRumbleStopAll;
 extern void *sysInputRumbleResume;
 extern void *sysInputLoadBindings;
 extern void *sysInputSaveBindings;
-/* Controller block: layout count, then gContPattern (+0xC) and the four gRumbleState slots (+0x10).
-   Input_Init addresses all of it from this symbol. */
-typedef struct { s32 layouts; u8 p4[8]; u8 pattern; u8 pD[3]; SlotC_ slot[4]; } InputCtl_;
-extern InputCtl_ gInputLayoutCount;
-extern Bind6C_ gPadBindings[];
 s32 Input_SetLayout(u8 pad, u8 mode);
 extern s32 gInputKeyNames[];
 extern s32 gCloudCount;
 extern u8 gCloudColorR;
 extern u8 gCloudColorG;
 extern u8 gCloudColorB;
-extern EntAA_ gClouds[];
+extern Cloud gClouds[36];
 extern f32 gCloudScale;
 extern u8 gCloudDL[];
 extern u8 gCloudSetupDL[];
 void Clouds_Update(void);
 void Mtx34_Mul(s32, f32 (*)[4], f32 (*)[4]);
 s32 Mtx_New(f32 (*)[4]);
-extern Row6B_ gPadControls[];
-void nuContDataGet(Pad_ *, s32);
+void nuContDataGet(OSContPad *, s32);
 s32 nuContRmbCheck(s32);
 void nuContRmbModeSet(s32, s32);
-void nuContPakOpen(PakSt_ *, s32);
-extern void nuContDataGetAll(Pad_ *);
+void nuContPakOpen(NUContPakFile *, s32);
+extern void nuContDataGetAll(OSContPad *);
 extern s32 gInputLayoutNames[];
 extern void *sysInputIsKeyHeldAny;
 extern void *sysInputUpdate;
@@ -63,18 +58,8 @@ extern void *sysInputResetLayout;
 
 s32 Memory_Free(void *);
 extern void *gCloudTextures[3];
-extern u8 gContPattern;
 s32 nuContRmbForceStop();
 
-typedef struct { f32 x; f32 y; } Vec2f_;
-typedef struct {
-    f32 x;
-    f32 y;
-    f32 z;
-    Vec2f_ vel;
-    u8 tex;
-    u8 pad15[3];
-} Cloud_;
 
 extern f32 gCloudMax[2];
 extern f32 gCloudMin[2];
@@ -86,7 +71,7 @@ void File_Load(char *, void *);
 
 s32 Clouds_Init(Vec3f *min, Vec3f *max, u8 r, u8 g, u8 b) {
     char name[16];
-    Vec2f_ vel;
+    Vec2f vel;
     f32 z;
     f32 dx;
     f32 dy;
@@ -97,7 +82,7 @@ s32 Clouds_Init(Vec3f *min, Vec3f *max, u8 r, u8 g, u8 b) {
     s32 k;
     f32 x;
     f32 y;
-    Cloud_ *c;
+    Cloud *c;
 
     gCloudColorR = r;
     gCloudColorG = g;
@@ -140,7 +125,7 @@ s32 Clouds_Init(Vec3f *min, Vec3f *max, u8 r, u8 g, u8 b) {
         z = 10000.0f;
     }
 
-    c = (Cloud_ *)gClouds;
+    c = gClouds;
     x = min->x;
     for (i = 0; i < nx; i++, x += dx) {
         y = min->y;
@@ -195,7 +180,7 @@ s32 Clouds_Draw(s32 cam, f32 *pos) {
     s32 j;
     s32 n = 0;
     s32 mtx;
-    EntAA_ *e;
+    Cloud *e;
     m[0][0] = m[0][1] = m[0][2] = m[0][3] = m[1][0] = m[1][1] = m[1][2] = m[1][3] = m[2][0] = m[2][1] = m[2][2] = m[2][3] = 0.0f;
     m[0][0] = m[1][1] = m[2][2] = 1.0f;
     Clouds_Update();
@@ -211,7 +196,7 @@ s32 Clouds_Draw(s32 cam, f32 *pos) {
         gDPLoadTextureBlock_4b(gDisplayListHead++, gCloudTextures[i], G_IM_FMT_I, 32, 32, 0, G_TX_WRAP | G_TX_NOMIRROR,
                                G_TX_WRAP | G_TX_NOMIRROR, G_TX_NOMASK, G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
         for (j = 0, e = gClouds; j < gCloudCount; e++, j++) {
-            if (e->type == i) {
+            if (e->tex == i) {
                 d[0] = pos[0] - e->x;
                 d[1] = pos[1] - e->y;
                 if (d[0] * d[0] + d[1] * d[1] < 1.296e9f) {
@@ -243,11 +228,11 @@ extern f32 gCloudMax[2];
 extern f32 gCloudMin[2];
 void Clouds_Update(void) {
     s32 i;
-    EntAA_ *p;
+    Cloud *p;
 
     for (i = 0, p = gClouds; i < gCloudCount; p++, i++) {
-        p->x += p->vx;
-        p->y += p->vy;
+        p->x += p->vel.x;
+        p->y += p->vel.y;
         if (p->x > gCloudMax[0]) {
             p->x = gCloudMin[0];
         } else if (p->x < gCloudMin[0]) {
@@ -261,11 +246,8 @@ void Clouds_Update(void) {
     }
 }
 
-/* OSContPad as filled by nuContDataRead: Pad_ without the explicit tail byte (with it GCC copies the
-   local initialiser in a different order). */
-typedef struct { u16 button; s8 stick_x; s8 stick_y; u8 errnum; } ContPadII_;
 u8 nuContInit(void);
-void nuContDataRead(ContPadII_ *);
+void nuContDataRead(OSContPad *);
 void nuContPakCodeSet(char *, char *);
 void PakMenu_Run(s32);
 u32 osGetCount(void);
@@ -276,24 +258,24 @@ extern char sPakGameCode[];
  * first connected pad holding START. */
 s32 Input_Init(void) {
     s32 n = 0;
-    ContPadII_ pads[4] = { { 0 }, { 0 }, { 0 }, { 0 } };
+    OSContPad pads[4] = { { 0 }, { 0 }, { 0 }, { 0 } };
     s32 i;
     s32 j;
 
-    gInputLayoutCount.layouts = 1;
-    gInputLayoutCount.pattern = nuContInit();
+    gInput.layoutCount = 1;
+    gInput.pattern = nuContInit();
     for (i = 0; i < 4; i++) {
         Input_SetLayout(i, 0);
-        gInputLayoutCount.slot[i].time = osGetCount();
+        gInput.pads[i].time = osGetCount();
         for (j = 13; j >= 0; j--) {
-            gInputLayoutCount.slot[i].keys[j] = 0;
+            gInput.pads[i].actions[j] = 0;
         }
     }
     nuContPakCodeSet(sPakCompanyCode, sPakGameCode);
     Rumble_ProbeAll();
     nuContDataRead(pads);
     for (i = 0; i < 4; i++) {
-        n += gInputLayoutCount.slot[i].state == 1;
+        n += gInput.pads[i].pak == 1;
     }
     if (n != 0) {
         if (n == 1) {
@@ -305,7 +287,7 @@ s32 Input_Init(void) {
             }
             if (i < 4) {
                 for (i = 0; i < 4; i++) {
-                    if (gInputLayoutCount.slot[i].state == 1) {
+                    if (gInput.pads[i].pak == 1) {
                         break;
                     }
                 }
@@ -313,7 +295,7 @@ s32 Input_Init(void) {
             }
         } else {
             for (i = 0; i < 4; i++) {
-                if ((pads[i].button & 0x1000) && gInputLayoutCount.slot[i].state == 1) {
+                if ((pads[i].button & 0x1000) && gInput.pads[i].pak == 1) {
                     break;
                 }
             }
@@ -389,7 +371,7 @@ s32 Input_ClearTable(void) {
 }
 
 s32 Input_IsKeyHeld(u8 ch, s32 key) {
-    Pad_ pad[4];
+    OSContPad pad[4];
     u16 mask;
 
     nuContDataGetAll(pad);
@@ -459,17 +441,17 @@ void Input_MirrorSteering(void) {
     s32 t;
 
     for (i = 0; i < 4; i++) {
-        t = gPadBindings[i].k[0];
-        gPadBindings[i].k[0] = gPadBindings[i].k[1];
-        gPadBindings[i].k[1] = t;
-        t = gPadBindings[i].k[5];
-        gPadBindings[i].k[5] = gPadBindings[i].k[4];
-        gPadBindings[i].k[4] = t;
+        t = gInput.pads[i].bindings[0];
+        gInput.pads[i].bindings[0] = gInput.pads[i].bindings[1];
+        gInput.pads[i].bindings[1] = t;
+        t = gInput.pads[i].bindings[5];
+        gInput.pads[i].bindings[5] = gInput.pads[i].bindings[4];
+        gInput.pads[i].bindings[4] = t;
     }
 }
 
 s32 Input_IsKeyHeldAny(s32 key) {
-    Pad_ pad[4];
+    OSContPad pad[4];
     u16 mask;
 
     nuContDataGetAll(pad);
@@ -539,7 +521,7 @@ s32 Input_IsKeyHeldAny(s32 key) {
 
 u32 osGetCount(void);
 void Input_Update(u8 pad) {
-    Pad_ cont;
+    OSContPad cont;
     u32 t;
     s32 i;
     u32 bind;
@@ -547,7 +529,7 @@ void Input_Update(u8 pad) {
 
     t = osGetCount();
     {
-        f32 dt2 = (f64)(u32)(t - gRumbleState[pad].time);
+        f32 dt2 = (f64)(u32)(t - gInput.pads[pad].time);
         if (dt2 < 0.0f) {
             dt2 = 0.0f;
         }
@@ -555,8 +537,8 @@ void Input_Update(u8 pad) {
     nuContDataGet(&cont, pad);
 
     for (i = 0; i < 14; i++) {
-        val = gRumbleState[pad].keys[i];
-        bind = gRumbleState[pad].k[i];
+        val = gInput.pads[pad].actions[i];
+        bind = gInput.pads[pad].bindings[i];
         switch (i) {
             case 0:
             case 1:
@@ -634,13 +616,13 @@ void Input_Update(u8 pad) {
         if (val < 0) {
             val = 0;
         }
-        gRumbleState[pad].keys[i] = val;
+        gInput.pads[pad].actions[i] = val;
     }
-    gRumbleState[pad].time = t;
+    gInput.pads[pad].time = t;
 }
 
 u8 Input_GetControl(u8 a, s32 b) {
-    return gPadControls[a].c[b];
+    return gInput.pads[a].actions[b];
 }
 
 s32 Input_GetKeyName(u8 ch, s32 slot) {
@@ -648,7 +630,7 @@ s32 Input_GetKeyName(u8 ch, s32 slot) {
     s32 i;
     s32 m;
 
-    v = gPadBindings[ch].k[slot];
+    v = gInput.pads[ch].bindings[slot];
     for (i = 1, m = 1; m != v && i < 21; i++) {
         m <<= 1;
     }
@@ -662,7 +644,7 @@ s32 Input_GetKeyName(u8 ch, s32 slot) {
     Cadena repetitiva de comprobaciones "if (mask == 0 && ...)" para emular selección de prioridad sin ramas else-if. En C limpio se escribiría con una cadena if / else if directa. Se mantiene para el match.
     */
 s32 Input_BindKey(u8 ch, s32 slot) {
-    Pad_ pad;
+    OSContPad pad;
     s32 mask;
 
     nuContDataGet(&pad, ch);
@@ -686,13 +668,13 @@ s32 Input_BindKey(u8 ch, s32 slot) {
     if (mask == 0 && (pad.button & 4)) mask = 4;
     if (mask != 0) {
         if (slot == 0 || slot == 5) {
-            gPadBindings[ch].k[0] = mask;
-            gPadBindings[ch].k[5] = mask;
+            gInput.pads[ch].bindings[0] = mask;
+            gInput.pads[ch].bindings[5] = mask;
         } else if (slot == 1 || slot == 4) {
-            gPadBindings[ch].k[1] = mask;
-            gPadBindings[ch].k[4] = mask;
+            gInput.pads[ch].bindings[1] = mask;
+            gInput.pads[ch].bindings[4] = mask;
         } else {
-            gPadBindings[ch].k[slot] = mask;
+            gInput.pads[ch].bindings[slot] = mask;
         }
         return 1;
     }
@@ -700,7 +682,7 @@ s32 Input_BindKey(u8 ch, s32 slot) {
 }
 
 u8 Input_GetLayoutCount(void) {
-    return gInputLayoutCount.layouts;
+    return gInput.layoutCount;
 }
 
 s32 Input_GetLayoutName(s32 arg0) {
@@ -708,29 +690,29 @@ s32 Input_GetLayoutName(s32 arg0) {
 }
 
 u8 Input_GetLayout(s32 arg0) {
-    return gPadBindings[arg0 & 0xFF].mode;
+    return gInput.pads[arg0 & 0xFF].layout;
 }
 
 s32 Input_SetLayout(u8 pad, u8 mode) {
-    if (mode >= gInputLayoutCount.layouts) {
+    if (mode >= gInput.layoutCount) {
         return 0;
     }
-    gPadBindings[pad].mode = mode;
+    gInput.pads[pad].layout = mode;
     if (mode == 0) {
-        gPadBindings[pad].k[0] = 0x20000;
-        gPadBindings[pad].k[1] = 0x10000;
-        gPadBindings[pad].k[2] = 0x8000;
-        gPadBindings[pad].k[3] = 0x4000;
-        gPadBindings[pad].k[4] = 0x10000;
-        gPadBindings[pad].k[5] = 0x20000;
-        gPadBindings[pad].k[6] = 0x40000;
-        gPadBindings[pad].k[7] = 0x80000;
-        gPadBindings[pad].k[8] = 0x10;
-        gPadBindings[pad].k[9] = 1;
-        gPadBindings[pad].k[10] = 0x2000;
-        gPadBindings[pad].k[11] = 4;
-        gPadBindings[pad].k[12] = 2;
-        gPadBindings[pad].k[13] = 0x1000;
+        gInput.pads[pad].bindings[0] = 0x20000;
+        gInput.pads[pad].bindings[1] = 0x10000;
+        gInput.pads[pad].bindings[2] = 0x8000;
+        gInput.pads[pad].bindings[3] = 0x4000;
+        gInput.pads[pad].bindings[4] = 0x10000;
+        gInput.pads[pad].bindings[5] = 0x20000;
+        gInput.pads[pad].bindings[6] = 0x40000;
+        gInput.pads[pad].bindings[7] = 0x80000;
+        gInput.pads[pad].bindings[8] = 0x10;
+        gInput.pads[pad].bindings[9] = 1;
+        gInput.pads[pad].bindings[10] = 0x2000;
+        gInput.pads[pad].bindings[11] = 4;
+        gInput.pads[pad].bindings[12] = 2;
+        gInput.pads[pad].bindings[13] = 0x1000;
     }
     return 1;
 }
@@ -746,10 +728,9 @@ s32 Input_ResetLayout(s32 arg0) {
 s32 Input_HasRumble(u8 i) {
     u8 unused[16];
 
-    return gRumbleState[i].state == 2;
+    return gInput.pads[i].pak == 2;
 }
 
-#include "nusys.h"
 extern NUContRmbCtl nuContRmbCtl[4];
 void nuContRmbStart(s32, s32, s32);
 /* Old-style definition: callers use the unprototyped sysInputRumble hook. Small strengths
@@ -760,7 +741,7 @@ s32 Input_Rumble(ch, v)
 {
     u16 t;
 
-    if (gRumbleState[ch].state != 2) {
+    if (gInput.pads[ch].pak != 2) {
         return 0;
     }
     if (v < 0x40) {
@@ -779,7 +760,7 @@ s32 Input_Stub(void) {
 }
 
 s32 Input_IsPad1Connected(void) {
-    return gContPattern & 1;
+    return gInput.pattern & 1;
 }
 
 s32 Input_LoadBindings(u8 *buf, u8 id) {
@@ -794,7 +775,7 @@ s32 Input_LoadBindings(u8 *buf, u8 id) {
         return 0;
     }
     for (i = 0; i < 13; i++) {
-        gPadBindings[id].k[i] = 1 << buf[i];
+        gInput.pads[id].bindings[i] = 1 << buf[i];
     }
     return 1;
 }
@@ -809,7 +790,7 @@ s32 Input_SaveBindings(u8 *out, u8 ch) {
     for (j = 0; j < 13; j++) {
         n = 0;
         m = 1;
-        while (m != gPadBindings[ch].k[j]) {
+        while (m != gInput.pads[ch].bindings[j]) {
             m <<= 1;
             n++;
         }
@@ -834,7 +815,7 @@ s32 Input_RumbleResume(void) {
 
 s32 Rumble_Probe(u8 i) {
     if (nuContRmbCheck(i) == 0) {
-        gRumbleState[i].state = 2;
+        gInput.pads[i].pak = 2;
         nuContRmbModeSet(i, 2);
         return 1;
     }
@@ -842,24 +823,24 @@ s32 Rumble_Probe(u8 i) {
 }
 
     /* TODO (Bug potential):
-    Si nuContRmbCheck retorna un estado distinto de 0 y 11 (o si st == 11 pero st != 10 tras nuContPakOpen), s.mode queda sin inicializar en la primera iteración o retiene el valor de una iteración previa, asignando datos no inicializados o desactualizados a gRumbleState[i].state.
+    Si nuContRmbCheck retorna un estado distinto de 0 y 11 (o si st == 11 pero st != 10 tras nuContPakOpen), s.mode queda sin inicializar en la primera iteración o retiene el valor de una iteración previa, asignando datos no inicializados o desactualizados a gInput.pads[i].pak.
     */
 s32 Rumble_ProbeAll(void) {
-    PakSt_ s;
+    NUContPakFile s;
     s32 i;
 
     for (i = 0; i < 4; i++) {
-        s.st = nuContRmbCheck(i);
-        if (s.st == 0) {
-            s.mode = 2;
+        s.error = nuContRmbCheck(i);
+        if (s.error == 0) {
+            s.type = INPUT_PAK_RUMBLE;
             nuContRmbModeSet(i, 2);
-        } else if (s.st == 11) {
+        } else if (s.error == PFS_ERR_DEVICE) {
             nuContPakOpen(&s, i);
-            if (s.st == 10) {
-                s.mode = 1;
+            if (s.error == PFS_ERR_ID_FATAL) {
+                s.type = INPUT_PAK_CONTROLLER;
             }
         }
-        gRumbleState[i].state = s.mode;
+        gInput.pads[i].pak = s.type;
     }
     return 1;
 }

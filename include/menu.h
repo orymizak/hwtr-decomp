@@ -4,14 +4,26 @@
 #include "common.h"
 #include "math.h"
 
-/* Menu per-character glyph slot (0x0A). */
+/* Menu per-character glyph slot (0x0A): current position, eased towards the target each frame. */
+/* Screen position of a menu glyph. */
+typedef struct {
+    /* 0x00 */ s16 x;
+    /* 0x02 */ s16 y;
+} MenuPos; /* size = 0x04 */
+
 typedef struct {
     /* 0x00 */ u8 ch;
     /* 0x01 */ u8 pad01;
-    /* 0x02 */ s16 x;
-    /* 0x04 */ s16 y;
-    /* 0x06 */ u8 pad06[4];
+    /* 0x02 */ MenuPos pos;
+    /* 0x06 */ MenuPos target;
 } MenuChar; /* size = 0x0A */
+
+/* How a menu item enters and leaves the screen (MenuText.slide, MenuSprite.slide). */
+enum {
+    MENU_SLIDE_NONE  = 0,
+    MENU_SLIDE_LEFT  = 1, /* enters from / leaves to the left */
+    MENU_SLIDE_RIGHT = 2  /* enters from / leaves to the right */
+};
 
 /* Static text entry inside a MenuObj (0x2C). */
 typedef struct {
@@ -22,8 +34,8 @@ typedef struct {
     /* 0x20 */ s16 x;
     /* 0x22 */ s16 y;
     /* 0x24 */ s16 z;
-    /* 0x26 */ u8 align;
-    /* 0x27 */ u8 style;
+    /* 0x26 */ u8 slide;    /* MENU_SLIDE_* */
+    /* 0x27 */ u8 centered; /* 0: x is the left edge; else x is the centre */
     /* 0x28 */ u8 sheet;
     /* 0x29 */ u8 r;
     /* 0x2A */ u8 g;
@@ -36,11 +48,15 @@ typedef struct {
     /* 0x02 */ u8 nChars;
     /* 0x03 */ u8 pad03;
     /* 0x04 */ MenuChar *chars;
-    /* 0x08 */ u8 pad08[8];
+    /* 0x08 */ s16 x0;
+    /* 0x0A */ s16 x1;
+    /* 0x0C */ s16 y;
+    /* 0x0E */ u8 pad0E[2];
     /* 0x10 */ u8 r;
     /* 0x11 */ u8 g;
     /* 0x12 */ u8 b;
-    /* 0x13 */ u8 pad13[5];
+    /* 0x13 */ u8 slide; /* MENU_SLIDE_*; buttons are left-aligned at x0 when MENU_SLIDE_LEFT */
+    /* 0x14 */ u8 pad14[4];
 } MenuSprite; /* size = 0x18 */
 
 /* Editable input field entry inside a MenuObj (0x14). */
@@ -61,7 +77,13 @@ typedef struct {
 /* 3D model definition entry inside a MenuObj (0x10). */
 typedef struct {
     /* 0x00 */ char *name;
-    /* 0x04 */ u8 pad04[0xC];
+    /* 0x04 */ s16 x; /* menu coordinates (0..1000) */
+    /* 0x06 */ s16 y;
+    /* 0x08 */ s16 z;
+    /* 0x0A */ u8 slide; /* MENU_SLIDE_*: only MENU_SLIDE_RIGHT moves the model */
+    /* 0x0B */ u8 pad0B;
+    /* 0x0C */ u16 scale;
+    /* 0x0E */ u8 pad0E[2];
 } MenuModelDef; /* size = 0x10 */
 
 /* 3D model runtime state inside a MenuObj (0x34). */
@@ -71,7 +93,7 @@ typedef struct {
     /* 0x10 */ f32 targetY;
     /* 0x14 */ f32 targetZ;
     /* 0x18 */ Vec3f rot;
-    /* 0x24 */ u8 pad24[0xC];
+    /* 0x24 */ Vec3f targetRot;
     /* 0x30 */ s16 targetScale;
     /* 0x32 */ s16 scale;
 } MenuModelState; /* size = 0x34 */
@@ -123,6 +145,25 @@ typedef struct {
     /* 0x05 */ u8 pad05[3];
     /* 0x08 */ s32 glyphs[3];
 } ButtonGlyphMap; /* size = 0x14 */
+
+/* One line of a scrolling text (credits). */
+typedef struct {
+    /* 0x00 */ u8 dim; /* drawn grey instead of white */
+    /* 0x01 */ u8 pad01[3];
+    /* 0x04 */ char *str;
+} MenuScrollLine; /* size = 0x08 */
+
+/* Vertically scrolling text, centred between x0 and x1 and drawn between top and bottom. */
+typedef struct {
+    /* 0x00 */ MenuScrollLine *lines;
+    /* 0x04 */ s32 x0;
+    /* 0x08 */ s32 x1;
+    /* 0x0C */ s32 top;
+    /* 0x10 */ s32 bottom;
+    /* 0x14 */ s32 start; /* y of the first line when it restarts */
+    /* 0x18 */ f32 pos;   /* current y of the first line */
+    /* 0x1C */ s32 count;
+} MenuScroller; /* size = 0x20 */
 
 /* Menu screen indices into gMenuObjs[33]. */
 enum {

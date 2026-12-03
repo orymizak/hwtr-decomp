@@ -258,9 +258,9 @@ extern u8 gKeyboardText;
 extern u8 gControlsInputFlip;
 extern s8 gControlsRemapP2;
 extern s8 gControlsRemapP1;
-s32 Scroller_Reset(void *);
-extern u8 gCreditsScroller1;
-extern u8 gCreditsScroller2;
+void Scroller_Reset(MenuScroller *);
+extern MenuScroller gCreditsScroller1;
+extern MenuScroller gCreditsScroller2;
 extern s8 gCreditsPage;
 extern u8 gCreditsTicker;
 extern u8 sBgCreditsName;
@@ -604,9 +604,9 @@ void Menu_DrawText(MenuText *t, u8 mode, u8 c) {
         MenuChar *e = &t->chars[i];
 
         if (mode != 0) {
-            Menu_DrawChar(e->ch, t->sheet, e->x, e->y, mode, c, c, c);
+            Menu_DrawChar(e->ch, t->sheet, e->pos.x, e->pos.y, mode, c, c, c);
         } else {
-            Menu_DrawChar(e->ch, t->sheet, e->x, e->y, 0, r, g, b);
+            Menu_DrawChar(e->ch, t->sheet, e->pos.x, e->pos.y, 0, r, g, b);
         }
     }
 }
@@ -617,7 +617,7 @@ void Menu_DrawSprite(MenuSprite *t, u8 r, u8 g, u8 b) {
     for (i = 0; i < t->nChars; i++) {
         MenuChar *e = (MenuChar *)((u8 *)t->chars + i * sizeof(MenuChar));
 
-        Menu_DrawChar(e->ch, 1, e->x, e->y, 0, t->r, t->g, t->b);
+        Menu_DrawChar(e->ch, 1, e->pos.x, e->pos.y, 0, t->r, t->g, t->b);
     }
 }
 
@@ -630,9 +630,9 @@ void Menu_DrawButton(MenuSprite *t, u8 r, s32 g, s32 b, u8 mode, s32 unused, u8 
         MenuChar *e = &t->chars[i];
 
         if (mode != 0) {
-            Menu_DrawChar(e->ch, one, e->x, e->y, mode, c, c, c);
+            Menu_DrawChar(e->ch, one, e->pos.x, e->pos.y, mode, c, c, c);
         } else {
-            Menu_DrawChar(e->ch, one, e->x, e->y, 0, r, g, b);
+            Menu_DrawChar(e->ch, one, e->pos.x, e->pos.y, 0, r, g, b);
         }
     }
 }
@@ -1038,8 +1038,8 @@ void Menu_SetText(MenuObj *m, u8 idx, void *str, s32 x, s32 y, s32 z, s32 align,
     item->r = r;
     item->g = g;
     item->b = b;
-    item->align = align;
-    item->style = style;
+    item->slide = align;
+    item->centered = style;
     item->sheet = sheet;
 }
 
@@ -4846,7 +4846,7 @@ void Credits_Animate(void) {
     Menu_Animate(gMenuObjs[MENU_OBJ_CREDITS], 0x16U);
 }
 
-void Scroller_Draw(void *, u8);
+void Scroller_Draw(MenuScroller *, u8);
 void Credits_Draw(void) {
     u8 fast;
 

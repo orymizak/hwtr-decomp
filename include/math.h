@@ -3,6 +3,7 @@
 
 /* Geometric types shared by the game code. Layouts are fixed by the matching build. */
 
+typedef struct { f32 x, y; } Vec2f;             /* 0x08 */
 typedef struct { f32 x, y, z; } Vec3f;          /* 0x0C */
 typedef struct { s32 x, y, z; } Vec3i;          /* 0x0C */
 typedef struct { f32 x, y, z, w; } Vec4f;       /* 0x10 */

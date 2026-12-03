@@ -1,9 +1,8 @@
 #include "common.h"
 #include "include_asm.h"
-s32 Fsm_Update(void *);
+#include "fsm.h"
 
-s32 Fsm_Reset(s32 *);
-extern s32 gPauseFsm;
+extern Fsm gPauseFsm;
 extern u8 gPauseQuit;
 extern u8 gPauseRestart;
 extern u8 gPauseUnusedFlag;
@@ -32,6 +31,7 @@ void Pause_SetUnusedFlag(void) {
     gPauseUnusedFlag = 1;
 }
 
+/* Returns 0 while the pause menu runs, 1 to resume, 2 to restart and 3 to quit the race. */
 s32 Pause_Update(void) {
     if (Fsm_Update(&gPauseFsm) == 0) {
         return 0;

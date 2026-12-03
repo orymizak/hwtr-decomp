@@ -1,57 +1,59 @@
 #include "common.h"
 #include "input.h"
 #include "save.h"
+#include "menu.h"
+#include "fsm.h"
 #include "include_asm.h"
 s32 Jukebox_GetArtist(s32);
 s32 Jukebox_GetTitle(s32);
-void PauseUi_DrawText(s32, s32, s32, s32, s32, s32);
+void PauseUi_DrawText(u8 *text, u16 cx, u16 y, u8 r, u8 g, u8 b);
 void PauseUi_ResetTextBuffer(void);
-void PauseUi_Load(s32);
+void PauseUi_Load(MenuObj *);
 void PauseUi_FadeIn(void);
-void PauseUi_Unload(s32);
-/* Pause FSM state: the ids of its items. */
-typedef struct { s16 id; s16 x; } IdEntry;
-typedef struct { u8 pad[0xC]; IdEntry *ids; u8 pad2[3]; s8 n; } IdTable;
+void PauseUi_Unload(MenuObj *);
 extern s32 gPauseRepeatLeft;
 extern s32 gPauseRepeatRight;
 extern void (*audSfxPlay)(s32, s32, f32, f32);
 u8 Volume_StepUp(u8);
 extern u8 (*sysInputIsKeyHeld)(s32, s32);
 extern u32 gPauseButtons;
-extern IdTable *gPauseCurState;
 extern u8 (*sysInputIsPad1Connected)(void);
 s32 PauseUi_BeginFrame();
 s32 PauseUi_EndFrame();
-s32 PauseUi_DrawMenu(s32,s32);
-s32 Fsm_Trigger(void *,s32);
-extern u8 gPauseFsm;
+void PauseUi_DrawMenu(MenuObj *, u8);
+extern Fsm gPauseFsm;
 
 extern s8 gPausePlayer;
 s32 Pause_RequestQuit();
 s32 Pause_RequestRestart();
-s32 PauseUi_Animate(s32);
-extern s32 gPauseConfirmMenu;
-s32 PauseUi_Open(s32);
+void PauseUi_Animate(MenuObj *);
+void PauseUi_Open(MenuObj *);
 extern u8 gPauseStartReleasedP1;
 extern u8 gPauseStartReleasedP2;
-extern s32 gPauseMainMenu;
-extern s32 gPauseOptionsMenu;
-extern s32 gPauseAudioMenu;
+/* The pause screens, loaded and unloaded together. */
+enum {
+    PAUSE_MENU_MAIN    = 0,
+    PAUSE_MENU_OPTIONS = 1,
+    PAUSE_MENU_AUDIO   = 2,
+    PAUSE_MENU_JUKEBOX = 3,
+    PAUSE_MENU_CONFIRM = 4,
+    PAUSE_MENU_COUNT   = 5
+};
+extern MenuObj *gPauseMenus[PAUSE_MENU_COUNT];
 void *Save_GetActiveProfile();
 extern s32 (*sysAudioSetSfxVolume)(s32);
 u8 Volume_StepDown(u8);
 extern s32 (*sysAudioSetVoiceVolume)(s32);
 extern s32 (*sysAudioSetMusicVolume)(s32);
-extern s32 gPauseJukeboxMenu;
 extern s32 (*audMusicPlayTrack)(s32);
 extern s32 (*audMusicGetTrack)();
 extern s32 (*audMusicStop)();
 
 s32 Pause_StateHasEvent(s16 id) {
-    IdEntry *p = gPauseCurState->ids;
+    FsmTrans *p = gPauseFsm.cur->trans;
     u8 i;
 
-    for (i = 0; i < gPauseCurState->n; i++, p++) {
+    for (i = 0; i < gPauseFsm.cur->nTrans; i++, p++) {
         if (p->id == id) {
             return 1;
         }
@@ -98,10 +100,10 @@ static inline u8 Pause_HeldKey(s32 pad, s32 btn) {
 }
 
 static inline u8 Pause_HasEventInline(s16 id) {
-    IdEntry *p = gPauseCurState->ids;
+    FsmTrans *p = gPauseFsm.cur->trans;
     u8 i;
 
-    for (i = 0; i < gPauseCurState->n; i++, p++) {
+    for (i = 0; i < gPauseFsm.cur->nTrans; i++, p++) {
         if (p->id == id) {
             return 1;
         }
@@ -113,7 +115,7 @@ void Pause_Input(void) {
     u8 v;
     u8 *p;
 
-    if (*(u8 *)&gPausePlayer == 1) {
+    if ((u8)gPausePlayer == 1) {
         sysInputUpdate(0);
         if (PAUSE_EDGE0(0, KEY_UP, _l0) && Pause_HasEventInline(4)) {
             audSfxPlay(0x20, 1, 1.0f, 1.0f);
@@ -231,22 +233,22 @@ void Pause_Advance(void) {
 
 void Confirm_DrawYes(void) {
     PauseUi_BeginFrame();
-    PauseUi_DrawMenu(gPauseConfirmMenu, 1);
+    PauseUi_DrawMenu(gPauseMenus[PAUSE_MENU_CONFIRM], 1);
     PauseUi_EndFrame();
 }
 
 void Confirm_DrawNo(void) {
     PauseUi_BeginFrame();
-    PauseUi_DrawMenu(gPauseConfirmMenu, 0);
+    PauseUi_DrawMenu(gPauseMenus[PAUSE_MENU_CONFIRM], 0);
     PauseUi_EndFrame();
 }
 
 void Confirm_Animate(void) {
-    PauseUi_Animate(gPauseConfirmMenu);
+    PauseUi_Animate(gPauseMenus[PAUSE_MENU_CONFIRM]);
 }
 
 void Confirm_Open(void) {
-    PauseUi_Open(gPauseConfirmMenu);
+    PauseUi_Open(gPauseMenus[PAUSE_MENU_CONFIRM]);
 }
 
     /* TODO (Clean version): [evaluated 2026-11-18: the five menus are separate symbols used by
@@ -260,8 +262,8 @@ void Pause_Load(void) {
     u8 i;
 
     PauseUi_ResetTextBuffer();
-    for (i = 0; i < 5; i++) {
-        PauseUi_Load((&gPauseMainMenu)[i]);
+    for (i = 0; i < PAUSE_MENU_COUNT; i++) {
+        PauseUi_Load(gPauseMenus[i]);
     }
     PauseUi_FadeIn();
 }
@@ -273,8 +275,8 @@ void Pause_LoadNop(void) {
 void Pause_Unload(void) {
     u8 i;
 
-    for (i = 0; i < 5; i++) {
-        PauseUi_Unload((&gPauseMainMenu)[i]);
+    for (i = 0; i < PAUSE_MENU_COUNT; i++) {
+        PauseUi_Unload(gPauseMenus[i]);
     }
 }
 
@@ -289,11 +291,11 @@ void Pause_ClearRequests(void) {
 }
 
 void PauseMain_Open(void) {
-    PauseUi_Open(gPauseMainMenu);
+    PauseUi_Open(gPauseMenus[PAUSE_MENU_MAIN]);
 }
 
 void PauseMain_Animate(void) {
-    PauseUi_Animate(gPauseMainMenu);
+    PauseUi_Animate(gPauseMenus[PAUSE_MENU_MAIN]);
 }
 
 void PauseMain_OnContinue(void) {
@@ -307,54 +309,54 @@ void PauseMain_OnContinue(void) {
 
 void PauseMain_DrawContinue(void) {
     PauseUi_BeginFrame();
-    PauseUi_DrawMenu(gPauseMainMenu, 0);
+    PauseUi_DrawMenu(gPauseMenus[PAUSE_MENU_MAIN], 0);
     PauseUi_EndFrame();
 }
 
 void PauseMain_DrawRestart(void) {
     PauseUi_BeginFrame();
-    PauseUi_DrawMenu(gPauseMainMenu, 1);
+    PauseUi_DrawMenu(gPauseMenus[PAUSE_MENU_MAIN], 1);
     PauseUi_EndFrame();
 }
 
 void PauseMain_DrawOptions(void) {
     PauseUi_BeginFrame();
-    PauseUi_DrawMenu(gPauseMainMenu, 2);
+    PauseUi_DrawMenu(gPauseMenus[PAUSE_MENU_MAIN], 2);
     PauseUi_EndFrame();
 }
 
 void PauseMain_DrawQuit(void) {
     PauseUi_BeginFrame();
-    PauseUi_DrawMenu(gPauseMainMenu, 3);
+    PauseUi_DrawMenu(gPauseMenus[PAUSE_MENU_MAIN], 3);
     PauseUi_EndFrame();
 }
 
 void PauseOptions_Open(void) {
-    PauseUi_Open(gPauseOptionsMenu);
+    PauseUi_Open(gPauseMenus[PAUSE_MENU_OPTIONS]);
 }
 
 void PauseOptions_Animate(void) {
-    PauseUi_Animate(gPauseOptionsMenu);
+    PauseUi_Animate(gPauseMenus[PAUSE_MENU_OPTIONS]);
 }
 
 void PauseOptions_DrawAudio(void) {
     PauseUi_BeginFrame();
-    PauseUi_DrawMenu(gPauseOptionsMenu, 0);
+    PauseUi_DrawMenu(gPauseMenus[PAUSE_MENU_OPTIONS], 0);
     PauseUi_EndFrame();
 }
 
 void PauseOptions_DrawJukebox(void) {
     PauseUi_BeginFrame();
-    PauseUi_DrawMenu(gPauseOptionsMenu, 1);
+    PauseUi_DrawMenu(gPauseMenus[PAUSE_MENU_OPTIONS], 1);
     PauseUi_EndFrame();
 }
 
 void PauseAudio_Open(void) {
-    PauseUi_Open(gPauseAudioMenu);
+    PauseUi_Open(gPauseMenus[PAUSE_MENU_AUDIO]);
 }
 
 void PauseAudio_Animate(void) {
-    PauseUi_Animate(gPauseAudioMenu);
+    PauseUi_Animate(gPauseMenus[PAUSE_MENU_AUDIO]);
 }
 
 /* Same edge detection as Pause_ReadLeftRight; repeats buttons 0x10/0x11 as menu inputs 0xB/0xA. */
@@ -418,7 +420,7 @@ void PauseAudio_DrawSfx(void) {
         PauseAudio_FormatVolume(buf[1], voice);
         PauseAudio_FormatVolume(buf[2], music);
         PauseUi_BeginFrame();
-        PauseUi_DrawMenu(gPauseAudioMenu, 0);
+        PauseUi_DrawMenu(gPauseMenus[PAUSE_MENU_AUDIO], 0);
         p = buf[1];
         PauseUi_DrawText((s32)buf[0], 200, 105, 255, 0, 0);
         PauseUi_DrawText((s32)p, 200, 130, 255, 255, 255);
@@ -436,7 +438,7 @@ void PauseAudio_DrawSfx(void) {
         PauseAudio_FormatVolume(buf[1], voice);
         PauseAudio_FormatVolume(buf[2], music);
         PauseUi_BeginFrame();
-        PauseUi_DrawMenu(gPauseAudioMenu, 0);
+        PauseUi_DrawMenu(gPauseMenus[PAUSE_MENU_AUDIO], 0);
         p = buf[1];
         PauseUi_DrawText((s32)buf[0], 200, 105, 255, 0, 0);
         PauseUi_DrawText((s32)p, 200, 130, 255, 255, 255);
@@ -466,7 +468,7 @@ void PauseAudio_DrawVoice(void) {
         PauseAudio_FormatVolume(buf[1], voice);
         PauseAudio_FormatVolume(buf[2], music);
         PauseUi_BeginFrame();
-        PauseUi_DrawMenu(gPauseAudioMenu, 1);
+        PauseUi_DrawMenu(gPauseMenus[PAUSE_MENU_AUDIO], 1);
         p = buf[1];
         PauseUi_DrawText((s32)buf[0], 200, 105, 255, 255, 255);
         PauseUi_DrawText((s32)p, 200, 130, 255, 0, 0);
@@ -484,7 +486,7 @@ void PauseAudio_DrawVoice(void) {
         PauseAudio_FormatVolume(buf[1], voice);
         PauseAudio_FormatVolume(buf[2], music);
         PauseUi_BeginFrame();
-        PauseUi_DrawMenu(gPauseAudioMenu, 1);
+        PauseUi_DrawMenu(gPauseMenus[PAUSE_MENU_AUDIO], 1);
         p = buf[1];
         PauseUi_DrawText((s32)buf[0], 200, 105, 255, 255, 255);
         PauseUi_DrawText((s32)p, 200, 130, 255, 0, 0);
@@ -514,7 +516,7 @@ void PauseAudio_DrawMusic(void) {
         PauseAudio_FormatVolume(buf[1], voice);
         PauseAudio_FormatVolume(buf[2], music);
         PauseUi_BeginFrame();
-        PauseUi_DrawMenu(gPauseAudioMenu, 2);
+        PauseUi_DrawMenu(gPauseMenus[PAUSE_MENU_AUDIO], 2);
         p = buf[1];
         PauseUi_DrawText((s32)buf[0], 200, 105, 255, 255, 255);
         PauseUi_DrawText((s32)p, 200, 130, 255, 255, 255);
@@ -532,7 +534,7 @@ void PauseAudio_DrawMusic(void) {
         PauseAudio_FormatVolume(buf[1], voice);
         PauseAudio_FormatVolume(buf[2], music);
         PauseUi_BeginFrame();
-        PauseUi_DrawMenu(gPauseAudioMenu, 2);
+        PauseUi_DrawMenu(gPauseMenus[PAUSE_MENU_AUDIO], 2);
         p = buf[1];
         PauseUi_DrawText((s32)buf[0], 200, 105, 255, 255, 255);
         PauseUi_DrawText((s32)p, 200, 130, 255, 255, 255);
@@ -683,12 +685,12 @@ void PauseAudio_MusicDown(void) {
 }
 
 void Jukebox_Open(void) {
-    PauseUi_Open(gPauseJukeboxMenu);
+    PauseUi_Open(gPauseMenus[PAUSE_MENU_JUKEBOX]);
     audMusicPlayTrack(audMusicGetTrack());
 }
 
 void Jukebox_Animate(void) {
-    PauseUi_Animate(gPauseJukeboxMenu);
+    PauseUi_Animate(gPauseMenus[PAUSE_MENU_JUKEBOX]);
 }
 
     /* TODO (Clean version): [evaluated 2026-11-18: not applicable as written: the original calls
@@ -705,7 +707,7 @@ void Jukebox_DrawPrev(void) {
     s32 (**fp)() = &audMusicGetTrack;
 
     PauseUi_BeginFrame();
-    PauseUi_DrawMenu(gPauseJukeboxMenu, 0);
+    PauseUi_DrawMenu(gPauseMenus[PAUSE_MENU_JUKEBOX], 0);
     PauseUi_DrawText(Jukebox_GetArtist((*fp)()), 160, 155, 255, 255, 255);
     PauseUi_DrawText(Jukebox_GetTitle((*fp)()), 160, 175, 255, 255, 255);
     PauseUi_EndFrame();
@@ -716,7 +718,7 @@ void Jukebox_DrawNext(void) {
     s32 (**fp)() = &audMusicGetTrack;
 
     PauseUi_BeginFrame();
-    PauseUi_DrawMenu(gPauseJukeboxMenu, 1);
+    PauseUi_DrawMenu(gPauseMenus[PAUSE_MENU_JUKEBOX], 1);
     PauseUi_DrawText(Jukebox_GetArtist((*fp)()), 160, 155, 255, 255, 255);
     PauseUi_DrawText(Jukebox_GetTitle((*fp)()), 160, 175, 255, 255, 255);
     PauseUi_EndFrame();

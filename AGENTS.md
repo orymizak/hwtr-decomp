@@ -217,12 +217,17 @@ Each task proposes the final file name in the table below; R1 applies all rename
       `SAVE_FILE_*` layout in `include/save.h`; password code on `Profile` and `PasswordCheat`;
       `unit_277E0` adopts `CarInfoText`; 2 `TODO(match-debt)` added in `unit_50510` (word copies of
       `Profile`, `SaveSlot_Add` byte offset).
-- [ ] **L12b** Menus, pause, input and save, types: `unit_50510` menu layout/animation (from
-      `MenuText_Layout` on: `E0A5_`/`P16b_`/`T2C5_`/raw `u8 *` offsets → `MenuText`/`MenuSprite`/
-      `MenuChar`/`MenuObj` from `include/menu.h`), local structs in `unit_6AE90` (`TCB_`,
-      `TextAnim`, `E18c_`), `unit_6C240` (`IdEntry`/`IdTable`), `unit_6ADC0`, `unit_0B140`
-      (`SlotC_`/`InputCtl_`/`Bind6C_`/`Row6B_`/`EntAA_`/`Cloud_`), `unit_27A40` (`Ln74_`/`Scr74_`);
-      review the `TODO(match-debt)` items in these files.
+- [x] **L12b** (2026-12-02) Menus, pause, input and save, types: `unit_50510` layout/animation on
+      `MenuText`/`MenuSprite`/`MenuChar` (`MenuPos pos`/`target`)/`MenuModelDef`/`MenuModelState`
+      (`MENU_SLIDE_*`), pause UI on `MenuObj`/`MenuSprite` (`PAUSE_PLACE_*`), `gPauseMenus[5]`
+      (`PAUSE_MENU_*`), `include/fsm.h` (`gPauseFsm` sized, `gPauseCurState` → `gPauseFsm.cur`),
+      `InputState gInput` in `include/input.h` (collapsing `gInputLayoutCount`, `gContPattern`,
+      `gRumbleState`, `gPadBindings`, `gPadControls`; propagated to `file_table.c`), `Cloud`, `Vec2f`,
+      `MenuScroller`. 8 match-debt reviewed (`if (buf)` ×3 and `&m->sprites[i]` kept; 6 tricks in
+      `unit_6AE90` documented). Proposed names: `unit_50510` → `save_menu.c`, `unit_6AE90` →
+      `pause_ui.c`, `unit_6C240` → `pause_menu.c`, `unit_6ADC0` → `pause.c`, `unit_0B140` → `input.c`,
+      `unit_27A40` → `menu_text.c`. Left for L13: `game_config.c` adopting `include/fsm.h`
+      (`gMenuFsm`). Left for F1: `unit_53B30` prototypes of the `Menu_*`/`Scroller_*` functions.
 - [ ] **L13** System files: `anim_track.c`, `debug_text.c`, `file_table.c`, `font.c`,
       `game_config.c`, `game_init.c`, `heap.c`, `lz.c`, `memory.c`, `sys_table.c`.
 - [ ] **R1** Apply the module renames (`hotwheelsturbo.yaml`, `Makefile`, `objdiff.json`,

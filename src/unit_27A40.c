@@ -1,5 +1,6 @@
 #include "common.h"
 #include "ultra64.h"
+#include "menu.h"
 #include "include_asm.h"
 /* Kerning pair: following character and its adjustment. */
 typedef struct { u8 ch; s8 k; } KernPair;
@@ -7,8 +8,6 @@ typedef struct { u8 ch; s8 k; } KernPair;
 typedef struct { KernPair *list; u8 n; u8 ch; u8 has; u8 pad; } KernChar;
 /* Kerning table of a font: entries sorted by ch (n is the last index). */
 typedef struct { KernChar *tbl; u16 n; u8 pad[2]; } KernFont;
-typedef struct { u8 flag; u8 p1[3]; char *str; } Ln74_;
-typedef struct { Ln74_ *lines; s32 a4; s32 a8; s32 top; s32 bottom; s32 start; f32 pos; s32 count; } Scr74_;
 void Scroller_DrawLine(u8 *, s32, s32, s32, u8);
 f32 Menu_DeltaSeconds(u8);
 extern u8 gLangFileBuf[];
@@ -206,11 +205,12 @@ void Scroller_DrawLine(u8 *str, s32 x0, s32 x1, s32 y, u8 bright) {
     Menu_DrawChar(*p, 1, x, y, bright, r, g, b);
 }
 
-void Scroller_Reset(Scr74_ *s) {
+void Scroller_Reset(MenuScroller *s) {
     s->pos = s->start;
 }
 
-void Scroller_Draw(Scr74_ *s, u8 fast) {
+/* Draws the visible lines and scrolls up (4x faster when fast); restarts once all lines are above the top. */
+void Scroller_Draw(MenuScroller *s, u8 fast) {
     s32 i;
     s32 y;
     s32 drawn;
@@ -220,7 +220,7 @@ void Scroller_Draw(Scr74_ *s, u8 fast) {
     for (i = 0; i < s->count; i++) {
         y = (s32)s->pos + i * 20;
         if (s->top < y && y < s->bottom) {
-            Scroller_DrawLine(s->lines[i].str, s->a4, s->a8, y, s->lines[i].flag == 0);
+            Scroller_DrawLine(s->lines[i].str, s->x0, s->x1, y, s->lines[i].dim == 0);
             drawn++;
         }
     }

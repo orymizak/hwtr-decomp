@@ -6,8 +6,8 @@ extern void (*sysSfxPlay)(s32, s32, f32, f32);
 u8 Menu_HandlePad2(u16 mask);
 extern void (*sysInputUpdate)(s32);
 extern u8 gMenuKeyDown[4][14]; /* per pad, KEY_UP..KEY_A_OR_START: key was down at the last check */
-s32 Fsm_Trigger(void *,s32);
-extern u8 gMenuFsm;
+#include "fsm.h"
+extern Fsm gMenuFsm;
 
 extern s32 (*sysInputIsKeyHeld)(s32);
 extern s32 gCheatBufferP1;

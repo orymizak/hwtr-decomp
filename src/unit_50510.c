@@ -3,12 +3,11 @@
 #include "pak.h"
 #include "save.h"
 #include "profile.h"
+#include "menu.h"
 /* TODO(match-debt): profiles are copied as plain words; a Profile struct copy (u8/char members) is scheduled differently by GCC 2.7.2. */
 typedef struct { s32 w[sizeof(Profile) / 4]; } ProfileWords;
 #include "include_asm.h"
 s32 strcmp(const char *, const char *);
-typedef struct { u8 d[0x2C]; } E2C5_;
-typedef struct { u8 n; u8 pad[3]; E2C5_ *arr; } T2C5_;
 extern s8 gUnlockBitMap[];
 extern u8 gPakUsable[];
 void MenuFont_LoadAll(void);
@@ -19,16 +18,9 @@ extern u8 gNameListCount;
 extern void *gNameList[];
 extern u8 sNameListEmpty;
 void NameList_Clear(void);
-typedef struct { u8 a; u8 pad; u16 x; u16 y; u16 x2; u16 y2; } E0A2_;
-typedef struct { u8 pad[2]; u8 n; u8 pad2; E0A2_ *arr; u8 pad3[0xB]; u8 mode; } T0A2_;
-typedef struct { s16 x; s16 y; } P16b_;
-typedef struct { u8 a; u8 pad; u16 x; u16 y; u16 x2; u16 y2; } E0A5_;
-typedef struct { s32 pad0; s16 a; s16 b; s16 c; u8 kind; u8 padB; u16 d; u16 padE; } Src10_;
-typedef struct { f32 p[3]; f32 q[3]; f32 v[3]; f32 w[3]; u16 e; u16 f; } Dst34_;
-extern u8 *gMenuObjs[];
-typedef struct { u8 a; u8 pad; s16 x; s16 y; s16 x2; s16 y2; } E0A7_;
-u8 Pos_IsNear(P16b_, P16b_);
-f32 MenuPos_ToWorldY(s32 ms);
+extern MenuObj *gMenuObjs[];
+u8 Pos_IsNear(MenuPos, MenuPos);
+f32 MenuPos_ToWorldY(s32 y);
 void *Memory_Alloc(s32);
 void Memory_Free(void *);
 extern u8 gPakSaveLoaded[];
@@ -36,30 +28,30 @@ extern u8 gPakHasSave[];
 extern s32 gSaveIds[];
 extern s32 (*sysPakOpen[])(s32);
 extern s32 (*sysTimeGetMillis)(void);
-void MenuText_Animate(u8 *, f32);
-void MenuSprite_Animate(u8 *, f32);
-void MenuButton_Animate(u8 *, f32);
-void MenuModel_Animate(void *, f32);
-s32 MenuModels_StartEnter(s32 arg0);
-void MenuText_Layout(u8 *t);
+void MenuText_Animate(MenuText *, f32);
+void MenuSprite_Animate(MenuSprite *, f32);
+void MenuButton_Animate(MenuSprite *, f32);
+void MenuModel_Animate(MenuModelState *, f32);
+void MenuModels_StartEnter(MenuObj *);
+void MenuText_Layout(MenuText *t);
 s32 MenuFont_Kerning(s32, u8, u8);
 s32 MenuFont_CharWidth(s32, u8);
-void MenuText_ResetPos(u8 *t);
+void MenuText_ResetPos(MenuText *t);
 extern u32 gPakStatus[];
 extern u32 (*sysPakGetState)(u32);
 s8 NameList_Add(char *s);
 extern Profile gSaveSlots[][4];
-extern void (*sysWorldLoad)(u8, s32);
-void Menu_LoadModel(s32 x);
+extern void (*sysWorldLoad)(u8, char *);
+void Menu_LoadModel(char *name);
 extern s32 gSaveSlotCount[];
 extern GameSave gSaves[4];
 
 extern s32 (*sysRandRange)(s32);
 s32 Password_Encode();
 extern s32 (*sysWorldFree)(s32);
-void Menu_PrepareEnter();
-void Menu_PrepareLeave();
-s32 MenuModels_StartLeave(s32);
+void Menu_PrepareEnter(MenuObj *);
+void Menu_PrepareLeave(MenuObj *);
+void MenuModels_StartLeave(MenuObj *);
 s32 MenuFont_FreeAll();
 
 s32 Save_Probe(void) {
@@ -663,31 +655,33 @@ void NameList_Clear(void) {
 }
 
 
-void Menu_LoadModel(s32 x) {
-    s8 r = NameList_Add(x);
+/* Loads a menu model into a free world slot (once per name). */
+void Menu_LoadModel(char *name) {
+    s8 r = NameList_Add(name);
 
     if (r >= 0) {
-        sysWorldLoad(r, x);
+        sysWorldLoad(r, name);
     }
 }
 
-f32 MenuPos_ToWorldX(s32 arg0) {
-    return (((f32) arg0 / 1000.0f) * 1000.0f) + -500.0f;
+/* Menu coordinates (0..1000) to world coordinates. */
+f32 MenuPos_ToWorldX(s32 x) {
+    return (((f32) x / 1000.0f) * 1000.0f) + -500.0f;
 }
 
-f32 MenuPos_ToWorldY(s32 ms) {
+f32 MenuPos_ToWorldY(s32 y) {
     f32 t;
-    t = ms / 1000.0f;
+    t = y / 1000.0f;
     t = -t * 750.0f;
     return t + 375.0f;
 }
 
 
-f32 MenuPos_ToWorldZ(s32 arg0) {
-    return (((f32) (arg0 + 0x1F4) / 1000.0f) * 1000.0f) + -500.0f;
+f32 MenuPos_ToWorldZ(s32 z) {
+    return (((f32) (z + 500) / 1000.0f) * 1000.0f) + -500.0f;
 }
 
-void MenuText_Layout(u8 *t) {
+void MenuText_Layout(MenuText *t) {
     s32 i;
     s32 w;
     s16 x;
@@ -695,44 +689,45 @@ void MenuText_Layout(u8 *t) {
     s32 v;
 
     w = 0;
-    if (t[0x18] != 0) {
-        for (i = 0; i < t[0x18] - 1; i++) {
-            if (t[0x28] == 2) {
+    if (t->nChars != 0) {
+        for (i = 0; i < t->nChars - 1; i++) {
+            if (t->sheet == 2) {
                 w += 0x23;
             } else {
-                w += MenuFont_Kerning(t[0x28], (*(E0A5_ **)(t + 0x1C))[i].a, (*(E0A5_ **)(t + 0x1C))[i + 1].a);
+                w += MenuFont_Kerning(t->sheet, t->chars[i].ch, t->chars[i + 1].ch);
             }
         }
-        if (t[0x28] == 2) {
+        if (t->sheet == 2) {
             w += 0x23;
         } else {
-            w += MenuFont_CharWidth(t[0x28], (*(E0A5_ **)(t + 0x1C))[i].a);
+            w += MenuFont_CharWidth(t->sheet, t->chars[i].ch);
         }
         w /= 2;
-        if (t[0x27] == 0) {
-            v = *(s16 *)(t + 0x20);
+        if (t->centered == 0) {
+            v = t->x;
         } else {
-            v = *(s16 *)(t + 0x20) - w;
+            v = t->x - w;
         }
-        y = *(s16 *)(t + 0x22);
+        y = t->y;
         x = v;
-        (*(E0A5_ **)(t + 0x1C))[0].x2 = x;
-        (*(E0A5_ **)(t + 0x1C))[0].y2 = y;
-        *(P16b_ *)&(*(E0A5_ **)(t + 0x1C))[0].x = *(P16b_ *)&(*(E0A5_ **)(t + 0x1C))[0].x2;
-        for (i = 1; i < t[0x18]; i++) {
-            if (t[0x28] == 2) {
+        t->chars[0].target.x = x;
+        t->chars[0].target.y = y;
+        t->chars[0].pos = t->chars[0].target;
+        for (i = 1; i < t->nChars; i++) {
+            if (t->sheet == 2) {
                 x += 0x23;
             } else {
-                x += MenuFont_Kerning(t[0x28], (*(E0A5_ **)(t + 0x1C))[i - 1].a, (*(E0A5_ **)(t + 0x1C))[i].a);
+                x += MenuFont_Kerning(t->sheet, t->chars[i - 1].ch, t->chars[i].ch);
             }
-            (*(E0A5_ **)(t + 0x1C))[i].x2 = x;
-            (*(E0A5_ **)(t + 0x1C))[i].y2 = y;
-            *(P16b_ *)&(*(E0A5_ **)(t + 0x1C))[i].x = *(P16b_ *)&(*(E0A5_ **)(t + 0x1C))[i].x2;
+            t->chars[i].target.x = x;
+            t->chars[i].target.y = y;
+            t->chars[i].pos = t->chars[i].target;
         }
     }
 }
 
-void MenuSprite_Layout(u8 *t) {
+/* Lays out a sprite label centred between x0 and x1. */
+void MenuSprite_Layout(MenuSprite *t) {
     u8 i;
     s32 w;
     s32 x;
@@ -740,54 +735,54 @@ void MenuSprite_Layout(u8 *t) {
 
     i = 0;
     w = 0;
-    x = (*(s16 *)(t + 8) + *(s16 *)(t + 0xA)) / 2;
-    y = *(s16 *)(t + 0xC);
-    for (; i < t[2] - 1; i++) {
-        w += MenuFont_Kerning(0, (*(E0A5_ **)(t + 4))[i].a, (*(E0A5_ **)(t + 4))[i + 1].a);
+    x = (t->x0 + t->x1) / 2;
+    y = t->y;
+    for (; i < t->nChars - 1; i++) {
+        w += MenuFont_Kerning(0, t->chars[i].ch, t->chars[i + 1].ch);
     }
-    w += MenuFont_CharWidth(0, (*(E0A5_ **)(t + 4))[i].a);
+    w += MenuFont_CharWidth(0, t->chars[i].ch);
     w /= 2;
     x -= w;
-    (*(E0A5_ **)(t + 4))[0].x2 = x;
-    (*(E0A5_ **)(t + 4))[0].y2 = y;
-    *(P16b_ *)&(*(E0A5_ **)(t + 4))[0].x = *(P16b_ *)&(*(E0A5_ **)(t + 4))[0].x2;
-    for (i = 1; i < t[2]; i++) {
-        x += MenuFont_Kerning(0, (*(E0A5_ **)(t + 4))[i - 1].a, (*(E0A5_ **)(t + 4))[i].a);
-        (*(E0A5_ **)(t + 4))[i].x2 = x;
-        (*(E0A5_ **)(t + 4))[i].y2 = y;
-        *(P16b_ *)&(*(E0A5_ **)(t + 4))[i].x = *(P16b_ *)&(*(E0A5_ **)(t + 4))[i].x2;
+    t->chars[0].target.x = x;
+    t->chars[0].target.y = y;
+    t->chars[0].pos = t->chars[0].target;
+    for (i = 1; i < t->nChars; i++) {
+        x += MenuFont_Kerning(0, t->chars[i - 1].ch, t->chars[i].ch);
+        t->chars[i].target.x = x;
+        t->chars[i].target.y = y;
+        t->chars[i].pos = t->chars[i].target;
     }
 }
 
-/* Lays out a button label: centred between x0 and x1, or left-aligned at x0 when t[0x13] is 1. */
-void MenuButton_Layout(u8 *t) {
+/* Lays out a button label: centred between x0 and x1, or left-aligned at x0 when it slides from the left. */
+void MenuButton_Layout(MenuSprite *t) {
     s32 i;
     s32 w;
     s32 x;
     s32 y;
     s32 mid;
 
-    mid = (*(s16 *)(t + 8) + *(s16 *)(t + 0xA)) / 2;
-    y = *(s16 *)(t + 0xC);
-    if (t[0x13] != 1) {
+    mid = (t->x0 + t->x1) / 2;
+    y = t->y;
+    if (t->slide != MENU_SLIDE_LEFT) {
         w = 0;
-        for (i = 0; i < t[2] - 1; i++) {
-            w += MenuFont_Kerning(0, (*(E0A5_ **)(t + 4))[i].a, (*(E0A5_ **)(t + 4))[i + 1].a);
+        for (i = 0; i < t->nChars - 1; i++) {
+            w += MenuFont_Kerning(0, t->chars[i].ch, t->chars[i + 1].ch);
         }
-        w += MenuFont_CharWidth(0, (*(E0A5_ **)(t + 4))[i].a);
+        w += MenuFont_CharWidth(0, t->chars[i].ch);
         w /= 2;
         x = mid - w;
     } else {
-        x = *(s16 *)(t + 8);
+        x = t->x0;
     }
-    (*(E0A5_ **)(t + 4))[0].x2 = x;
-    (*(E0A5_ **)(t + 4))[0].y2 = y;
-    *(P16b_ *)&(*(E0A5_ **)(t + 4))[0].x = *(P16b_ *)&(*(E0A5_ **)(t + 4))[0].x2;
-    for (i = 1; i < t[2]; i++) {
-        x += MenuFont_Kerning(0, (*(E0A5_ **)(t + 4))[i - 1].a, (*(E0A5_ **)(t + 4))[i].a);
-        (*(E0A5_ **)(t + 4))[i].x2 = x;
-        (*(E0A5_ **)(t + 4))[i].y2 = y;
-        *(P16b_ *)&(*(E0A5_ **)(t + 4))[i].x = *(P16b_ *)&(*(E0A5_ **)(t + 4))[i].x2;
+    t->chars[0].target.x = x;
+    t->chars[0].target.y = y;
+    t->chars[0].pos = t->chars[0].target;
+    for (i = 1; i < t->nChars; i++) {
+        x += MenuFont_Kerning(0, t->chars[i - 1].ch, t->chars[i].ch);
+        t->chars[i].target.x = x;
+        t->chars[i].target.y = y;
+        t->chars[i].pos = t->chars[i].target;
     }
 }
 
@@ -796,173 +791,167 @@ void Menu_LayoutAll(void) {
     u32 i;
 
     for (k = 0; k < 33; k++) {
-        for (i = 0; i < gMenuObjs[k][0]; i++) {
-            MenuText_Layout(*(u8 **)(gMenuObjs[k] + 4) + i * 0x2C);
+        for (i = 0; i < gMenuObjs[k]->nText; i++) {
+            MenuText_Layout(&gMenuObjs[k]->text[i]);
         }
-        for (i = 0; i < gMenuObjs[k][8]; i++) {
-            MenuSprite_Layout(*(u8 **)(gMenuObjs[k] + 0xC) + i * 0x18);
+        for (i = 0; i < gMenuObjs[k]->nSprites; i++) {
+            MenuSprite_Layout(&gMenuObjs[k]->sprites[i]);
         }
-        for (i = 0; i < gMenuObjs[k][0x10]; i++) {
-            MenuButton_Layout(*(u8 **)(gMenuObjs[k] + 0x14) + i * 0x18);
-        }
-    }
-}
-
-void MenuText_ResetPos(u8 *t) {
-    u32 i;
-
-    if (t[0x26] == 2) {
-        for (i = 0; i < t[0x18]; i++) {
-            (*(E0A5_ **)(t + 0x1C))[i].x = (*(E0A5_ **)(t + 0x1C))[i].x2 + 640;
-            (*(E0A5_ **)(t + 0x1C))[i].y = (*(E0A5_ **)(t + 0x1C))[i].y2;
-        }
-    } else if (t[0x26] == 1) {
-        for (i = 0; i < t[0x18]; i++) {
-            (*(E0A5_ **)(t + 0x1C))[i].x = (*(E0A5_ **)(t + 0x1C))[i].x2 - 640;
-            (*(E0A5_ **)(t + 0x1C))[i].y = (*(E0A5_ **)(t + 0x1C))[i].y2;
-        }
-    } else if (t[0x26] == 0) {
-        for (i = 0; i < t[0x18]; i++) {
-            *(P16b_ *)&(*(E0A5_ **)(t + 0x1C))[i].x = *(P16b_ *)&(*(E0A5_ **)(t + 0x1C))[i].x2;
+        for (i = 0; i < gMenuObjs[k]->nButtons; i++) {
+            MenuButton_Layout(&gMenuObjs[k]->buttons[i]);
         }
     }
 }
 
-
-void MenuText_SetLeaveTarget(u8 *t) {
+/* Puts the glyphs off screen on their slide side (or on their targets) before the text enters. */
+void MenuText_ResetPos(MenuText *t) {
     u32 i;
 
-    if (t[0x26] == 0) {
-        for (i = 0; i < t[0x18]; i++) {
-            (*(E0A5_ **)(t + 0x1C))[i].x2 = (*(E0A5_ **)(t + 0x1C))[i].x + 640;
-            (*(E0A5_ **)(t + 0x1C))[i].y2 = (*(E0A5_ **)(t + 0x1C))[i].y;
-            (*(E0A5_ **)(t + 0x1C))[i].x = (*(E0A5_ **)(t + 0x1C))[i].x2;
+    if (t->slide == MENU_SLIDE_RIGHT) {
+        for (i = 0; i < t->nChars; i++) {
+            t->chars[i].pos.x = t->chars[i].target.x + 640;
+            t->chars[i].pos.y = t->chars[i].target.y;
         }
-    } else if (t[0x26] == 2) {
-        for (i = 0; i < t[0x18]; i++) {
-            (*(E0A5_ **)(t + 0x1C))[i].x2 = (*(E0A5_ **)(t + 0x1C))[i].x + 640;
-            (*(E0A5_ **)(t + 0x1C))[i].y2 = (*(E0A5_ **)(t + 0x1C))[i].y;
+    } else if (t->slide == MENU_SLIDE_LEFT) {
+        for (i = 0; i < t->nChars; i++) {
+            t->chars[i].pos.x = t->chars[i].target.x - 640;
+            t->chars[i].pos.y = t->chars[i].target.y;
         }
-    } else if (t[0x26] == 1) {
-        for (i = 0; i < t[0x18]; i++) {
-            (*(E0A5_ **)(t + 0x1C))[i].x2 = (*(E0A5_ **)(t + 0x1C))[i].x - 640;
-            (*(E0A5_ **)(t + 0x1C))[i].y2 = (*(E0A5_ **)(t + 0x1C))[i].y;
-        }
-    }
-}
-
-void MenuSprite_ResetPos(u8 *t) {
-    u32 i;
-
-    if (t[0x13] == 2) {
-        for (i = 0; i < t[2]; i++) {
-            (*(E0A5_ **)(t + 4))[i].x = (*(E0A5_ **)(t + 4))[i].x2 + 640;
-            (*(E0A5_ **)(t + 4))[i].y = (*(E0A5_ **)(t + 4))[i].y2;
-        }
-    } else if (t[0x13] == 1) {
-        for (i = 0; i < t[2]; i++) {
-            (*(E0A5_ **)(t + 4))[i].x = (*(E0A5_ **)(t + 4))[i].x2 - 640;
-            (*(E0A5_ **)(t + 4))[i].y = (*(E0A5_ **)(t + 4))[i].y2;
-        }
-    } else if (t[0x13] == 0) {
-        for (i = 0; i < t[2]; i++) {
-            *(P16b_ *)&(*(E0A5_ **)(t + 4))[i].x = *(P16b_ *)&(*(E0A5_ **)(t + 4))[i].x2;
+    } else if (t->slide == MENU_SLIDE_NONE) {
+        for (i = 0; i < t->nChars; i++) {
+            t->chars[i].pos = t->chars[i].target;
         }
     }
 }
 
 
-void MenuSprite_SetLeaveTarget(T0A2_ *t) {
+/* Sets the glyph targets off screen so the text slides out (static text jumps right away). */
+void MenuText_SetLeaveTarget(MenuText *t) {
     u32 i;
 
-    if (t->mode == 2) {
-        for (i = 0; i < t->n; i++) {
-            t->arr[i].x2 = t->arr[i].x + 640;
-            t->arr[i].y2 = t->arr[i].y;
+    if (t->slide == MENU_SLIDE_NONE) {
+        for (i = 0; i < t->nChars; i++) {
+            t->chars[i].target.x = t->chars[i].pos.x + 640;
+            t->chars[i].target.y = t->chars[i].pos.y;
+            t->chars[i].pos.x = t->chars[i].target.x;
         }
-    } else if (t->mode == 1) {
-        for (i = 0; i < t->n; i++) {
-            t->arr[i].x2 = t->arr[i].x - 640;
-            t->arr[i].y2 = t->arr[i].y;
+    } else if (t->slide == MENU_SLIDE_RIGHT) {
+        for (i = 0; i < t->nChars; i++) {
+            t->chars[i].target.x = t->chars[i].pos.x + 640;
+            t->chars[i].target.y = t->chars[i].pos.y;
+        }
+    } else if (t->slide == MENU_SLIDE_LEFT) {
+        for (i = 0; i < t->nChars; i++) {
+            t->chars[i].target.x = t->chars[i].pos.x - 640;
+            t->chars[i].target.y = t->chars[i].pos.y;
+        }
+    }
+}
+
+void MenuSprite_ResetPos(MenuSprite *t) {
+    u32 i;
+
+    if (t->slide == MENU_SLIDE_RIGHT) {
+        for (i = 0; i < t->nChars; i++) {
+            t->chars[i].pos.x = t->chars[i].target.x + 640;
+            t->chars[i].pos.y = t->chars[i].target.y;
+        }
+    } else if (t->slide == MENU_SLIDE_LEFT) {
+        for (i = 0; i < t->nChars; i++) {
+            t->chars[i].pos.x = t->chars[i].target.x - 640;
+            t->chars[i].pos.y = t->chars[i].target.y;
+        }
+    } else if (t->slide == MENU_SLIDE_NONE) {
+        for (i = 0; i < t->nChars; i++) {
+            t->chars[i].pos = t->chars[i].target;
         }
     }
 }
 
 
-void MenuButton_ResetPos(u8 *t) {
+void MenuSprite_SetLeaveTarget(MenuSprite *t) {
     u32 i;
 
-    if (t[0x13] == 2) {
-        for (i = 0; i < t[2]; i++) {
-            (*(E0A5_ **)(t + 4))[i].x = (*(E0A5_ **)(t + 4))[i].x2 + 640;
-            (*(E0A5_ **)(t + 4))[i].y = (*(E0A5_ **)(t + 4))[i].y2;
+    if (t->slide == MENU_SLIDE_RIGHT) {
+        for (i = 0; i < t->nChars; i++) {
+            t->chars[i].target.x = t->chars[i].pos.x + 640;
+            t->chars[i].target.y = t->chars[i].pos.y;
         }
-    } else if (t[0x13] == 1) {
-        for (i = 0; i < t[2]; i++) {
-            (*(E0A5_ **)(t + 4))[i].x = (*(E0A5_ **)(t + 4))[i].x2 - 640;
-            (*(E0A5_ **)(t + 4))[i].y = (*(E0A5_ **)(t + 4))[i].y2;
-        }
-    } else if (t[0x13] == 0) {
-        for (i = 0; i < t[2]; i++) {
-            *(P16b_ *)&(*(E0A5_ **)(t + 4))[i].x = *(P16b_ *)&(*(E0A5_ **)(t + 4))[i].x2;
+    } else if (t->slide == MENU_SLIDE_LEFT) {
+        for (i = 0; i < t->nChars; i++) {
+            t->chars[i].target.x = t->chars[i].pos.x - 640;
+            t->chars[i].target.y = t->chars[i].pos.y;
         }
     }
 }
 
 
-void MenuButton_SetLeaveTarget(T0A2_ *t) {
+void MenuButton_ResetPos(MenuSprite *t) {
     u32 i;
 
-    if (t->mode == 2) {
-        for (i = 0; i < t->n; i++) {
-            t->arr[i].x2 = t->arr[i].x + 640;
-            t->arr[i].y2 = t->arr[i].y;
+    if (t->slide == MENU_SLIDE_RIGHT) {
+        for (i = 0; i < t->nChars; i++) {
+            t->chars[i].pos.x = t->chars[i].target.x + 640;
+            t->chars[i].pos.y = t->chars[i].target.y;
         }
-    } else if (t->mode == 1) {
-        for (i = 0; i < t->n; i++) {
-            t->arr[i].x2 = t->arr[i].x - 640;
-            t->arr[i].y2 = t->arr[i].y;
+    } else if (t->slide == MENU_SLIDE_LEFT) {
+        for (i = 0; i < t->nChars; i++) {
+            t->chars[i].pos.x = t->chars[i].target.x - 640;
+            t->chars[i].pos.y = t->chars[i].target.y;
+        }
+    } else if (t->slide == MENU_SLIDE_NONE) {
+        for (i = 0; i < t->nChars; i++) {
+            t->chars[i].pos = t->chars[i].target;
         }
     }
 }
 
 
-void MenuButton_Layout(u8 *t);
-
-void Menu_PrepareEnter(t)
-    u8 *t;
-{
+void MenuButton_SetLeaveTarget(MenuSprite *t) {
     u32 i;
 
-    for (i = 0; i < t[0]; i++) {
-        MenuText_Layout(*(u8 **)(t + 4) + i * 0x2C);
-        MenuText_ResetPos(*(u8 **)(t + 4) + i * 0x2C);
-    }
-    for (i = 0; i < t[8]; i++) {
-        MenuSprite_Layout(*(u8 **)(t + 0xC) + i * 0x18);
-        MenuSprite_ResetPos(*(u8 **)(t + 0xC) + i * 0x18);
-    }
-    for (i = 0; i < t[0x10]; i++) {
-        MenuButton_Layout(*(u8 **)(t + 0x14) + i * 0x18);
-        MenuButton_ResetPos(*(u8 **)(t + 0x14) + i * 0x18);
+    if (t->slide == MENU_SLIDE_RIGHT) {
+        for (i = 0; i < t->nChars; i++) {
+            t->chars[i].target.x = t->chars[i].pos.x + 640;
+            t->chars[i].target.y = t->chars[i].pos.y;
+        }
+    } else if (t->slide == MENU_SLIDE_LEFT) {
+        for (i = 0; i < t->nChars; i++) {
+            t->chars[i].target.x = t->chars[i].pos.x - 640;
+            t->chars[i].target.y = t->chars[i].pos.y;
+        }
     }
 }
 
-typedef struct { u8 d[0x2C]; } E2Cc_;
 
-void Menu_PrepareLeave(t)
-    u8 *t;
-{
+void Menu_PrepareEnter(MenuObj *t) {
     u32 i;
 
-    for (i = 0; i < t[0]; i++) {
-        MenuText_SetLeaveTarget((u8 *)&(*(E2Cc_ **)(t + 4))[i]);
+    for (i = 0; i < t->nText; i++) {
+        MenuText_Layout(&t->text[i]);
+        MenuText_ResetPos(&t->text[i]);
     }
-    for (i = 0; i < t[8]; i++) {
-        MenuSprite_SetLeaveTarget((T0A2_ *)&(*(OSMesgQueue **)(t + 0xC))[i]);
+    for (i = 0; i < t->nSprites; i++) {
+        MenuSprite_Layout(&t->sprites[i]);
+        MenuSprite_ResetPos(&t->sprites[i]);
     }
-    for (i = 0; i < t[0x10]; i++) {
-        MenuButton_SetLeaveTarget((T0A2_ *)&(*(OSMesgQueue **)(t + 0x14))[i]);
+    for (i = 0; i < t->nButtons; i++) {
+        MenuButton_Layout(&t->buttons[i]);
+        MenuButton_ResetPos(&t->buttons[i]);
+    }
+}
+
+void Menu_PrepareLeave(MenuObj *t) {
+    u32 i;
+
+    for (i = 0; i < t->nText; i++) {
+        MenuText_SetLeaveTarget(&t->text[i]);
+    }
+    for (i = 0; i < t->nSprites; i++) {
+        MenuSprite_SetLeaveTarget(&t->sprites[i]);
+    }
+    for (i = 0; i < t->nButtons; i++) {
+        MenuButton_SetLeaveTarget(&t->buttons[i]);
     }
 }
 
@@ -971,157 +960,149 @@ void Menu_ResetAllPos(void) {
     u32 i;
 
     for (k = 0; k < 33; k++) {
-        for (i = 0; i < gMenuObjs[k][8]; i++) {
-            MenuSprite_ResetPos(*(u8 **)(gMenuObjs[k] + 0xC) + i * 0x18);
+        for (i = 0; i < gMenuObjs[k]->nSprites; i++) {
+            MenuSprite_ResetPos(&gMenuObjs[k]->sprites[i]);
         }
-        for (i = 0; i < gMenuObjs[k][0x10]; i++) {
-            MenuButton_ResetPos(*(u8 **)(gMenuObjs[k] + 0x14) + i * 0x18);
+        for (i = 0; i < gMenuObjs[k]->nButtons; i++) {
+            MenuButton_ResetPos(&gMenuObjs[k]->buttons[i]);
         }
     }
 }
 
-s32 MenuModels_StartEnter(s32 arg0) {
-    u8 *t;
+/* Places the 3D models of a menu; those that slide start 500 units to the right of their target. */
+void MenuModels_StartEnter(MenuObj *t) {
     s32 i;
     f32 off;
-    Src10_ *s;
-    Dst34_ *d;
 
-    t = (u8 *) arg0;
-    for (i = 0; i < t[0x20]; i++) {
-        off = 500.0f - MenuPos_ToWorldX((*(Src10_ **) (t + 0x24))[i].a);
-        (*(Dst34_ **) (t + 0x28))[i].q[0] = MenuPos_ToWorldX((*(Src10_ **) (t + 0x24))[i].a);
-        (*(Dst34_ **) (t + 0x28))[i].q[1] = MenuPos_ToWorldY((*(Src10_ **) (t + 0x24))[i].b);
-        (*(Dst34_ **) (t + 0x28))[i].q[2] = MenuPos_ToWorldZ((*(Src10_ **) (t + 0x24))[i].c);
-        switch ((*(Src10_ **) (t + 0x24))[i].kind) {
-            case 0:
-                (*(Dst34_ **) (t + 0x28))[i].p[0] = (*(Dst34_ **) (t + 0x28))[i].q[0];
+    for (i = 0; i < t->nModels; i++) {
+        off = 500.0f - MenuPos_ToWorldX(t->models[i].x);
+        t->modelStates[i].targetX = MenuPos_ToWorldX(t->models[i].x);
+        t->modelStates[i].targetY = MenuPos_ToWorldY(t->models[i].y);
+        t->modelStates[i].targetZ = MenuPos_ToWorldZ(t->models[i].z);
+        switch (t->models[i].slide) {
+            case MENU_SLIDE_NONE:
+                t->modelStates[i].pos.x = t->modelStates[i].targetX;
                 goto common;
-            case 2:
-                (*(Dst34_ **) (t + 0x28))[i].p[0] = (*(Dst34_ **) (t + 0x28))[i].q[0] + off;
+            case MENU_SLIDE_RIGHT:
+                t->modelStates[i].pos.x = t->modelStates[i].targetX + off;
             common:
-                (*(Dst34_ **) (t + 0x28))[i].p[1] = (*(Dst34_ **) (t + 0x28))[i].q[1];
-                (*(Dst34_ **) (t + 0x28))[i].p[2] = (*(Dst34_ **) (t + 0x28))[i].q[2];
-                (*(Dst34_ **) (t + 0x28))[i].v[0] = 0.0f;
-                (*(Dst34_ **) (t + 0x28))[i].v[1] = 0.0f;
-                (*(Dst34_ **) (t + 0x28))[i].v[2] = 0.0f;
+                t->modelStates[i].pos.y = t->modelStates[i].targetY;
+                t->modelStates[i].pos.z = t->modelStates[i].targetZ;
+                t->modelStates[i].rot.x = 0.0f;
+                t->modelStates[i].rot.y = 0.0f;
+                t->modelStates[i].rot.z = 0.0f;
                 break;
         }
-        (*(Dst34_ **) (t + 0x28))[i].w[0] = 0.0f;
-        (*(Dst34_ **) (t + 0x28))[i].w[1] = 0.0f;
-        (*(Dst34_ **) (t + 0x28))[i].w[2] = 0.0f;
-        (*(Dst34_ **) (t + 0x28))[i].e = (*(Src10_ **) (t + 0x24))[i].d;
-        (*(Dst34_ **) (t + 0x28))[i].f = (*(Src10_ **) (t + 0x24))[i].d;
+        t->modelStates[i].targetRot.x = 0.0f;
+        t->modelStates[i].targetRot.y = 0.0f;
+        t->modelStates[i].targetRot.z = 0.0f;
+        t->modelStates[i].targetScale = t->models[i].scale;
+        t->modelStates[i].scale = t->models[i].scale;
     }
 }
 
-s32 MenuModels_StartLeave(s32 arg0) {
-    u8 *t;
+void MenuModels_StartLeave(MenuObj *t) {
     s32 i;
 
-    t = (u8 *) arg0;
-    for (i = 0; i < t[0x20]; i++) {
-        switch ((*(Src10_ **) (t + 0x24))[i].kind) {
-            case 0:
+    for (i = 0; i < t->nModels; i++) {
+        switch (t->models[i].slide) {
+            case MENU_SLIDE_NONE:
                 break;
-            case 2:
-                (*(Dst34_ **) (t + 0x28))[i].q[0] = (*(Dst34_ **) (t + 0x28))[i].p[0] + 1000.0f;
-                (*(Dst34_ **) (t + 0x28))[i].q[1] = (*(Dst34_ **) (t + 0x28))[i].p[1];
-                (*(Dst34_ **) (t + 0x28))[i].q[2] = (*(Dst34_ **) (t + 0x28))[i].p[2];
-                (*(Dst34_ **) (t + 0x28))[i].w[0] = 0.0f;
-                (*(Dst34_ **) (t + 0x28))[i].w[1] = 0.0f;
-                (*(Dst34_ **) (t + 0x28))[i].w[2] = 0.0f;
+            case MENU_SLIDE_RIGHT:
+                t->modelStates[i].targetX = t->modelStates[i].pos.x + 1000.0f;
+                t->modelStates[i].targetY = t->modelStates[i].pos.y;
+                t->modelStates[i].targetZ = t->modelStates[i].pos.z;
+                t->modelStates[i].targetRot.x = 0.0f;
+                t->modelStates[i].targetRot.y = 0.0f;
+                t->modelStates[i].targetRot.z = 0.0f;
                 break;
         }
-        (*(Dst34_ **) (t + 0x28))[i].v[0] = 0.0f;
-        (*(Dst34_ **) (t + 0x28))[i].v[1] = 0.0f;
-        (*(Dst34_ **) (t + 0x28))[i].v[2] = 0.0f;
-        (*(Dst34_ **) (t + 0x28))[i].e = (*(Src10_ **) (t + 0x24))[i].d;
-        (*(Dst34_ **) (t + 0x28))[i].f = (*(Src10_ **) (t + 0x24))[i].d;
+        t->modelStates[i].rot.x = 0.0f;
+        t->modelStates[i].rot.y = 0.0f;
+        t->modelStates[i].rot.z = 0.0f;
+        t->modelStates[i].targetScale = t->models[i].scale;
+        t->modelStates[i].scale = t->models[i].scale;
     }
 }
 
-void MenuText_Animate(u8 *t, f32 s) {
+/* Moves each glyph a fraction s of the way to its target; moves towards lower coordinates snap. */
+void MenuText_Animate(MenuText *t, f32 s) {
     u8 i;
     s32 dx;
     s32 dy;
 
-    for (i = 0; i < t[0x18]; i++) {
-        dx = (*(E0A7_ **)(t + 0x1C))[i].x2 - (*(E0A7_ **)(t + 0x1C))[i].x;
+    for (i = 0; i < t->nChars; i++) {
+        dx = t->chars[i].target.x - t->chars[i].pos.x;
         dx *= s;
-        dy = (*(E0A7_ **)(t + 0x1C))[i].y2 - (*(E0A7_ **)(t + 0x1C))[i].y;
+        dy = t->chars[i].target.y - t->chars[i].pos.y;
         dy *= s;
         if (dx > 0) {
-            (*(E0A7_ **)(t + 0x1C))[i].x += dx;
+            t->chars[i].pos.x += dx;
         } else {
-            (*(E0A7_ **)(t + 0x1C))[i].x = (*(E0A7_ **)(t + 0x1C))[i].x2;
+            t->chars[i].pos.x = t->chars[i].target.x;
         }
         if (dy > 0) {
-            (*(E0A7_ **)(t + 0x1C))[i].y += dy;
+            t->chars[i].pos.y += dy;
         } else {
-            (*(E0A7_ **)(t + 0x1C))[i].y = (*(E0A7_ **)(t + 0x1C))[i].y2;
+            t->chars[i].pos.y = t->chars[i].target.y;
         }
     }
 }
 
-void MenuSprite_Animate(u8 *t, f32 s) {
+void MenuSprite_Animate(MenuSprite *t, f32 s) {
     u8 i;
     s32 dx;
     s32 dy;
 
-    for (i = 0; i < t[2]; i++) {
-        dx = (*(E0A7_ **)(t + 4))[i].x2 - (*(E0A7_ **)(t + 4))[i].x;
+    for (i = 0; i < t->nChars; i++) {
+        dx = t->chars[i].target.x - t->chars[i].pos.x;
         dx *= s;
-        dy = (*(E0A7_ **)(t + 4))[i].y2 - (*(E0A7_ **)(t + 4))[i].y;
+        dy = t->chars[i].target.y - t->chars[i].pos.y;
         dy *= s;
         if (dx > 0) {
-            (*(E0A7_ **)(t + 4))[i].x += dx;
+            t->chars[i].pos.x += dx;
         } else {
-            (*(E0A7_ **)(t + 4))[i].x = (*(E0A7_ **)(t + 4))[i].x2;
+            t->chars[i].pos.x = t->chars[i].target.x;
         }
         if (dy > 0) {
-            (*(E0A7_ **)(t + 4))[i].y += dy;
+            t->chars[i].pos.y += dy;
         } else {
-            (*(E0A7_ **)(t + 4))[i].y = (*(E0A7_ **)(t + 4))[i].y2;
+            t->chars[i].pos.y = t->chars[i].target.y;
         }
     }
 }
 
-void MenuButton_Animate(u8 *t, f32 s) {
+void MenuButton_Animate(MenuSprite *t, f32 s) {
     s32 i;
     s32 dx;
     s32 dy;
 
-    for (i = 0; i < t[2]; i++) {
-        dx = (*(E0A7_ **)(t + 4))[i].x2 - (*(E0A7_ **)(t + 4))[i].x;
+    for (i = 0; i < t->nChars; i++) {
+        dx = t->chars[i].target.x - t->chars[i].pos.x;
         dx *= s;
-        dy = (*(E0A7_ **)(t + 4))[i].y2 - (*(E0A7_ **)(t + 4))[i].y;
+        dy = t->chars[i].target.y - t->chars[i].pos.y;
         dy *= s;
         if (dx > 0) {
-            (*(E0A7_ **)(t + 4))[i].x += dx;
+            t->chars[i].pos.x += dx;
         } else {
-            (*(E0A7_ **)(t + 4))[i].x = (*(E0A7_ **)(t + 4))[i].x2;
+            t->chars[i].pos.x = t->chars[i].target.x;
         }
         if (dy > 0) {
-            (*(E0A7_ **)(t + 4))[i].y += dy;
+            t->chars[i].pos.y += dy;
         } else {
-            (*(E0A7_ **)(t + 4))[i].y = (*(E0A7_ **)(t + 4))[i].y2;
+            t->chars[i].pos.y = t->chars[i].target.y;
         }
     }
 }
 
-typedef struct { f32 x, y, z; } V3mm_;
-typedef struct { V3mm_ pos; V3mm_ targetPos; V3mm_ rot; V3mm_ targetRot; s16 target; s16 value; } MenuModel_;
-
-void MenuModel_Animate(void *p, f32 k) {
-    MenuModel_ *m = p;
-    V3mm_ d;
-    V3mm_ r;
+void MenuModel_Animate(MenuModelState *m, f32 k) {
+    Vec3f d;
+    Vec3f r;
     s32 diff;
 
-    d.x = m->targetPos.x - m->pos.x;
-    d.y = m->targetPos.y - m->pos.y;
-    d.z = m->targetPos.z - m->pos.z;
+    d.x = m->targetX - m->pos.x;
+    d.y = m->targetY - m->pos.y;
+    d.z = m->targetZ - m->pos.z;
     d.x *= k;
     d.y *= k;
     d.z *= k;
@@ -1137,12 +1118,12 @@ void MenuModel_Animate(void *p, f32 k) {
     m->rot.x += r.x;
     m->rot.y += r.y;
     m->rot.z += r.z;
-    diff = m->target - m->value;
+    diff = m->targetScale - m->scale;
     diff = diff * k;
-    m->value += diff;
+    m->scale += diff;
 }
 
-void Menu_Animate(u8 *t, u8 i) {
+void Menu_Animate(MenuObj *t, u8 i) {
     f32 dt;
     s32 now;
     u32 d;
@@ -1161,25 +1142,25 @@ void Menu_Animate(u8 *t, u8 i) {
         }
         gMenuAnimTime[i] = now;
     }
-    for (k = 0; k < t[0]; k++) {
-        MenuText_Animate(*(s32 *) (t + 4) + k * 0x2C, dt);
+    for (k = 0; k < t->nText; k++) {
+        MenuText_Animate(&t->text[k], dt);
     }
-    for (k = 0; k < t[8]; k++) {
-        MenuSprite_Animate(*(s32 *) (t + 0xC) + k * 0x18, dt);
+    for (k = 0; k < t->nSprites; k++) {
+        MenuSprite_Animate(&t->sprites[k], dt);
     }
-    for (k = 0; k < t[0x10]; k++) {
-        MenuButton_Animate(*(s32 *) (t + 0x14) + k * 0x18, dt);
+    for (k = 0; k < t->nButtons; k++) {
+        MenuButton_Animate(&t->buttons[k], dt);
     }
-    for (k = 0; k < t[0x20]; k++) {
-        MenuModel_Animate(*(s32 *) (t + 0x28) + k * 0x34, dt);
+    for (k = 0; k < t->nModels; k++) {
+        MenuModel_Animate(&t->modelStates[k], dt);
     }
 }
 
-void Menu_LoadModels(u8 *menu) {
+void Menu_LoadModels(MenuObj *menu) {
     u8 i;
 
-    for (i = 0; i < menu[0x20]; i++) {
-        Menu_LoadModel(*(s32 *)(*(u8 **)(menu + 0x24) + i * 0x10));
+    for (i = 0; i < menu->nModels; i++) {
+        Menu_LoadModel(menu->models[i].name);
     }
 }
 
@@ -1192,31 +1173,31 @@ void Menu_FreeModels(void) {
     NameList_Clear();
 }
 
-void Menu_StartEnter(s32 arg0) {
-    Menu_PrepareEnter();
-    MenuModels_StartEnter(arg0);
+void Menu_StartEnter(MenuObj *t) {
+    Menu_PrepareEnter(t);
+    MenuModels_StartEnter(t);
 }
 
-void Menu_StartLeave(s32 arg0) {
-    Menu_PrepareLeave();
-    MenuModels_StartLeave(arg0);
+void Menu_StartLeave(MenuObj *t) {
+    Menu_PrepareLeave(t);
+    MenuModels_StartLeave(t);
 }
 
-void Menu_ResetTexts(T2C5_ *t) {
+void Menu_ResetTexts(MenuObj *t) {
     u8 i;
 
-    for (i = 0; i < t->n; i++) {
-        MenuText_Layout((s32)&t->arr[i]);
-        MenuText_ResetPos(&t->arr[i]);
+    for (i = 0; i < t->nText; i++) {
+        MenuText_Layout(&t->text[i]);
+        MenuText_ResetPos(&t->text[i]);
     }
 }
 
 
-void Menu_LayoutTexts(u8 *t) {
+void Menu_LayoutTexts(MenuObj *t) {
     u8 i;
 
-    for (i = 0; i < t[0]; i++) {
-        MenuText_Layout(*(u8 **)(t + 4) + i * 0x2C);
+    for (i = 0; i < t->nText; i++) {
+        MenuText_Layout(&t->text[i]);
     }
 }
 
@@ -1236,40 +1217,40 @@ void Menu_FreeFonts(void) {
 }
 
 /* Returns 1 when the two points are at most 10 apart on both axes. */
-u8 Pos_IsNear(P16b_ a, P16b_ b) {
+u8 Pos_IsNear(MenuPos a, MenuPos b) {
     if ((u32)(a.x - b.x + 10) >= 21 || (u32)(a.y - b.y + 10) >= 21) {
         return 0;
     }
     return 1;
 }
 
-s32 MenuText_IsSettled(u8 *t) {
+s32 MenuText_IsSettled(MenuText *t) {
     u8 i;
 
-    for (i = 0; i < t[0x18]; i++) {
-        if (!Pos_IsNear(*(P16b_ *)&(*(E0A5_ **)(t + 0x1C))[i].x, *(P16b_ *)&(*(E0A5_ **)(t + 0x1C))[i].x2)) {
+    for (i = 0; i < t->nChars; i++) {
+        if (!Pos_IsNear(t->chars[i].pos, t->chars[i].target)) {
             return 0;
         }
     }
     return 1;
 }
 
-s32 MenuSprite_IsSettled(u8 *t) {
+s32 MenuSprite_IsSettled(MenuSprite *t) {
     u8 i;
 
-    for (i = 0; i < t[2]; i++) {
-        if (!Pos_IsNear(*(P16b_ *)&(*(E0A5_ **)(t + 4))[i].x, *(P16b_ *)&(*(E0A5_ **)(t + 4))[i].x2)) {
+    for (i = 0; i < t->nChars; i++) {
+        if (!Pos_IsNear(t->chars[i].pos, t->chars[i].target)) {
             return 0;
         }
     }
     return 1;
 }
 
-s32 MenuButton_IsSettled(u8 *t) {
+s32 MenuButton_IsSettled(MenuSprite *t) {
     u8 i;
 
-    for (i = 0; i < t[2]; i++) {
-        if (!Pos_IsNear(*(P16b_ *)&(*(E0A5_ **)(t + 4))[i].x, *(P16b_ *)&(*(E0A5_ **)(t + 4))[i].x2)) {
+    for (i = 0; i < t->nChars; i++) {
+        if (!Pos_IsNear(t->chars[i].pos, t->chars[i].target)) {
             return 0;
         }
     }

@@ -1,30 +1,32 @@
 #include "common.h"
 #include "math.h"
+#include "menu.h"
 #include "include_asm.h"
-/* Text element: string id and an uppercase copy of the string (10 bytes per character). */
-typedef struct { u16 id; u8 len; u8 p3; u8 *buf; u8 pad[0x10]; } E18c_;
-typedef struct { u8 pad[8]; u8 n1; u8 p1[3]; E18c_ *a1; u8 n2; u8 p2[3]; E18c_ *a2; } TCB_;
-/* Pause menu text: one positioned glyph per character (current and home position). */
-typedef struct { u8 a; u8 pad; u16 x; u16 y; u16 x2; u16 y2; } TextGlyphPos;
-typedef struct { s16 x; s16 y; } Point2s16;
-typedef struct { u8 a; u8 pad; Point2s16 p; Point2s16 p2; } TextAnimItem;
-/* mode: 0 = at home, 1 = slide in from the right, 2 = scattered. */
-typedef struct { u8 p0[2]; u8 n; u8 p3; TextAnimItem *items; u8 p8[0xB]; u8 mode; } TextAnim;
-void PauseUi_PlaceItem2(TextAnim *t);
+/*
+ * The pause menu is a MenuObj: its sprites are the title lines and its buttons the selectable
+ * items. Each line is a MenuSprite whose glyph buffer is built from gLangText on demand, and
+ * whose slide byte says where the glyphs start (PAUSE_PLACE_*).
+ */
+enum {
+    PAUSE_PLACE_HOME    = 0, /* already at the target */
+    PAUSE_PLACE_RIGHT   = 1, /* slides in from the right */
+    PAUSE_PLACE_SCATTER = 2  /* gathers from random screen points */
+};
+void PauseUi_PlaceItem2(MenuSprite *t);
 extern s32 (*svcRandRange)(s32);
-void PauseUi_PlaceItem(TextAnim *t);
+void PauseUi_PlaceItem(MenuSprite *t);
 extern void (*svcWorldUpdate)(s32);
 extern void (*svcScreenBeginFrame)(void);
 extern void (*svcScreenBeginScene)(void);
 extern void (*svcCameraSetPerspective)(f32, f32, f32, f32);
 extern void (*svcDraw2DBeginPrim)(s32, s32, s32, s32);
 void RaceView_DrawScene(s32);
-void PauseUi_CenterItem2(u8 *t);
+void PauseUi_CenterItem2(MenuSprite *t);
 extern s32 (*svcFontGetCharWidth)(s32, u8);
 s8 Font_GetKerning(u8 font, u8 a, u8 b);
-void PauseUi_CenterItem(u8 *t);
-void PauseUi_BuildText(E18c_ *);
-void PauseUi_BuildText2(E18c_ *);
+void PauseUi_CenterItem(MenuSprite *t);
+void PauseUi_BuildText(MenuSprite *);
+void PauseUi_BuildText2(MenuSprite *);
 
 extern u32 gPauseTextUsed;
 extern u8 gPauseFadeTarget;
@@ -39,77 +41,78 @@ extern s32 (*svcScreenEndScene)();
     2. Horizontal text centering: centers text string between min_x (*(s16*)(t+8)) and max_x (*(s16*)(t+0xA)).
     3. PauseUi_CenterItem2 below is an identical duplicate of this function.
     */
-void PauseUi_CenterItem(u8 *t) {
+void PauseUi_CenterItem(MenuSprite *t) {
     u8 i;
     s32 w;
     s32 x;
     s32 y;
 
-    if (*(s16 *)(t + 0xA) > 0x140) {
-        *(s16 *)(t + 0xA) = 0x140;
+    if (t->x1 > 320) {
+        t->x1 = 320;
     }
     i = 0;
     w = 0;
-    x = (*(s16 *)(t + 8) + *(s16 *)(t + 0xA)) / 2;
-    y = *(s16 *)(t + 0xC);
-    for (; i < t[2] - 1; i++) {
-        w += svcFontGetCharWidth(0, (*(TextGlyphPos **)(t + 4))[i].a) + Font_GetKerning(0, (*(TextGlyphPos **)(t + 4))[i].a, (*(TextGlyphPos **)(t + 4))[i + 1].a);
+    x = (t->x0 + t->x1) / 2;
+    y = t->y;
+    for (; i < t->nChars - 1; i++) {
+        w += svcFontGetCharWidth(0, t->chars[i].ch) + Font_GetKerning(0, t->chars[i].ch, t->chars[i + 1].ch);
     }
-    w += svcFontGetCharWidth(0, (*(TextGlyphPos **)(t + 4))[i].a);
+    w += svcFontGetCharWidth(0, t->chars[i].ch);
     w /= 2;
     x -= w;
-    (*(TextGlyphPos **)(t + 4))[0].x2 = x;
-    (*(TextGlyphPos **)(t + 4))[0].y2 = y;
-    for (i = 1; i < t[2]; i++) {
-        x += svcFontGetCharWidth(0, (*(TextGlyphPos **)(t + 4))[i - 1].a) + Font_GetKerning(0, (*(TextGlyphPos **)(t + 4))[i - 1].a, (*(TextGlyphPos **)(t + 4))[i].a);
-        (*(TextGlyphPos **)(t + 4))[i].x2 = x;
-        (*(TextGlyphPos **)(t + 4))[i].y2 = y;
+    t->chars[0].target.x = x;
+    t->chars[0].target.y = y;
+    for (i = 1; i < t->nChars; i++) {
+        x += svcFontGetCharWidth(0, t->chars[i - 1].ch) + Font_GetKerning(0, t->chars[i - 1].ch, t->chars[i].ch);
+        t->chars[i].target.x = x;
+        t->chars[i].target.y = y;
     }
 }
 
-void PauseUi_CenterItem2(u8 *t) {
+void PauseUi_CenterItem2(MenuSprite *t) {
     u8 i;
     s32 w;
     s32 x;
     s32 y;
 
-    if (*(s16 *)(t + 0xA) > 0x140) {
-        *(s16 *)(t + 0xA) = 0x140;
+    if (t->x1 > 320) {
+        t->x1 = 320;
     }
     i = 0;
     w = 0;
-    x = (*(s16 *)(t + 8) + *(s16 *)(t + 0xA)) / 2;
-    y = *(s16 *)(t + 0xC);
-    for (; i < t[2] - 1; i++) {
-        w += svcFontGetCharWidth(0, (*(TextGlyphPos **)(t + 4))[i].a) + Font_GetKerning(0, (*(TextGlyphPos **)(t + 4))[i].a, (*(TextGlyphPos **)(t + 4))[i + 1].a);
+    x = (t->x0 + t->x1) / 2;
+    y = t->y;
+    for (; i < t->nChars - 1; i++) {
+        w += svcFontGetCharWidth(0, t->chars[i].ch) + Font_GetKerning(0, t->chars[i].ch, t->chars[i + 1].ch);
     }
-    w += svcFontGetCharWidth(0, (*(TextGlyphPos **)(t + 4))[i].a);
+    w += svcFontGetCharWidth(0, t->chars[i].ch);
     w /= 2;
     x -= w;
-    (*(TextGlyphPos **)(t + 4))[0].x2 = x;
-    (*(TextGlyphPos **)(t + 4))[0].y2 = y;
-    for (i = 1; i < t[2]; i++) {
-        x += svcFontGetCharWidth(0, (*(TextGlyphPos **)(t + 4))[i - 1].a) + Font_GetKerning(0, (*(TextGlyphPos **)(t + 4))[i - 1].a, (*(TextGlyphPos **)(t + 4))[i].a);
-        (*(TextGlyphPos **)(t + 4))[i].x2 = x;
-        (*(TextGlyphPos **)(t + 4))[i].y2 = y;
+    t->chars[0].target.x = x;
+    t->chars[0].target.y = y;
+    for (i = 1; i < t->nChars; i++) {
+        x += svcFontGetCharWidth(0, t->chars[i - 1].ch) + Font_GetKerning(0, t->chars[i - 1].ch, t->chars[i].ch);
+        t->chars[i].target.x = x;
+        t->chars[i].target.y = y;
     }
 }
 
-void PauseUi_PlaceItem(TextAnim *t) {
+void PauseUi_PlaceItem(MenuSprite *t) {
     u8 i;
 
-    for (i = 0; i < t->n; i++) {
-        switch (t->mode) {
-        case 0:
-            t->items[i].p = t->items[i].p2;
+    for (i = 0; i < t->nChars; i++) {
+        switch (t->slide) {
+        case PAUSE_PLACE_HOME:
+            t->chars[i].pos = t->chars[i].target;
             break;
-        case 1:
-            t->items[i].p.x = t->items[i].p2.x + 320;
-            t->items[i].p.y = t->items[i].p2.y;
+        case PAUSE_PLACE_RIGHT:
+            t->chars[i].pos.x = t->chars[i].target.x + 320;
+            t->chars[i].pos.y = t->chars[i].target.y;
             break;
-        case 2:
-            ((u16 *)&t->items[i].p)[0] = svcRandRange(320);
-            ((u16 *)&t->items[i].p)[1] = svcRandRange(240);
+        case PAUSE_PLACE_SCATTER:
+            /* TODO(match-debt): pos.x/pos.y as plain s16 members schedule the stores differently. */
+            ((u16 *)&t->chars[i].pos)[0] = svcRandRange(320);
+            ((u16 *)&t->chars[i].pos)[1] = svcRandRange(240);
             break;
         }
     }
@@ -121,98 +124,99 @@ void PauseUi_PlaceItem(TextAnim *t) {
     mode 1: slide in from right (p2.x + 320)
     mode 2: scatter randomly across screen (rand(320), rand(240))
     */
-void PauseUi_PlaceItem2(TextAnim *t) {
+void PauseUi_PlaceItem2(MenuSprite *t) {
     u8 i;
 
-    for (i = 0; i < t->n; i++) {
-        switch (t->mode) {
-        case 0:
-            t->items[i].p = t->items[i].p2;
+    for (i = 0; i < t->nChars; i++) {
+        switch (t->slide) {
+        case PAUSE_PLACE_HOME:
+            t->chars[i].pos = t->chars[i].target;
             break;
-        case 1:
-            t->items[i].p.x = t->items[i].p2.x + 320;
-            t->items[i].p.y = t->items[i].p2.y;
+        case PAUSE_PLACE_RIGHT:
+            t->chars[i].pos.x = t->chars[i].target.x + 320;
+            t->chars[i].pos.y = t->chars[i].target.y;
             break;
-        case 2:
-            ((u16 *)&t->items[i].p)[0] = svcRandRange(320);
-            ((u16 *)&t->items[i].p)[1] = svcRandRange(240);
+        case PAUSE_PLACE_SCATTER:
+            /* TODO(match-debt): pos.x/pos.y as plain s16 members schedule the stores differently. */
+            ((u16 *)&t->chars[i].pos)[0] = svcRandRange(320);
+            ((u16 *)&t->chars[i].pos)[1] = svcRandRange(240);
             break;
         }
     }
 }
 
-void PauseUi_Open(TCB_ *t) {
+void PauseUi_Open(MenuObj *t) {
     u8 i;
 
-    for (i = 0; i < t->n1; i++) {
-        PauseUi_CenterItem(&t->a1[i]);
-        PauseUi_PlaceItem(&t->a1[i]);
+    for (i = 0; i < t->nSprites; i++) {
+        PauseUi_CenterItem(&t->sprites[i]);
+        PauseUi_PlaceItem(&t->sprites[i]);
     }
-    for (i = 0; i < t->n2; i++) {
-        PauseUi_CenterItem2(&t->a2[i]);
-        PauseUi_PlaceItem2(&t->a2[i]);
+    for (i = 0; i < t->nButtons; i++) {
+        PauseUi_CenterItem2(&t->buttons[i]);
+        PauseUi_PlaceItem2(&t->buttons[i]);
     }
 }
 
 
-void PauseUi_StepItem(TextAnim *t, f32 step) {
+void PauseUi_StepItem(MenuSprite *t, f32 step) {
     u8 i;
-    Point2s16 p[2], p_dummy;
+    /* TODO(match-debt): the unused p_dummy keeps the original 16-byte stack frame. */
+    MenuPos p[2], p_dummy;
     f32 fx;
     f32 fy;
     s32 dx;
     s32 dy;
     s32 near;
 
-    for (i = 0; i < t->n; i++) {
-        if (t) {
-        }
-        dx = t->items[i].p2.x - t->items[i].p.x;
-        dy = t->items[i].p2.y - t->items[i].p.y;
+    for (i = 0; i < t->nChars; i++) {
+        dx = t->chars[i].target.x - t->chars[i].pos.x;
+        dy = t->chars[i].target.y - t->chars[i].pos.y;
         fx = ((f32)dx) * step;
-        p[0] = t->items[i].p;
+        p[0] = t->chars[i].pos;
         fy = ((f32)dy) * step;
-        p[1] = t->items[i].p2;
+        p[1] = t->chars[i].target;
         dx = (s32)fx;
         dy = (s32)fy;
+        /* TODO(match-debt): the y bound read from a variable set to 10 keeps the original register use. */
         near = 10;
         near = (((p[0].x < (p[1].x + 10)) && (p[1].x < (p[0].x + 10))) && (p[0].y < (p[1].y + near))) && (p[1].y < (p[0].y + 10));
         if (near) {
-            t->items[i].p = t->items[i].p2;
+            t->chars[i].pos = t->chars[i].target;
         } else {
-            t->items[i].p.x += dx;
-            t->items[i].p.y += dy;
+            t->chars[i].pos.x += dx;
+            t->chars[i].pos.y += dy;
         }
     }
 }
 
-void PauseUi_StepItem2(TextAnim *t, f32 step) {
+void PauseUi_StepItem2(MenuSprite *t, f32 step) {
     u8 i;
-    Point2s16 p[2], p_dummy;
+    /* TODO(match-debt): the unused p_dummy keeps the original 16-byte stack frame. */
+    MenuPos p[2], p_dummy;
     f32 fx;
     f32 fy;
     s32 dx;
     s32 dy;
     s32 near;
 
-    for (i = 0; i < t->n; i++) {
-        if (t) {
-        }
-        dx = t->items[i].p2.x - t->items[i].p.x;
-        dy = t->items[i].p2.y - t->items[i].p.y;
+    for (i = 0; i < t->nChars; i++) {
+        dx = t->chars[i].target.x - t->chars[i].pos.x;
+        dy = t->chars[i].target.y - t->chars[i].pos.y;
         fx = ((f32)dx) * step;
-        p[0] = t->items[i].p;
+        p[0] = t->chars[i].pos;
         fy = ((f32)dy) * step;
-        p[1] = t->items[i].p2;
+        p[1] = t->chars[i].target;
         dx = (s32)fx;
         dy = (s32)fy;
+        /* TODO(match-debt): the y bound read from a variable set to 10 keeps the original register use. */
         near = 10;
         near = (((p[0].x < (p[1].x + 10)) && (p[1].x < (p[0].x + 10))) && (p[0].y < (p[1].y + near))) && (p[1].y < (p[0].y + 10));
         if (near) {
-            t->items[i].p = t->items[i].p2;
+            t->chars[i].pos = t->chars[i].target;
         } else {
-            t->items[i].p.x += dx;
-            t->items[i].p.y += dy;
+            t->chars[i].pos.x += dx;
+            t->chars[i].pos.y += dy;
         }
     }
 }
@@ -221,7 +225,7 @@ extern u32 gPauseUiTime;
 extern u32 (*svcTimeGetMillis)(void);
 
 /* Steps both element lists by elapsed ticks / 100 (0.15 on the first call, 0.1 after a gap of more than 100 ticks). */
-void PauseUi_Animate(TCB_ *t) {
+void PauseUi_Animate(MenuObj *t) {
     f32 dt;
     u32 now;
     u32 d;
@@ -240,11 +244,11 @@ void PauseUi_Animate(TCB_ *t) {
         }
         gPauseUiTime = now;
     }
-    for (i = 0; i < t->n1; i++) {
-        PauseUi_StepItem(&t->a1[i], dt);
+    for (i = 0; i < t->nSprites; i++) {
+        PauseUi_StepItem(&t->sprites[i], dt);
     }
-    for (i = 0; i < t->n2; i++) {
-        PauseUi_StepItem2(&t->a2[i], dt);
+    for (i = 0; i < t->nButtons; i++) {
+        PauseUi_StepItem2(&t->buttons[i], dt);
     }
 }
 
@@ -258,70 +262,70 @@ extern u8 __ctype[]; /* ctype table; bit 2 = lowercase */
 u32 strlen(const char *);
 
 /* Takes size bytes from the 0x800-byte text buffer; NULL when it runs out. */
-static inline u8 *Buf_Alloc(u32 size) {
-    u8 *p = gPauseTextBuf + gPauseTextUsed;
+static inline MenuChar *Buf_Alloc(u32 size) {
+    MenuChar *p = (MenuChar *)(gPauseTextBuf + gPauseTextUsed);
 
     gPauseTextUsed += size;
     return (gPauseTextUsed < 0x800) ? p : NULL;
 }
 /* Builds the uppercase copy of the element's string the first time it is needed. */
-void PauseUi_BuildText(E18c_ *t) {
+void PauseUi_BuildText(MenuSprite *t) {
     s32 i;
     u8 c;
 
-    if (t->buf == NULL) {
-        t->len = strlen(gLangText[t->id]);
-        t->buf = Buf_Alloc(t->len * 10);
-        for (i = 0; i < t->len; i++) {
-            c = gLangText[t->id][i];
+    if (t->chars == NULL) {
+        t->nChars = strlen(gLangText[t->langId]);
+        t->chars = Buf_Alloc(t->nChars * sizeof(MenuChar));
+        for (i = 0; i < t->nChars; i++) {
+            c = gLangText[t->langId][i];
             if (__ctype[c] & 4) {
-                t->buf[i * 10] = c - 0x20;
+                t->chars[i].ch = c - 0x20;
             } else {
-                t->buf[i * 10] = c;
+                t->chars[i].ch = c;
             }
         }
     }
 }
 
 /* Same as PauseUi_BuildText, for the second list. */
-void PauseUi_BuildText2(E18c_ *t) {
+void PauseUi_BuildText2(MenuSprite *t) {
     s32 i;
     u8 c;
 
-    if (t->buf == NULL) {
-        t->len = strlen(gLangText[t->id]);
-        t->buf = Buf_Alloc(t->len * 10);
-        for (i = 0; i < t->len; i++) {
-            c = gLangText[t->id][i];
+    if (t->chars == NULL) {
+        t->nChars = strlen(gLangText[t->langId]);
+        t->chars = Buf_Alloc(t->nChars * sizeof(MenuChar));
+        for (i = 0; i < t->nChars; i++) {
+            c = gLangText[t->langId][i];
             if (__ctype[c] & 4) {
-                t->buf[i * 10] = c - 0x20;
+                t->chars[i].ch = c - 0x20;
             } else {
-                t->buf[i * 10] = c;
+                t->chars[i].ch = c;
             }
         }
     }
 }
 
-void PauseUi_Load(TCB_ *t) {
+void PauseUi_Load(MenuObj *t) {
     u8 i;
 
-    for (i = 0; i < t->n1; i++) {
-        PauseUi_BuildText(&t->a1[i]);
+    for (i = 0; i < t->nSprites; i++) {
+        PauseUi_BuildText(&t->sprites[i]);
     }
-    for (i = 0; i < t->n2; i++) {
-        PauseUi_BuildText2(&t->a2[i]);
+    for (i = 0; i < t->nButtons; i++) {
+        PauseUi_BuildText2(&t->buttons[i]);
     }
 }
 
 
-void PauseUi_Unload(TCB_ *t) {
+void PauseUi_Unload(MenuObj *t) {
     u8 i;
 
-    for (i = 0; i < t->n1; i++) {
-        t->a1[i].buf = NULL;
+    for (i = 0; i < t->nSprites; i++) {
+        t->sprites[i].chars = NULL;
     }
-    for (i = 0; i < t->n2; i++) {
-        t->a2[i].buf = NULL;
+    for (i = 0; i < t->nButtons; i++) {
+        t->buttons[i].chars = NULL;
     }
 }
 
@@ -363,42 +367,40 @@ void PauseUi_EndFrame(void) {
     svcScreenEndFrame();
 }
 
-typedef struct { u8 pad0[2]; u8 n; u8 pad3; TextGlyphPos *glyphs; u8 pad8[0x10]; } PauseMenuLine;
-typedef struct { u8 pad[8]; u8 nTitle; u8 p9[3]; PauseMenuLine *title; u8 nItems; u8 p11[3]; PauseMenuLine *items; } PauseMenu;
 extern s32 (*svcFontDrawChar)(s32, u8, u16, u16, s32);
 extern void (*svcDraw2DSetColor)(s32, s32, s32);
 
-static inline void PauseUi_DrawLine(PauseMenuLine *l, u8 selected) {
+static inline void PauseUi_DrawLine(MenuSprite *l, u8 selected) {
     u8 j;
 
     if (selected) {
         svcDraw2DSetColor(0xFF, 0, 0);
     }
-    for (j = 0; j < l->n; j++) {
-        svcFontDrawChar(0, l->glyphs[j].a, l->glyphs[j].x, l->glyphs[j].y, 0);
+    for (j = 0; j < l->nChars; j++) {
+        svcFontDrawChar(0, l->chars[j].ch, l->chars[j].pos.x, l->chars[j].pos.y, 0);
     }
     if (selected) {
         svcDraw2DSetColor(0xFF, 0xFF, 0xFF);
     }
 }
 
-void PauseUi_DrawMenu(PauseMenu *m, u8 sel) {
+void PauseUi_DrawMenu(MenuObj *m, u8 sel) {
     u8 i;
     u8 j;
 
     svcDraw2DSetColor(0xFF, 0xFF, 0xFF);
-    for (i = 0; i < m->nTitle; i++) {
-        /* TODO(match-debt): &m->title[i] adds base + offset in the other order. */
-        PauseMenuLine *l = (PauseMenuLine *)(i * sizeof(PauseMenuLine) + (s32)m->title);
+    for (i = 0; i < m->nSprites; i++) {
+        /* TODO(match-debt): &m->sprites[i] adds base + offset in the other order. */
+        MenuSprite *l = (MenuSprite *)(i * sizeof(MenuSprite) + (s32)m->sprites);
 
         svcDraw2DSetColor(0, 0, 0xFF);
-        for (j = 0; j < l->n; j++) {
-            svcFontDrawChar(0, l->glyphs[j].a, l->glyphs[j].x, l->glyphs[j].y, 0);
+        for (j = 0; j < l->nChars; j++) {
+            svcFontDrawChar(0, l->chars[j].ch, l->chars[j].pos.x, l->chars[j].pos.y, 0);
         }
         svcDraw2DSetColor(0xFF, 0xFF, 0xFF);
     }
-    for (i = 0; i < m->nItems; i++) {
-        PauseUi_DrawLine(&m->items[i], sel == i);
+    for (i = 0; i < m->nButtons; i++) {
+        PauseUi_DrawLine(&m->buttons[i], sel == i);
     }
 }
 

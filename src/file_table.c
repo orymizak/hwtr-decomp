@@ -1,6 +1,7 @@
 #include "common.h"
 #include "ultra64.h"
 #include "pak.h"
+#include "input.h"
 #include "include_asm.h"
 
 typedef enum {
@@ -54,12 +55,6 @@ typedef struct {
     /* 0x45 */ u8 type;
 } AsyncRead; /* size = 0x48 */
 
-typedef struct {
-    /* 0x00 */ s32 unk00;
-    /* 0x04 */ u8 unk04[0x50];
-} PakState; /* size = 0x54 */
-
-extern PakState gRumbleState[];
 extern u8 D_80102220[];
 
 /* Every file in the ROM file area, in ROM order: symbol, name, type, stored size,
@@ -535,7 +530,7 @@ s32 Pak_Open(s32 port) {
                 D_800F1C9C[port] = PAK_STATE_CHANGED;
                 return PAK_STATE_CHANGED;
             case PFS_ERR_ID_FATAL:
-                gRumbleState[port].unk00 = 1;
+                gInput.pads[port].pak = INPUT_PAK_CONTROLLER;
                 D_800F1C9C[port] = PAK_STATE_DAMAGED;
                 return PAK_STATE_DAMAGED;
             case PFS_ERR_INCONSISTENT:
@@ -544,7 +539,7 @@ s32 Pak_Open(s32 port) {
                 return PAK_STATE_NONE;
         }
     }
-    if (gRumbleState[port].unk00 == 2) {
+    if (gInput.pads[port].pak == INPUT_PAK_RUMBLE) {
         nuContRmbModeSet(port, 0);
     }
     nuContPakFileOpenJis(handle, sPakGameName, sPakExtName, 0, 0);
@@ -554,7 +549,7 @@ s32 Pak_Open(s32 port) {
             case PFS_ERR_NOPACK:
                 Memory_Free(handle);
                 gFileSystem.handles[port] = NULL;
-                gRumbleState[port].unk00 = 0;
+                gInput.pads[port].pak = INPUT_PAK_NONE;
                 D_800F1C9C[port] = PAK_STATE_NONE;
                 return PAK_STATE_NONE;
             case PFS_ERR_NEW_PACK:
