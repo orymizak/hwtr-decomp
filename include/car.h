@@ -31,7 +31,7 @@ typedef struct {
     /* 0x6C */ f32 rate;
 } CarPoint; /* size = 0x70 */
 
-/* Room-system node and the object that links the car into rooms (see unit_39C90). */
+/* Room-system node and the object that links the car into rooms (see collision.c). */
 typedef struct CarRoomNode {
     /* 0x0 */ s32 key;
     /* 0x4 */ struct CarRoomNode *prev;

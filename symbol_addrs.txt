@@ -2825,7 +2825,7 @@ gParticlesAltBuf = 0x80138B10; // size:0x4
 gParticlesSparks = 0x80145488; // size:0x10
 gParticlesBuf = 0x8014C6FC; // size:0x4
 
-// L10: menus (unit_53B30 first half)
+// L10: menus (menu.c first half)
 gMenuDeltaTenthsTime = 0x800F6050; // size:0x28
 gMenuDeltaSecondsTime = 0x800F6078; // size:0x28
 gMenuCarScale = 0x800F60A0; // size:0x8

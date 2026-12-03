@@ -234,12 +234,17 @@ Each task proposes the final file name in the table below; R1 applies all rename
       state names, `gMainHeapStart = main_BSS_END`, `NUContPakFile`/typed `AsyncRead` in `file_table.c`,
       `gMenuFsm` on `include/fsm.h`. 3 match-debt kept (already documented). The user's Spanish `TODO`
       in `anim_track.c` is left for F2.
-- [ ] **R1** Apply the module renames (`hotwheelsturbo.yaml`, `Makefile`, `objdiff.json`,
-      `asm/data` names; scratch copy first, then `make clean && make`).
-- [ ] **F1** Global pass: shared types consolidated in `include/` (e.g., `unit_31E10` adopting
-      `include/ai.h` instead of local `AiSlotState`, `unit_69E80` adopting `include/menu.h`, `unit_72CF0` adopting `SndConfig` from
-      `include/snd.h`), `legibility_report.py` meets the
-      definition of done, `D_` left listed with reasons.
+- [x] **R1** (2026-12-02) Apply the module renames: all 188 `src/unit_*.c` files renamed
+      (45 game/audio modules from the table below, 5 `src/libmus/`, 16 `src/n_audio/`,
+      28 `src/nusys/`, 94 `src/libultra/{io,os,audio,gu,libc,sched}/`), updated
+      `hotwheelsturbo.yaml` (`c` + `rodata`), `Makefile`, `objdiff.json`, `report/us/`,
+      `tools/cc.py` (`rglob` for `asm/data/**/*.rodata.s`), and pruned 11 stale entries from
+      `tools/asm_allowlist.txt`. `legibility_report.py --check` passes (`0 src/unit_*.c`).
+- [ ] **F1** Global pass: shared types consolidated in `include/` (e.g., `car.c` adopting
+      `include/ai.h` instead of local `AiSlotState`, `menu_fsm.c` adopting `include/menu.h`,
+      `libmus/aud_thread.c` adopting `SndConfig` from `include/snd.h`, `menu.c` prototypes of
+      the `Menu_*`/`Scroller_*` functions), `legibility_report.py` meets the definition of done,
+      `D_` left listed with reasons.
 - [ ] **F2** Docs: READMEs (en/es/pt-BR), `METRICS.md`, final `SESSION.md` summary; Spanish
       history in `SESSION.md`, `MATCH_LOG.md`, other docs and tool messages translated to English; tag
       `legacy-1.0`.

@@ -46,7 +46,7 @@ class Refs:
     def table(self, sym):
         if self.tables is None:
             self.tables = {}
-            for path in Path("asm/data").glob("*.rodata.s"):
+            for path in Path("asm/data").rglob("*.rodata.s"):
                 current = None
                 for line in path.read_text().splitlines():
                     m = re.match(r"dlabel (\S+)", line)

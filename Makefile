@@ -20,24 +20,24 @@ OPTFLAGS := -O2
 CFLAGS   := -G0 -mips3 -mgp32 -mfp32 -Iinclude -Itools/ultralib/include
 
 $(BUILD)/src/lz.o: OPTFLAGS := -O0
-$(BUILD)/src/unit_6E0C0.o: OPTFLAGS := -O0
+$(BUILD)/src/boot.o: OPTFLAGS := -O0
 # __os{Pi,Si}CreateAccessQueue van insertadas en línea en __os{Pi,Si}GetAccess: estos archivos de libultra usan -O3.
-$(BUILD)/src/unit_792B0.o: OPTFLAGS := -O3
-$(BUILD)/src/unit_79630.o: OPTFLAGS := -O3
-$(BUILD)/src/unit_7AA80.o: OPTFLAGS := -O3
-$(BUILD)/src/unit_81B50.o: OPTFLAGS := -O3
-$(BUILD)/src/unit_82AB0.o: OPTFLAGS := -O3
-$(BUILD)/src/unit_81170.o: OPTFLAGS := -O3
-$(BUILD)/src/unit_7D3B0.o: OPTFLAGS := -O3
-$(BUILD)/src/unit_7D130.o: OPTFLAGS := -O3
-$(BUILD)/src/unit_7DE70.o: OPTFLAGS := -O3
-$(BUILD)/src/unit_7E0F0.o: OPTFLAGS := -O3
-$(BUILD)/src/unit_7C710.o: OPTFLAGS := -O3
-$(BUILD)/src/unit_7B750.o: OPTFLAGS := -O3
-$(BUILD)/src/unit_7A970.o: OPTFLAGS := -O3
-$(BUILD)/src/unit_7FD20.o: OPTFLAGS := -O3
+$(BUILD)/src/libultra/io/piacs.o: OPTFLAGS := -O3
+$(BUILD)/src/libultra/audio/drvrnew.o: OPTFLAGS := -O3
+$(BUILD)/src/libultra/audio/env.o: OPTFLAGS := -O3
+$(BUILD)/src/libultra/io/pfsreadwritefile.o: OPTFLAGS := -O3
+$(BUILD)/src/libultra/io/contpfs.o: OPTFLAGS := -O3
+$(BUILD)/src/libultra/io/motor.o: OPTFLAGS := -O3
+$(BUILD)/src/libultra/io/controller.o: OPTFLAGS := -O3
+$(BUILD)/src/libultra/io/contreaddata.o: OPTFLAGS := -O3
+$(BUILD)/src/libultra/gu/mtxutil.o: OPTFLAGS := -O3
+$(BUILD)/src/libultra/gu/perspective.o: OPTFLAGS := -O3
+$(BUILD)/src/libultra/audio/save.o: OPTFLAGS := -O3
+$(BUILD)/src/libultra/audio/resample.o: OPTFLAGS := -O3
+$(BUILD)/src/libultra/audio/auxbus.o: OPTFLAGS := -O3
+$(BUILD)/src/libultra/io/siacs.o: OPTFLAGS := -O3
 # osSpTaskLoad lleva insertado _VirtualToPhysicalTask (estático): -O3.
-$(BUILD)/src/unit_7EFB0.o: OPTFLAGS := -O3
+$(BUILD)/src/libultra/io/sptask.o: OPTFLAGS := -O3
 
 # KMC libc: -O1 (ldiv.c comes from ultralib and uses the default -O2).
 $(BUILD)/src/libc/math.o: OPTFLAGS := -O1
