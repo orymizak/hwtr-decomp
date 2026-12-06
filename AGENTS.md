@@ -240,11 +240,14 @@ Each task proposes the final file name in the table below; R1 applies all rename
       `hotwheelsturbo.yaml` (`c` + `rodata`), `Makefile`, `objdiff.json`, `report/us/`,
       `tools/cc.py` (`rglob` for `asm/data/**/*.rodata.s`), and pruned 11 stale entries from
       `tools/asm_allowlist.txt`. `legibility_report.py --check` passes (`0 src/unit_*.c`).
-- [ ] **F1** Global pass: shared types consolidated in `include/` (e.g., `car.c` adopting
-      `include/ai.h` instead of local `AiSlotState`, `menu_fsm.c` adopting `include/menu.h`,
-      `libmus/aud_thread.c` adopting `SndConfig` from `include/snd.h`, `menu.c` prototypes of
-      the `Menu_*`/`Scroller_*` functions), `legibility_report.py` meets the definition of done,
-      `D_` left listed with reasons.
+- [x] **F1** (2026-12-06) Global pass: shared types consolidated in `include/` (`car.c` adopting
+      `include/ai.h` for `AiPath`/`BldRespawn` instead of `AiSlotState`/`RespawnRec_`,
+      `menu_fsm.c` adopting `include/menu.h`, `libmus/aud_thread.c` adopting `SndConfig` from
+      `include/snd.h`, `Menu_*`/`Scroller_*` prototypes moved to `include/menu.h` and pruned
+      from `menu.c`/`save.c`; `CarsResult_` kept in `car.c` for GCC 2.7.2 matching),
+      `legibility_report.py --check` passes (`0 D_`/`func_`/`unk`/`src/unit_*.c`; only the 6
+      RSP microcode offsets inside `assets/rsp_text.bin` remain as `D_` in `symbol_addrs.txt`/
+      `undefined_syms.txt`).
 - [ ] **F2** Docs: READMEs (en/es/pt-BR), `METRICS.md`, final `SESSION.md` summary; Spanish
       history in `SESSION.md`, `MATCH_LOG.md`, other docs and tool messages translated to English; tag
       `legacy-1.0`.

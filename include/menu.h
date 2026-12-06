@@ -201,4 +201,26 @@ enum {
     MENU_OBJ_UNLOCKS       = 32
 };
 
+/* Menu resource, layout, animation, input, and scroller helpers (save.c, menu_fsm.c, menu_input.c, lang.c). */
+void Menu_LayoutAll(void);
+void Menu_PrepareEnter(MenuObj *t);
+void Menu_PrepareLeave(MenuObj *t);
+void Menu_ResetAllPos(void);
+void Menu_Animate(MenuObj *t, u8 i);
+void Menu_LoadModels(MenuObj *menu);
+void Menu_FreeModels(void);
+void Menu_StartEnter(MenuObj *t);
+void Menu_StartLeave(MenuObj *t);
+void Menu_ResetTexts(MenuObj *t);
+void Menu_LayoutTexts(MenuObj *t);
+void Menu_ResetState(void);
+void Menu_FreeFonts(void);
+void Menu_Nop(MenuObj *a);
+void Menu_FreeAll(void);
+void Menu_Advance(void);
+u8 Menu_HandlePad1(u16 mask);
+u8 Menu_HandlePad2(u16 mask);
+void Scroller_Reset(MenuScroller *s);
+void Scroller_Draw(MenuScroller *s, u8 fast);
+
 #endif

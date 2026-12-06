@@ -11,8 +11,6 @@ s32 strcmp(const char *, const char *);
 extern s8 gUnlockBitMap[];
 extern u8 gPakUsable[];
 void MenuFont_LoadAll(void);
-void Menu_LayoutAll(void);
-void Menu_ResetAllPos(void);
 extern s32 gMenuAnimTime[];
 extern u8 gNameListCount;
 extern void *gNameList[];
@@ -49,8 +47,6 @@ extern GameSave gSaves[4];
 extern s32 (*sysRandRange)(s32);
 s32 Password_Encode();
 extern s32 (*sysWorldFree)(s32);
-void Menu_PrepareEnter(MenuObj *);
-void Menu_PrepareLeave(MenuObj *);
 void MenuModels_StartLeave(MenuObj *);
 s32 MenuFont_FreeAll();
 
@@ -1257,6 +1253,6 @@ s32 MenuButton_IsSettled(MenuSprite *t) {
     return 1;
 }
 
-void Menu_Nop(s32 a) {
+void Menu_Nop(MenuObj *a) {
     s32 x[4];
 }

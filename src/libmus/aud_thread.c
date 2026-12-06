@@ -1,27 +1,6 @@
 #include "common.h"
-#include "n_audio.h"
+#include "snd.h"
 #include "include_asm.h"
-
-/* N64 Sound Tools (libmus) musConfig layout. */
-typedef struct {
-    /* 0x00 */ u32 controlFlag;
-    /* 0x04 */ s32 channels;
-    /* 0x08 */ void *sched;
-    /* 0x0C */ s32 threadPriority;
-    /* 0x10 */ u8 *heap;
-    /* 0x14 */ s32 heapLength;
-    /* 0x18 */ u8 *ptr;
-    /* 0x1C */ u8 *wbk;
-    /* 0x20 */ void *defaultFxbank;
-    /* 0x24 */ s32 fifoLength;
-    /* 0x28 */ s32 synUpdates;
-    /* 0x2C */ s32 synOutputRate;
-    /* 0x30 */ s32 synRspCmds;
-    /* 0x34 */ s32 synRetraceCount;
-    /* 0x38 */ s32 synNumDmaBufs;
-    /* 0x3C */ s32 synDmaBufSize;
-    /* 0x40 */ void *diskromHandle;
-} SndConfig;
 
 typedef struct { s32 data; s32 samples; } SndAudioBuf;
 

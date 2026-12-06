@@ -1,59 +1,8 @@
 #include "common.h"
 #include "ultra64.h"
 #include "math.h"
-
-/* Menu per-character glyph slot (0x0A). */
-typedef struct {
-    /* 0x00 */ u8 c;
-    /* 0x01 */ u8 pad01[9];
-} MenuChar; /* size = 0x0A */
-
-/* Static text entry inside a MenuObj (0x2C). */
-typedef struct {
-    /* 0x00 */ char str[0x18];
-    /* 0x18 */ u8 nChars;
-    /* 0x19 */ u8 pad19[3];
-    /* 0x1C */ MenuChar *chars;
-    /* 0x20 */ u8 pad20[0xC];
-} MenuText; /* size = 0x2C */
-
-/* Localized sprite/button text entry inside a MenuObj (0x18). */
-typedef struct {
-    /* 0x00 */ u16 langId;
-    /* 0x02 */ u8 len;
-    /* 0x03 */ u8 pad03;
-    /* 0x04 */ MenuChar *chars;
-    /* 0x08 */ u8 pad08[0x10];
-} MenuSprite; /* size = 0x18 */
-
-/* Editable input field entry inside a MenuObj (0x14). */
-typedef struct {
-    /* 0x00 */ char *buf;
-    /* 0x04 */ s16 len;
-    /* 0x06 */ u8 pad06[0xB];
-    /* 0x11 */ u8 cursor;
-    /* 0x12 */ u8 pad12[2];
-} MenuField; /* size = 0x14 */
-
-/* Top-level menu screen resource descriptor (entries of gMenuObjs[33]). */
-typedef struct {
-    /* 0x00 */ u8 nText;
-    /* 0x01 */ u8 pad01[3];
-    /* 0x04 */ MenuText *text;
-    /* 0x08 */ u8 nSprites;
-    /* 0x09 */ u8 pad09[3];
-    /* 0x0C */ MenuSprite *sprites;
-    /* 0x10 */ u8 nButtons;
-    /* 0x11 */ u8 pad11[3];
-    /* 0x14 */ MenuSprite *buttons;
-    /* 0x18 */ u8 nFields;
-    /* 0x19 */ u8 pad19[3];
-    /* 0x1C */ MenuField *fields;
-    /* 0x20 */ u8 nModels;
-    /* 0x21 */ u8 pad21[3];
-    /* 0x24 */ void *modelNames;
-    /* 0x28 */ void *modelStates;
-} MenuObj;
+#include "menu.h"
+#include "fsm.h"
 
 /* Track 3D sound event descriptor loaded from the .SCN file (0x0C). */
 typedef struct {
@@ -66,8 +15,6 @@ typedef struct {
     /* 0x0A */ u8 volA;     /* primary volume (0-255) */
     /* 0x0B */ u8 volB;     /* secondary volume (0-255) */
 } TrackSfxDef; /* size = 0x0C */
-
-#include "fsm.h"
 
 extern MenuObj *gMenuObjs[];
 extern char *gLangText[];
@@ -108,24 +55,24 @@ s32 MenuTexts_Alloc(void) {
                 n->chars = (MenuChar *)Memory_Alloc(0xF0);
             }
             t = (MenuText *)(j * sizeof(MenuText) + (s32)gMenuObjs[i]->text);
-            t->nChars = strlen(t->str);
+            t->nChars = strlen(t->text);
             if (t->nChars != 0) {
                 if (t->nChars > 24) {
                     t->nChars = 24;
                 }
                 for (k = 0; k < t->nChars; k++) {
-                    t->chars[k].c = t->str[k];
+                    t->chars[k].ch = t->text[k];
                 }
             }
         }
         for (j = 0; j < gMenuObjs[i]->nSprites; j++) {
             s = (MenuSprite *)(j * sizeof(MenuSprite) + (s32)gMenuObjs[i]->sprites);
             if (s->chars == NULL) {
-                s->len = strlen(gLangText[s->langId]);
-                if (s->len != 0) {
-                    s->chars = (MenuChar *)Memory_Alloc(s->len * sizeof(MenuChar));
-                    for (k = 0; k < s->len; k++) {
-                        s->chars[k].c = gLangText[s->langId][k];
+                s->nChars = strlen(gLangText[s->langId]);
+                if (s->nChars != 0) {
+                    s->chars = (MenuChar *)Memory_Alloc(s->nChars * sizeof(MenuChar));
+                    for (k = 0; k < s->nChars; k++) {
+                        s->chars[k].ch = gLangText[s->langId][k];
                     }
                 }
             }
@@ -133,10 +80,10 @@ s32 MenuTexts_Alloc(void) {
         for (j = 0; j < gMenuObjs[i]->nButtons; j++) {
             s = (MenuSprite *)(j * sizeof(MenuSprite) + (s32)gMenuObjs[i]->buttons);
             if (s->chars == NULL) {
-                s->len = strlen(gLangText[s->langId]);
-                s->chars = (MenuChar *)Memory_Alloc(s->len * sizeof(MenuChar));
-                for (k = 0; k < s->len; k++) {
-                    s->chars[k].c = gLangText[s->langId][k];
+                s->nChars = strlen(gLangText[s->langId]);
+                s->chars = (MenuChar *)Memory_Alloc(s->nChars * sizeof(MenuChar));
+                for (k = 0; k < s->nChars; k++) {
+                    s->chars[k].ch = gLangText[s->langId][k];
                 }
             }
         }
@@ -185,7 +132,7 @@ void MenuFields_AllocBuffers(void) {
     for (i = 0; i < 33; i++) {
         for (j = 0; j < gMenuObjs[i]->nFields; j++) {
             if (gMenuObjs[i]->fields[j].buf == NULL) {
-                gMenuObjs[i]->fields[j].buf = (char *)Memory_Alloc(gMenuObjs[i]->fields[j].len);
+                gMenuObjs[i]->fields[j].buf = (u8 *)Memory_Alloc(gMenuObjs[i]->fields[j].len);
                 for (k = 0; k < gMenuObjs[i]->fields[j].len; k++) {
                     gMenuObjs[i]->fields[j].buf[k] = '_';
                 }
@@ -206,13 +153,13 @@ void MenuObjs_CopyTexts(void) {
             /* TODO(match-debt): integer address math (offset first) instead of &text[j];
              * only this operand order matches the original addu. */
             t = (MenuText *)(j * sizeof(MenuText) + (s32)gMenuObjs[i]->text);
-            t->nChars = strlen(t->str);
+            t->nChars = strlen(t->text);
             if (t->nChars != 0) {
                 if (t->nChars > 24) {
                     t->nChars = 24;
                 }
                 for (k = 0; k < t->nChars; k++) {
-                    t->chars[k].c = t->str[k];
+                    t->chars[k].ch = t->text[k];
                 }
             }
         }
@@ -227,7 +174,7 @@ void MenuObjs_Alloc(void) {
     for (i = 0; i < 33; i++) {
         m = gMenuObjs[i];
         if (m->nModels != 0 && m->modelStates == NULL) {
-            gMenuObjs[i]->modelStates = Memory_Alloc(m->nModels * 0x34);
+            gMenuObjs[i]->modelStates = (MenuModelState *)Memory_Alloc(m->nModels * sizeof(MenuModelState));
         }
     }
     MenuFields_AllocBuffers();

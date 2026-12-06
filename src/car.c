@@ -4,7 +4,7 @@
 #include "car.h"
 #include "physics.h"
 #include "race.h"
-typedef struct { s32 d[0x22]; } AiSlotState;
+#include "ai.h"
 extern void (*svcModelWreck)(u8, u8, Vec3f);
 extern void (*sysInputRumble)(u8, u8);
 extern void (*audCarSndSetLoopCVolume)(u8, f32);
@@ -23,8 +23,6 @@ void Car_UpdateWheelSpin(Car *);
 void Car_UpdateAirTricks(Car *, f32);
 void Car_Unstick(u8 *);
 void Car_Respawn();
-void Ai_RestoreSlot(u8 *, u8 *);
-AiSlotState *Ai_GetSlot(u8 *);
 void RigidBody_Integrate(void *, f32);
 void Mtx3_Orthonormalize(void *);
 extern void (*sysInputUpdate)(s32);
@@ -58,7 +56,6 @@ void Car_ComputeMass(Car *car);
 void RigidBody_Init(void *rb, f32 mass, f32 ex, f32 ey, f32 ez, Vec3f zero);
 void Quat_ToMtx3(Quat q, Mtx3f *m);
 u8 Bld_GetStartPos(u8 grid, Vec3f *pos);
-void Ai_InitRacer(Car *car, u8 grid, RaceSetup *cfg);
 void Race_LoadProgressStep(void);
 
 u8 Cars_Init(RaceSetup *cfg) {
@@ -713,7 +710,7 @@ void Car_UpdateOnPath(Car *p, f32 dt) {
 
     if (p->respawnPending != 0) {
         Car_Respawn();
-        Ai_RestoreSlot(p, p->savedState);
+        Ai_RestoreSlot(p, (AiPath *)p->savedState);
         p->respawnPending = 0;
     }
     f = 0;
@@ -733,7 +730,7 @@ void Car_UpdateOnPath(Car *p, f32 dt) {
         p->savedRot.m[2][1] = p->rot.m[2][1];
         p->savedRot.m[2][2] = p->rot.m[2][2];
         p->savedRoom = p->roomObj->list->key;
-        *(AiSlotState *)p->savedState = *Ai_GetSlot(p);
+        *(AiPath *)p->savedState = *Ai_GetSlot(p);
     }
     if (p->crashed != 0 || p->finished != 0) {
         RigidBody_Integrate((u8 *)&p->m2C, dt);
@@ -746,8 +743,6 @@ void Car_UpdateUnused(void) {
 }
 
 extern void (*svcModelFlashOff)(u8);
-void Ai_Update(s32);
-void Ai_SyncCars(void);
 void Cars_UpdatePositions(u32);
 
 void Cars_Update(u32 dt) {
@@ -929,9 +924,7 @@ void Car_UpdatePoints(Car *car) {
     }
 }
 
-/* Respawn point returned by Bld_FindRecord: room, position and forward direction. */
-typedef struct { u16 room; u16 key; Vec3f pos; Vec3f dir; } RespawnRec_;
-u8 Bld_FindRecord(u32 time, u32 n, Vec3f *pts, RespawnRec_ *out);
+u8 Bld_FindRecord(u32 time, u32 n, Vec3f *pts, BldRespawn *out);
 void Debris_RemoveForCar(void *c);
 extern void (*svcModelRepair)(u8);
 void Coll_SetCarRoom(u8 *obj, s32 room);
@@ -941,7 +934,7 @@ void Pickup_ClearCar(u8 *o);
 /* Puts car c back on the track: a racing car takes the recorded respawn point that is farthest
  * from the other cars, as position and orientation (right, forward, up); then the car is reset. */
 void Car_Respawn(Car *c) {
-    RespawnRec_ rec;
+    BldRespawn rec;
     Vec3f r;
     Vec3f f;
     Vec3f u;
