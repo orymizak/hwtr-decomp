@@ -253,7 +253,13 @@ Each task proposes the final file name in the table below; R1 applies all rename
       `CREDITS.md`, `MECHANICS.md`, `PS1_XREF.md`, `tools/match/{README,PATTERNS}.md`,
       `tools/REMASTER_HD.md`) and tool/source comments/messages translated to English
       (`legibility_report.py`: `0 es`); tag `legacy-1.0`.
-- [ ] **F3** (optional) Absolute zero.
+- [x] **F3** (2026-12-06) Absolute zero: named all 6 RSP F3DEX2 microcode text/data symbol pairs
+      (`gsp{F3DEX2,L3DEX2,F3DEX2_Rej,F3DEX2_NoN,F3DLX2_Rej,S2DEX2}_fifo{Text,Data}Start`) in
+      `symbol_addrs.txt`, `undefined_syms.txt`, `asm/data/928B0.data.s`, and `asm/data/9D440.data.s`
+      (0 `D_`/`func_`/`unk` anywhere in `symbol_addrs.txt`, `undefined_syms.txt`, `include/`, or
+      `src/`), and named the remaining hex-offset fields in `RigidBody` (`include/physics.h`:
+      `gravityMag`, `centerOffset`, `sleepFrames`) and `Car` (`include/car.h`: `inertia`,
+      `centerOffset`, `angMom`, `frozen`, `sleepFrames`, `hasGroundNormal`) across all 8 callers.
 
 ### After `legacy-1.0`
 

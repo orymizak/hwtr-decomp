@@ -133,9 +133,9 @@ void Ai_Step(u32 dtMs) {
             car->impulse.x *= car->scale / dt;
             car->impulse.y *= car->scale / dt;
             car->impulse.z *= car->scale / dt;
-            car->vE4.x = car->groundNormal.x * (spin * car->scale);
-            car->vE4.y = car->groundNormal.y * (spin * car->scale);
-            car->vE4.z = car->groundNormal.z * (spin * car->scale);
+            car->angMom.x = car->groundNormal.x * (spin * car->scale);
+            car->angMom.y = car->groundNormal.y * (spin * car->scale);
+            car->angMom.z = car->groundNormal.z * (spin * car->scale);
         }
     }
 
@@ -167,7 +167,7 @@ void Ai_Step(u32 dtMs) {
         car = ai->car;
         if (car->crashed == 0 && car->finished == 0 && car->state == 1 && ai->active != 0) {
             f32 h;
-            while (!Bld_StepRacer(&ai->path, ai->stepDist, car->b744, *(Vec4f *)&car->groundNormal)) {
+            while (!Bld_StepRacer(&ai->path, ai->stepDist, car->hasGroundNormal, *(Vec4f *)&car->groundNormal)) {
                 for (j = 0; j < 2; j++) {
                     weight[j] = 0;
                     cand[j] = 0;
@@ -536,7 +536,7 @@ void Ai_Step(u32 dtMs) {
                 ai->upSmooth.x = car->rot.m[0][2];
                 ai->upSmooth.y = car->rot.m[1][2];
                 ai->upSmooth.z = car->rot.m[2][2];
-            } else if (car->b744 != 0) {
+            } else if (car->hasGroundNormal != 0) {
                 ai->upSmooth = car->groundNormal;
             } else {
                 ai->upSmooth.x = 0.0f;
@@ -967,13 +967,13 @@ void Ai_SyncCars(void) {
             car->impulse.y = 0.0f;
             car->impulse.z = 0.0f;
         }
-        if (car->vE4.x < 0.0f || 0.0f < car->vE4.x || car->vE4.y < 0.0f || 0.0f < car->vE4.y || car->vE4.z < 0.0f || 0.0f < car->vE4.z) {
-            gAi[i].angTorque.x = car->vE4.x + gAi[i].angTorque.x;
-            gAi[i].angTorque.y = car->vE4.y + gAi[i].angTorque.y;
-            gAi[i].angTorque.z = car->vE4.z + gAi[i].angTorque.z;
-            car->vE4.x = 0.0f;
-            car->vE4.y = 0.0f;
-            car->vE4.z = 0.0f;
+        if (car->angMom.x < 0.0f || 0.0f < car->angMom.x || car->angMom.y < 0.0f || 0.0f < car->angMom.y || car->angMom.z < 0.0f || 0.0f < car->angMom.z) {
+            gAi[i].angTorque.x = car->angMom.x + gAi[i].angTorque.x;
+            gAi[i].angTorque.y = car->angMom.y + gAi[i].angTorque.y;
+            gAi[i].angTorque.z = car->angMom.z + gAi[i].angTorque.z;
+            car->angMom.x = 0.0f;
+            car->angMom.y = 0.0f;
+            car->angMom.z = 0.0f;
         }
     }
 }
@@ -1085,9 +1085,9 @@ void Ai_InitRacer(Car *car, u8 grid, RaceSetup *cfg) {
     car->impulse.x = 0.0f;
     car->impulse.y = 0.0f;
     car->impulse.z = 0.0f;
-    car->vE4.x = 0.0f;
-    car->vE4.y = 0.0f;
-    car->vE4.z = 0.0f;
+    car->angMom.x = 0.0f;
+    car->angMom.y = 0.0f;
+    car->angMom.z = 0.0f;
     car->up.z = -1.0f;
 
     gAi[car->id].impForce.x = 0.0f;

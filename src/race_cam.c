@@ -136,9 +136,9 @@ void RaceCam_Update(u32 dt) {
         }
         vis = 1;
         car = Car_Get((*cam).car);
-        pos.x = car->pos.x + car->v8C.x;
-        pos.y = car->pos.y + car->v8C.y;
-        pos.z = car->pos.z + car->v8C.z;
+        pos.x = car->pos.x + car->centerOffset.x;
+        pos.y = car->pos.y + car->centerOffset.y;
+        pos.z = car->pos.z + car->centerOffset.z;
         m[0][0] = car->rot.m[0][0];
         m[0][1] = car->rot.m[0][1];
         m[0][2] = car->rot.m[0][2];
@@ -151,7 +151,7 @@ void RaceCam_Update(u32 dt) {
         vel = car->vel;
         flags = car->flags;
         if (Race_GetPhase() != 0) {
-            vis = car->b13C;
+            vis = car->frozen;
         }
         wheelsOnGround = car->wheelsOnGround;
         boosted = car->boosted;
@@ -195,7 +195,7 @@ void RaceCam_Update(u32 dt) {
                 }
                 f = vel;
                 VEC3_NORMALIZE(f);
-                if (car->b744 == 0) {
+                if (car->hasGroundNormal == 0) {
                     u.x = 0.0f;
                     u.y = 0.0f;
                     u.z = 1.0f;

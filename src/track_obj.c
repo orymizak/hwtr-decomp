@@ -85,9 +85,9 @@ s32 TrackObj_Init(void) {
             e->body->r.m[2][0] = m[6];
             e->body->r.m[2][1] = m[7];
             e->body->r.m[2][2] = m[8];
-            e->body->pos.x = pos.x - e->body->f60.x;
-            e->body->pos.y = pos.y - e->body->f60.y;
-            e->body->pos.z = pos.z - e->body->f60.z;
+            e->body->pos.x = pos.x - e->body->centerOffset.x;
+            e->body->pos.y = pos.y - e->body->centerOffset.y;
+            e->body->pos.z = pos.z - e->body->centerOffset.z;
             e->body->frozen = 1;
         }
         Coll_Register(e);
@@ -137,9 +137,9 @@ void TrackObj_Update(void) {
             if (e->body->frozen == 0) {
                 RigidBody_Integrate(e->body, 0.01f);
                 Mtx3_Orthonormalize(&e->body->r);
-                v[0] = e->body->pos.x + e->body->f60.x;
-                v[1] = e->body->pos.y + e->body->f60.y;
-                v[2] = e->body->pos.z + e->body->f60.z;
+                v[0] = e->body->pos.x + e->body->centerOffset.x;
+                v[1] = e->body->pos.y + e->body->centerOffset.y;
+                v[2] = e->body->pos.z + e->body->centerOffset.z;
                 svcTrackSetLinkTransform(i, v[0], v[1], v[2], &e->body->r);
             }
             e->state = e->body->frozen;

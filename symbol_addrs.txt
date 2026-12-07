@@ -2516,12 +2516,18 @@ gModelBoostDLPhys = 0x000F1EB8; // absolute:True
 gModelShadowDLPhys = 0x000F1F20; // absolute:True
 gVtxSegment = 0x03000000; // absolute:True
 gTrackDisplayNames = 0x800F9FE0; // size:0x30
-D_800E87D0 = 0x800E87D0;
-D_800E9B60 = 0x800E9B60;
-D_800EACF0 = 0x800EACF0;
-D_800EBE80 = 0x800EBE80;
-D_800ED210 = 0x800ED210;
-D_800EE3A0 = 0x800EE3A0;
+gspF3DEX2_fifoTextStart = 0x800E87D0;
+gspL3DEX2_fifoTextStart = 0x800E9B60;
+gspF3DEX2_Rej_fifoTextStart = 0x800EACF0;
+gspF3DEX2_NoN_fifoTextStart = 0x800EBE80;
+gspF3DLX2_Rej_fifoTextStart = 0x800ED210;
+gspS2DEX2_fifoTextStart = 0x800EE3A0;
+gspF3DEX2_fifoDataStart = 0x800FCFD0;
+gspL3DEX2_fifoDataStart = 0x800FD3F0;
+gspF3DEX2_Rej_fifoDataStart = 0x800FD7E0;
+gspF3DEX2_NoN_fifoDataStart = 0x800FDBF0;
+gspF3DLX2_Rej_fifoDataStart = 0x800FE010;
+gspS2DEX2_fifoDataStart = 0x800FE420;
 
 // U2a: libultra/libaudio data, named after ultralib (function-local statics as <function>_<name>)
 osCartRomInit_first = 0x800FB2D0; // size:0x4

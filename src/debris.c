@@ -224,9 +224,9 @@ void Debris_SpawnFromCar(Car *c) {
         p->colRot.m[2][0] = p->body.r.m[2][0];
         p->colRot.m[2][1] = p->body.r.m[2][1];
         p->colRot.m[2][2] = p->body.r.m[2][2];
-        p->colPos.x = p->body.pos.x + p->body.f60.x;
-        p->colPos.y = p->body.pos.y + p->body.f60.y;
-        p->colPos.z = p->body.pos.z + p->body.f60.z;
+        p->colPos.x = p->body.pos.x + p->body.centerOffset.x;
+        p->colPos.y = p->body.pos.y + p->body.centerOffset.y;
+        p->colPos.z = p->body.pos.z + p->body.centerOffset.z;
         p->colHalfX = e->w * 0.5f;
         p->colHalfY = e->h * 0.5f;
         p->colHalfZ = e->h * 0.5f;

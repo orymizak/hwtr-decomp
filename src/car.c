@@ -83,7 +83,7 @@ u8 Cars_Init(RaceSetup *cfg) {
         offset.x = 0.0f;
         offset.y = 0.0f;
         offset.z = 0.0f;
-        RigidBody_Init(&gCars[i].m2C, gCars[i].k[0], gCars[i].extent.x, gCars[i].extent.y, gCars[i].extent.z, offset);
+        RigidBody_Init(&gCars[i].inertia, gCars[i].k[0], gCars[i].extent.x, gCars[i].extent.y, gCars[i].extent.z, offset);
         Quat_ToMtx3(q, &m);
         gCars[i].rot.m[0][0] = m.m[0][0];
         gCars[i].rot.m[0][1] = m.m[1][0];
@@ -107,9 +107,9 @@ u8 Cars_Init(RaceSetup *cfg) {
             startPos.x += offset.x;
             startPos.y += offset.y;
             startPos.z += offset.z;
-            gCars[i].pos.x = startPos.x - gCars[i].v8C.x;
-            gCars[i].pos.y = startPos.y - gCars[i].v8C.y;
-            gCars[i].pos.z = startPos.z - gCars[i].v8C.z;
+            gCars[i].pos.x = startPos.x - gCars[i].centerOffset.x;
+            gCars[i].pos.y = startPos.y - gCars[i].centerOffset.y;
+            gCars[i].pos.z = startPos.z - gCars[i].centerOffset.z;
         } else {
             h = MAX(gCars[i].k[15], gCars[i].k[21]);
             offset = gCars[i].center;
@@ -129,12 +129,12 @@ u8 Cars_Init(RaceSetup *cfg) {
             offset.x = startPos.x + tmp.x;
             offset.y = startPos.y + tmp.y;
             offset.z = startPos.z + tmp.z;
-            gCars[i].pos.x = offset.x - gCars[i].v8C.x;
-            gCars[i].pos.y = offset.y - gCars[i].v8C.y;
-            gCars[i].pos.z = offset.z - gCars[i].v8C.z;
+            gCars[i].pos.x = offset.x - gCars[i].centerOffset.x;
+            gCars[i].pos.y = offset.y - gCars[i].centerOffset.y;
+            gCars[i].pos.z = offset.z - gCars[i].centerOffset.z;
         }
 
-        svcModelSetTransform(i, &startPos, (Mtx3f *)((u8 *)&gCars[i].m2C + 0x94));
+        svcModelSetTransform(i, &startPos, (Mtx3f *)((u8 *)&gCars[i].inertia + 0x94));
         gCars[i].turbos = 3;
         gCars[i].airborne = 0;
         gCars[i].totalAirTime = 0;
@@ -497,7 +497,7 @@ void Car_AirControl(Car *car) {
     }
 
     car->airCtrlActive = 1;
-    Vec3_Scale_AC_(&car->vE4, &car->vE4, 0.98f);
+    Vec3_Scale_AC_(&car->angMom, &car->angMom, 0.98f);
     sPitch = car->scale;
     sYaw = sPitch;
     sRoll = sPitch;
@@ -530,7 +530,7 @@ void Car_AirControl(Car *car) {
     iPitch = car->extent.y * car->extent.y + car->extent.z * car->extent.z;
     iYaw = car->extent.x * car->extent.x + car->extent.z * car->extent.z;
     iRoll = car->extent.x * car->extent.x + car->extent.y * car->extent.y;
-    Vec3_Add_AC_(&center, &car->pos, &car->v8C);
+    Vec3_Add_AC_(&center, &car->pos, &car->centerOffset);
     m[0][0] = car->rot.m[0][0];
     m[0][1] = car->rot.m[0][1];
     m[0][2] = car->rot.m[0][2];
@@ -567,7 +567,7 @@ void Car_AirControl(Car *car) {
         Vec3_Neg_AC_(&f1);
         push_AC_(car, &pt1, &f1, &r, &tq2);
 
-        RigidBody_ConstrainSpin(&car->m2C, 1);
+        RigidBody_ConstrainSpin(&car->inertia, 1);
     } else if (ABSF_AC_(roll) > ABSF_AC_(yaw) && ABSF_AC_(roll) > ABSF_AC_(pitch)) {
         Vec3_Scale_AC_(&f2, &right, iRoll);
         Vec3_Scale_AC_(&pt2, &up, sRoll);
@@ -579,7 +579,7 @@ void Car_AirControl(Car *car) {
         Vec3_Neg_AC_(&f2);
         push_AC_(car, &pt2, &f2, &r, &tq1);
 
-        RigidBody_ConstrainSpin(&car->m2C, 2);
+        RigidBody_ConstrainSpin(&car->inertia, 2);
     } else if (ABSF_AC_(pitch) > ABSF_AC_(yaw) && ABSF_AC_(pitch) > ABSF_AC_(roll)) {
         Vec3_Scale_AC_(&f3, &fwd, iPitch);
         Vec3_Scale_AC_(&pt3, &up, sPitch);
@@ -591,7 +591,7 @@ void Car_AirControl(Car *car) {
         Vec3_Neg_AC_(&f3);
         push_AC_(car, &pt3, &f3, &r, &tq1);
 
-        RigidBody_ConstrainSpin(&car->m2C, 0);
+        RigidBody_ConstrainSpin(&car->inertia, 0);
     }
 }
 
@@ -653,7 +653,7 @@ void Car_UpdatePhysics(Car *p, f32 dt) {
                 p->impulse.z *= 0.9f;
             }
         }
-        if (p->b13C == 0) {
+        if (p->frozen == 0) {
             Car_Simulate(p);
         }
         if (p->wheelsOnGround == 0) {
@@ -666,14 +666,14 @@ void Car_UpdatePhysics(Car *p, f32 dt) {
     if ((p->flags & 1) && p->airborne != 0 && p->airTime > 500 && p->vel.z > 0.0f) {
         f = RaceClock_Get() - p->lastHitTime > 500;
     }
-    RigidBody_Integrate((u8 *)&p->m2C, dt);
+    RigidBody_Integrate((u8 *)&p->inertia, dt);
     if (f && p->vel.z < 0.0f && svcRandRange(2) == 0) {
         Replay_Record();
     }
     if ((p->flags & 1) && p->crashed != 0 && p->crashTime == 500 && svcRandRange(2) == 0) {
         Replay_Record();
     }
-    if (p->b13C == 0) {
+    if (p->frozen == 0) {
         Mtx3_Orthonormalize((u8 *)&p->rot);
         Car_UpdateWheelSpin(p);
     }
@@ -682,7 +682,7 @@ void Car_UpdatePhysics(Car *p, f32 dt) {
             Car_UpdateAirTricks(p, dt);
         }
         if (p->throttle < 0.0f || p->throttle > 0.0f || p->brake < 0.0f || p->brake > 0.0f) {
-            p->b13C = 0;
+            p->frozen = 0;
         }
     }
     if (p->engine.reverse != 0) {
@@ -733,7 +733,7 @@ void Car_UpdateOnPath(Car *p, f32 dt) {
         *(AiPath *)p->savedState = *Ai_GetSlot(p);
     }
     if (p->crashed != 0 || p->finished != 0) {
-        RigidBody_Integrate((u8 *)&p->m2C, dt);
+        RigidBody_Integrate((u8 *)&p->inertia, dt);
         Mtx3_Orthonormalize((u8 *)&p->rot);
     }
 }
@@ -947,9 +947,9 @@ void Car_Respawn(Car *c) {
         n = 0;
         for (i = 0; i < (u32)gCarCount; i++) {
             if (&gCars[i] != c) {
-                pts[n].x = gCars[i].pos.x + gCars[i].v8C.x;
-                pts[n].y = gCars[i].pos.y + gCars[i].v8C.y;
-                pts[n].z = gCars[i].pos.z + gCars[i].v8C.z;
+                pts[n].x = gCars[i].pos.x + gCars[i].centerOffset.x;
+                pts[n].y = gCars[i].pos.y + gCars[i].centerOffset.y;
+                pts[n].z = gCars[i].pos.z + gCars[i].centerOffset.z;
                 n++;
             }
         }
@@ -993,8 +993,8 @@ void Car_Respawn(Car *c) {
     c->rot.m[2][0] = c->savedRot.m[2][0];
     c->rot.m[2][1] = c->savedRot.m[2][1];
     c->rot.m[2][2] = c->savedRot.m[2][2];
-    c->b13C = 0;
-    c->w140 = 0;
+    c->frozen = 0;
+    c->sleepFrames = 0;
     c->crashed = 0;
     c->crashTime = 0;
     c->flags &= ~0x3800;
@@ -1007,9 +1007,9 @@ void Car_Respawn(Car *c) {
     c->vel.x = 0.0f;
     c->vel.y = 0.0f;
     c->vel.z = 0.0f;
-    c->vE4.x = 0.0f;
-    c->vE4.y = 0.0f;
-    c->vE4.z = 0.0f;
+    c->angMom.x = 0.0f;
+    c->angMom.y = 0.0f;
+    c->angMom.z = 0.0f;
     c->angVel.x = 0.0f;
     c->angVel.y = 0.0f;
     c->angVel.z = 0.0f;
@@ -1102,9 +1102,9 @@ void Car_ApplyAero(Car *c, f32 *outA, f32 *outB) {
         f.x = dir.x * -force;
         f.y = dir.y * -force;
         f.z = dir.z * -force;
-        pos.x = c->pos.x + c->v8C.x;
-        pos.y = c->pos.y + c->v8C.y;
-        pos.z = c->pos.z + c->v8C.z;
+        pos.x = c->pos.x + c->centerOffset.x;
+        pos.y = c->pos.y + c->centerOffset.y;
+        pos.z = c->pos.z + c->centerOffset.z;
         r.x = pos.x - c->pos.x;
         r.y = pos.y - c->pos.y;
         r.z = pos.z - c->pos.z;
@@ -1453,9 +1453,9 @@ void Car_ComputeMass(Car *c) {
 void Car_GetState(u8 id, Vec3f *pos, f32 (*rot)[3], Vec3f *vel, u32 *flags, u8 *out) {
     Car *c = &gCars[id];
 
-    pos->x = c->pos.x + c->v8C.x;
-    pos->y = c->pos.y + c->v8C.y;
-    pos->z = c->pos.z + c->v8C.z;
+    pos->x = c->pos.x + c->centerOffset.x;
+    pos->y = c->pos.y + c->centerOffset.y;
+    pos->z = c->pos.z + c->centerOffset.z;
     rot[0][0] = c->rot.m[0][0];
     rot[0][1] = c->rot.m[0][1];
     rot[0][2] = c->rot.m[0][2];
@@ -1467,7 +1467,7 @@ void Car_GetState(u8 id, Vec3f *pos, f32 (*rot)[3], Vec3f *vel, u32 *flags, u8 *
     rot[2][2] = c->rot.m[2][2];
     *vel = c->vel;
     *flags = c->flags;
-    *out = Race_GetPhase() ? c->b13C : 1;
+    *out = Race_GetPhase() ? c->frozen : 1;
 }
 
 extern u8 gSurfaceAudioPrio[];
@@ -1481,9 +1481,9 @@ void Car_GetAudioInfo(u8 id, Vec3f *pos, Vec3f *vel, f32 *rpm, f32 *load, u8 *su
     Vec3f r;
     Vec3f w;
 
-    pos->x = c->pos.x + c->v8C.x;
-    pos->y = c->pos.y + c->v8C.y;
-    pos->z = c->pos.z + c->v8C.z;
+    pos->x = c->pos.x + c->centerOffset.x;
+    pos->y = c->pos.y + c->centerOffset.y;
+    pos->z = c->pos.z + c->centerOffset.z;
     r.x = pos->x - c->pos.x;
     r.y = pos->y - c->pos.y;
     r.z = pos->z - c->pos.z;
@@ -1621,7 +1621,7 @@ void Car_StartCrash(Car *p, u8 id, u8 flip) {
         p->angVel.y += dy;
         p->angVel.z += dz;
         r = &p->rot;
-        in = &p->m2C;
+        in = &p->inertia;
         t.m[0][0] = r->m[0][0];
         t.m[0][1] = r->m[1][0];
         t.m[0][2] = r->m[2][0];
@@ -1652,7 +1652,7 @@ void Car_StartCrash(Car *p, u8 id, u8 flip) {
         w.x = b.m[0][0] * p->angVel.x + b.m[0][1] * p->angVel.y + b.m[0][2] * p->angVel.z;
         w.y = b.m[1][0] * p->angVel.x + b.m[1][1] * p->angVel.y + b.m[1][2] * p->angVel.z;
         w.z = b.m[2][0] * p->angVel.x + b.m[2][1] * p->angVel.y + b.m[2][2] * p->angVel.z;
-        p->vE4 = w;
+        p->angMom = w;
         p->flags2 &= ~2;
         svcModelWreck(p->id, id, v);
         if (p->flags & 1) {
@@ -1697,9 +1697,9 @@ void Car_SelfRight(Car *c) {
     s32 (**rnd)(s32);
 
     c->airCtrlReady = 0;
-    pos.x = c->pos.x + c->v8C.x;
-    pos.y = c->pos.y + c->v8C.y;
-    pos.z = c->pos.z + c->v8C.z;
+    pos.x = c->pos.x + c->centerOffset.x;
+    pos.y = c->pos.y + c->centerOffset.y;
+    pos.z = c->pos.z + c->centerOffset.z;
     axis.x = c->rot.m[0][0];
     axis.y = c->rot.m[1][0];
     axis.z = c->rot.m[2][0];
@@ -1927,9 +1927,9 @@ void Cars_CollideObstacles(u32 dt) {
         for (j = 0; j < cnt; j++) {
             if (near[j] == 0) {
                 c = &gCars[j];
-                d.x = c->pos.x + c->v8C.x;
-                d.y = c->pos.y + c->v8C.y;
-                d.z = c->pos.z + c->v8C.z;
+                d.x = c->pos.x + c->centerOffset.x;
+                d.y = c->pos.y + c->centerOffset.y;
+                d.z = c->pos.z + c->centerOffset.z;
                 d.x -= o.x;
                 d.y -= o.y;
                 d.z -= o.z;
@@ -1942,9 +1942,9 @@ void Cars_CollideObstacles(u32 dt) {
         Vec3f w;
 
         c = &gCars[i];
-        o.x = c->pos.x + c->v8C.x;
-        o.y = c->pos.y + c->v8C.y;
-        o.z = c->pos.z + c->v8C.z;
+        o.x = c->pos.x + c->centerOffset.x;
+        o.y = c->pos.y + c->centerOffset.y;
+        o.z = c->pos.z + c->centerOffset.z;
         w.x = c->rot.m[0][0] * c->center.x + c->rot.m[0][1] * c->center.y + c->rot.m[0][2] * c->center.z;
         w.y = c->rot.m[1][0] * c->center.x + c->rot.m[1][1] * c->center.y + c->rot.m[1][2] * c->center.z;
         w.z = c->rot.m[2][0] * c->center.x + c->rot.m[2][1] * c->center.y + c->rot.m[2][2] * c->center.z;
@@ -1983,7 +1983,7 @@ void Cars_CollideObstacles(u32 dt) {
                     h = -h;
                 }
                 r = wh->suspLen - ((wh->flags & 1) ? c->k[21] : c->k[15]);
-                if (c->b13C == 0) {
+                if (c->frozen == 0) {
                     wh->ang += wh->rate * ((f32) dt / 1000.0f);
                 }
                 while (wh->ang < -314.159f) {
@@ -2134,7 +2134,7 @@ void Cars_LoadReplay(u8 *buf) {
         c->pos.y = in->pos[1];
         c->pos.z = in->pos[2];
         c->yaw = 0.0f;
-        c->b13C = 0;
+        c->frozen = 0;
         for (j = 0; j < c->nPoints; j++) {
             c->points[j].rate = 0.0f;
             c->points[j].suspLen = 0.0f;
@@ -2155,9 +2155,9 @@ void Car_Unstick(u8 *arg) {
     Vec3f tq;
     f32 f;
 
-    pos.x = c->pos.x + c->v8C.x;
-    pos.y = c->pos.y + c->v8C.y;
-    pos.z = c->pos.z + c->v8C.z;
+    pos.x = c->pos.x + c->centerOffset.x;
+    pos.y = c->pos.y + c->centerOffset.y;
+    pos.z = c->pos.z + c->centerOffset.z;
     axis.x = c->rot.m[0][1];
     axis.y = c->rot.m[1][1];
     axis.z = c->rot.m[2][1];

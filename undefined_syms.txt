@@ -3,12 +3,12 @@
 rspbootTextStart = _binary_assets_rsp_text_bin_start;
 rspbootTextEnd = _binary_assets_rsp_text_bin_start + 0xD0;
 n_aspMainTextStart = _binary_assets_rsp_text_bin_start + 0xD0;
-D_800E87D0 = _binary_assets_rsp_text_bin_start + 0xD30;
-D_800E9B60 = _binary_assets_rsp_text_bin_start + 0x20C0;
-D_800EACF0 = _binary_assets_rsp_text_bin_start + 0x3250;
-D_800EBE80 = _binary_assets_rsp_text_bin_start + 0x43E0;
-D_800ED210 = _binary_assets_rsp_text_bin_start + 0x5770;
-D_800EE3A0 = _binary_assets_rsp_text_bin_start + 0x6900;
+gspF3DEX2_fifoTextStart = _binary_assets_rsp_text_bin_start + 0xD30;
+gspL3DEX2_fifoTextStart = _binary_assets_rsp_text_bin_start + 0x20C0;
+gspF3DEX2_Rej_fifoTextStart = _binary_assets_rsp_text_bin_start + 0x3250;
+gspF3DEX2_NoN_fifoTextStart = _binary_assets_rsp_text_bin_start + 0x43E0;
+gspF3DLX2_Rej_fifoTextStart = _binary_assets_rsp_text_bin_start + 0x5770;
+gspS2DEX2_fifoTextStart = _binary_assets_rsp_text_bin_start + 0x6900;
 /* Display lists passed as physical (segment 0) addresses. */
 gGfxInitDLPhys = gGfxInitDL - 0x80000000;
 gModelBoostDLPhys = gModelBoostDL - 0x80000000;

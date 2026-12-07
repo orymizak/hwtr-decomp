@@ -12,9 +12,9 @@ typedef struct {
     /* 0x024 */ Mtx3f invInertia;
     /* 0x048 */ f32 mass;
     /* 0x04C */ f32 im;        /* 1 / mass */
-    /* 0x050 */ f32 f50;
+    /* 0x050 */ f32 gravityMag;
     /* 0x054 */ Vec3f g;       /* gravity */
-    /* 0x060 */ Vec3f f60;
+    /* 0x060 */ Vec3f centerOffset;
     /* 0x06C */ Vec3f pos;
     /* 0x078 */ Vec3f mom;     /* linear momentum */
     /* 0x084 */ Vec3f vel;
@@ -28,7 +28,7 @@ typedef struct {
     /* 0x104 */ Vec3f t;       /* accumulated torque */
     /* 0x110 */ u8 frozen;
     /* 0x111 */ u8 pad111[3];
-    /* 0x114 */ s32 x114;
+    /* 0x114 */ s32 sleepFrames;
 } RigidBody;
 /* Doubly-linked reference-counted list node (0x10) used by collision lists and rooms. */
 typedef struct CollNode {

@@ -86,27 +86,27 @@ typedef struct Car {
     /* 0x029 */ u8 prevTurboBtn;
     /* 0x02A */ u8 pad02A[0x2];
     /* 0x02C..0x143: embedded RigidBody (passed to RigidBody_Init/Integrate/ConstrainSpin) */
-    /* 0x02C */ Mtx3f m2C;          /* body-space inertia tensor */
+    /* 0x02C */ Mtx3f inertia;      /* body-space inertia tensor; start of embedded RigidBody */
     /* 0x050 */ u8 pad050[0x24];    /* body-space inverse inertia tensor */
     /* 0x074 */ f32 scale;          /* rigid-body mass */
     /* 0x078 */ f32 invScale;       /* 1 / mass */
     /* 0x07C */ f32 topSpeed;       /* gravity magnitude (GRAVITY) */
     /* 0x080 */ Vec3f up;           /* gravity unit direction */
-    /* 0x08C */ Vec3f v8C;          /* rigid-body center offset */
+    /* 0x08C */ Vec3f centerOffset; /* rigid-body center offset */
     /* 0x098 */ Vec3f pos;
     /* 0x0A4 */ Vec3f impulse;      /* linear momentum */
     /* 0x0B0 */ Vec3f vel;
     /* 0x0BC */ f32 speed;
     /* 0x0C0 */ Mtx3f rot;
-    /* 0x0E4 */ Vec3f vE4;          /* angular momentum */
+    /* 0x0E4 */ Vec3f angMom;       /* angular momentum */
     /* 0x0F0 */ u8 pad0F0[0x24];    /* world inverse inertia tensor */
     /* 0x114 */ Vec3f angVel;
     /* 0x120 */ u8 pad120[0x4];     /* angular speed */
     /* 0x124 */ Vec3f force;
     /* 0x130 */ Vec3f torque;
-    /* 0x13C */ u8 b13C;            /* rigid-body frozen flag */
+    /* 0x13C */ u8 frozen;          /* rigid-body frozen flag */
     /* 0x13D */ u8 pad13D[0x3];
-    /* 0x140 */ s32 w140;
+    /* 0x140 */ s32 sleepFrames;
     /* 0x144 */ CarPoint points[6];
     /* 0x3E4 */ u8 nPoints;
     /* 0x3E5 */ u8 nFront;          /* wheels counted on the front axle */
@@ -184,7 +184,7 @@ typedef struct Car {
     /* 0x720 */ Vec3f planeN;
     /* 0x72C */ f32 planeDist;
     /* 0x730 */ u8 pad730[0x14];
-    /* 0x744 */ u8 b744;
+    /* 0x744 */ u8 hasGroundNormal;
     /* 0x745 */ u8 pad745[0x3];
     /* 0x748 */ Vec3f groundNormal;
     /* 0x754 */ f32 groundDist;

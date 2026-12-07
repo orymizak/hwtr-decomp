@@ -25,7 +25,7 @@ void RigidBody_Init(RigidBody *b, f32 mass, f32 x, f32 y, f32 z, Vec3f p) {
     b->vel.x = 0.0f;
     b->vel.y = 0.0f;
     b->vel.z = 0.0f;
-    b->f60 = p;
+    b->centerOffset = p;
     b->r.m[0][0] = b->r.m[1][1] = b->r.m[2][2] = 0.0f;
     b->r.m[0][0] = b->r.m[1][1] = b->r.m[2][2] = 1.0f;
     b->r.m[0][1] = b->r.m[0][2] = b->r.m[1][0] = b->r.m[1][2] = b->r.m[2][0] = b->r.m[2][1] = 0.0f;
@@ -34,7 +34,7 @@ void RigidBody_Init(RigidBody *b, f32 mass, f32 x, f32 y, f32 z, Vec3f p) {
     b->f.z = b->f.y = b->f.x = 0.0f;
     b->g.x = 0.0f;
     b->g.y = 0.0f;
-    b->f50 = GRAVITY;
+    b->gravityMag = GRAVITY;
     b->g.z = -1.0f;
     RigidBody_SetBoxInertia(b, x, y, z);
     rt.m[0][0] = b->r.m[0][0];
@@ -69,7 +69,7 @@ void RigidBody_Init(RigidBody *b, f32 mass, f32 x, f32 y, f32 z, Vec3f p) {
     wv.z = b->iw.m[2][0] * b->am.x + b->iw.m[2][1] * b->am.y + b->iw.m[2][2] * b->am.z;
     b->w = wv;
     b->frozen = 0;
-    b->x114 = 0;
+    b->sleepFrames = 0;
 }
 
     /* TODO (Clean version): [evaluated 2026-11-18: kept as documentation; the code now uses
@@ -106,9 +106,9 @@ void RigidBody_Integrate(RigidBody *b, f32 dt) {
     f32 k;
 
     if (b->frozen == 0) {
-        tmp.x = b->g.x * (b->f50 * b->mass);
-        tmp.y = b->g.y * (b->f50 * b->mass);
-        tmp.z = b->g.z * (b->f50 * b->mass);
+        tmp.x = b->g.x * (b->gravityMag * b->mass);
+        tmp.y = b->g.y * (b->gravityMag * b->mass);
+        tmp.z = b->g.z * (b->gravityMag * b->mass);
         VEC3_ADD(b->f, b->f, tmp);
         VEC3_SCALE(tmp, b->f, dt);
         VEC3_ADD(b->mom, tmp, b->mom);

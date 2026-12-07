@@ -241,7 +241,7 @@ void Hud_DrawSpeed(u8 arg0, u8 arg1) {
     } else {
         v = t;
     }
-    v = c->b13C == 0 ? v : 0;
+    v = c->frozen == 0 ? v : 0;
     sprintf((char *)buf, sHudIntFmt, (u16)v);
     len = strlen((char *)buf);
     if (!arg1) {

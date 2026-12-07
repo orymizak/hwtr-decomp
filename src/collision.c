@@ -347,7 +347,7 @@ void Coll_AddCar(Car *o) {
         CollShape_InitPoint(&n->shape, o);
         n->kind = 4;
     }
-    n->body = (RigidBody *)&o->m2C;
+    n->body = (RigidBody *)&o->inertia;
     n->car = o;
     Coll_Register(n);
     for (i = 0; i < n->shape.nVerts; i++) {
@@ -454,9 +454,9 @@ void CollShape_InitCar(CollShape *n, Car *o) {
     n->localVerts[cnt + 7].y = c.y - v.y;
     n->localVerts[cnt + 7].z = c.z - v.z;
     n->vertRooms = Memory_Alloc(n->nVerts * sizeof(u16));
-    t.x = o->pos.x + o->v8C.x;
-    t.y = o->pos.y + o->v8C.y;
-    t.z = o->pos.z + o->v8C.z;
+    t.x = o->pos.x + o->centerOffset.x;
+    t.y = o->pos.y + o->centerOffset.y;
+    t.z = o->pos.z + o->centerOffset.z;
     m[0][0] = o->rot.m[0][0];
     m[0][1] = o->rot.m[0][1];
     m[0][2] = o->rot.m[0][2];
@@ -505,9 +505,9 @@ void CollShape_InitPoint(CollShape *n, Car *o) {
     ((s32 *)n->localVerts)[1] = 0;
     ((s32 *)n->localVerts)[2] = 0;
     n->vertRooms = Memory_Alloc(n->nVerts * sizeof(u16));
-    p.x = o->pos.x + o->v8C.x;
-    p.y = o->pos.y + o->v8C.y;
-    p.z = o->pos.z + o->v8C.z;
+    p.x = o->pos.x + o->centerOffset.x;
+    p.y = o->pos.y + o->centerOffset.y;
+    p.z = o->pos.z + o->centerOffset.z;
     id = Coll_FindRoom(p);
     for (i = 0; i < n->nVerts; i++) {
         n->vertRooms[i] = id;
@@ -923,9 +923,9 @@ void Coll_SyncObjects(void) {
                 f32 speed;
                 f32 angSpeed;
 
-                o->shape.pos.x = b->pos.x + b->f60.x;
-                o->shape.pos.y = b->pos.y + b->f60.y;
-                o->shape.pos.z = b->pos.z + b->f60.z;
+                o->shape.pos.x = b->pos.x + b->centerOffset.x;
+                o->shape.pos.y = b->pos.y + b->centerOffset.y;
+                o->shape.pos.z = b->pos.z + b->centerOffset.z;
                 o->shape.rot[0][0] = b->r.m[0][0];
                 o->shape.rot[0][1] = b->r.m[0][1];
                 o->shape.rot[0][2] = b->r.m[0][2];
@@ -946,22 +946,22 @@ void Coll_SyncObjects(void) {
                         if (((speed < 24.0f) & (angSpeed < 0.17453279f)) &&
                             !(c->throttle < 0.0f) && !(c->throttle > 0.0f) &&
                             !(c->brake < 0.0f) && !(c->brake > 0.0f)) {
-                            b->x114++;
-                            if ((u32)b->x114 >= 40) {
+                            b->sleepFrames++;
+                            if ((u32)b->sleepFrames >= 40) {
                                 b->frozen = 1;
                             }
                         } else {
-                            b->x114 = 0;
+                            b->sleepFrames = 0;
                         }
                     }
                 } else {
                     if ((speed < 96.0f) & (angSpeed < 1.570795f)) {
-                        b->x114++;
-                        if ((u32)b->x114 >= 100) {
+                        b->sleepFrames++;
+                        if ((u32)b->sleepFrames >= 100) {
                             b->frozen = 1;
                         }
                     } else {
-                        b->x114 = 0;
+                        b->sleepFrames = 0;
                     }
                 }
             }
@@ -1383,15 +1383,15 @@ void Coll_ResolveBoxPair(CollObj *a, CollObj *b) {
         }
         if ((a->kind != 0) & (a->kind != 2)) {
             if (!(b->flags & 4) && (!(b->flags & 2) || ((b->weight >= 10000) & !flag))) {
-                t.x = qa->pos.x + qa->f60.x;
-                t.y = qa->pos.y + qa->f60.y;
-                t.z = qa->pos.z + qa->f60.z;
+                t.x = qa->pos.x + qa->centerOffset.x;
+                t.y = qa->pos.y + qa->centerOffset.y;
+                t.z = qa->pos.z + qa->centerOffset.z;
                 t.x += n.x;
                 t.y += n.y;
                 t.z += n.z;
-                qa->pos.x = t.x - qa->f60.x;
-                qa->pos.y = t.y - qa->f60.y;
-                qa->pos.z = t.z - qa->f60.z;
+                qa->pos.x = t.x - qa->centerOffset.x;
+                qa->pos.y = t.y - qa->centerOffset.y;
+                qa->pos.z = t.z - qa->centerOffset.z;
                 qa->frozen = 0;
             }
         }
@@ -1400,15 +1400,15 @@ void Coll_ResolveBoxPair(CollObj *a, CollObj *b) {
     n.y = -n.y;
     n.z = -n.z;
     if ((b->kind != 0) & (b->kind != 2)) {
-        t.x = qb->pos.x + qb->f60.x;
-        t.y = qb->pos.y + qb->f60.y;
-        t.z = qb->pos.z + qb->f60.z;
+        t.x = qb->pos.x + qb->centerOffset.x;
+        t.y = qb->pos.y + qb->centerOffset.y;
+        t.z = qb->pos.z + qb->centerOffset.z;
         t.x += n.x;
         t.y += n.y;
         t.z += n.z;
-        qb->pos.x = t.x - qb->f60.x;
-        qb->pos.y = t.y - qb->f60.y;
-        qb->pos.z = t.z - qb->f60.z;
+        qb->pos.x = t.x - qb->centerOffset.x;
+        qb->pos.y = t.y - qb->centerOffset.y;
+        qb->pos.z = t.z - qb->centerOffset.z;
         qb->frozen = 0;
     }
 }
@@ -1589,7 +1589,7 @@ void Coll_ProbeWheels(void) {
     for (node = gCollRacers; node != NULL; node = node->next) {
         o = node->obj;
         car = o->car;
-        if (car->b13C == 0 && car->crashed == 0) {
+        if (car->frozen == 0 && car->crashed == 0) {
             id = car->id;
             nWheels = car->nPoints;
             carUp[id].x = car->rot.m[0][2];
@@ -1607,7 +1607,7 @@ void Coll_ProbeWheels(void) {
     for (node = gCollRacers; node != NULL; node = node->next) {
         o = node->obj;
         car = o->car;
-        if (car->b13C == 0 && car->crashed == 0) {
+        if (car->frozen == 0 && car->crashed == 0) {
             b = &o->shape;
             nWheels = car->nPoints;
             id = car->id;
@@ -1707,7 +1707,7 @@ void Coll_ProbeWheels(void) {
     for (node = gCollRacers; node != NULL; node = node->next) {
         o = node->obj;
         car = o->car;
-        if (car->b13C == 0 && car->crashed == 0) {
+        if (car->frozen == 0 && car->crashed == 0) {
             b = &o->shape;
             nWheels = car->nPoints;
             id = car->id;
@@ -1761,7 +1761,7 @@ void Coll_ProbeWheels(void) {
     for (node = gCollRacers; node != NULL; node = node->next) {
         o = node->obj;
         car = o->car;
-        if (car->b13C == 0 && car->crashed == 0) {
+        if (car->frozen == 0 && car->crashed == 0) {
             b = &o->shape;
             nWheels = car->nPoints;
             id = car->id;
@@ -1824,13 +1824,13 @@ void Coll_FindGroundPlanes(void) {
             car = o->car;
             id = car->id;
             car->hasGroundPlane = 0;
-            car->b744 = 0;
+            car->hasGroundNormal = 0;
             needRoom[id] = 1;
             if (o->kind == 3) {
                 for (i = car->nPoints - 1; i >= 0; i--) {
                     if (car->points[i].contact != 0) {
                         wn = car->points[i].n;
-                        car->b744 = 1;
+                        car->hasGroundNormal = 1;
                         car->groundNormal = wn;
                         car->groundDist = -(wn.x * car->points[i].pt.x + wn.y * car->points[i].pt.y + wn.z * car->points[i].pt.z);
                         if ((car->flags & 0x400) || wn.z > 0.5f) {
@@ -1923,8 +1923,8 @@ void Coll_FindGroundPlanes(void) {
                         a.z = rel.z - p0.z;
                         dist = n.x * a.x + n.y * a.y + n.z * a.z;
 
-                        if (car->b744 == 0 || dist < bestAll) {
-                            car->b744 = 1;
+                        if (car->hasGroundNormal == 0 || dist < bestAll) {
+                            car->hasGroundNormal = 1;
                             car->groundNormal = n;
                             car->groundDist = -(p0.x * n.x + p0.y * n.y + p0.z * n.z);
                             bestAll = dist;
@@ -1954,8 +1954,8 @@ void Coll_FindGroundPlanes(void) {
                                 pl.to = pt->to;
                                 dist = rel.x * pl.n.x + rel.y * pl.n.y + rel.z * pl.n.z + pl.d;
                                 if ((s16)pl.surf != 1) {
-                                    if (car->b744 == 0 || dist < bestAll) {
-                                        car->b744 = 1;
+                                    if (car->hasGroundNormal == 0 || dist < bestAll) {
+                                        car->hasGroundNormal = 1;
                                         car->groundNormal = pl.n;
                                         car->groundDist = pl.d;
                                         bestAll = dist;
@@ -1980,7 +1980,7 @@ void Coll_FindGroundPlanes(void) {
         o = node->obj;
         if (o->body->frozen == 0) {
             car = o->car;
-            if (car->hasGroundPlane != 0 && car->b744 != 0) {
+            if (car->hasGroundPlane != 0 && car->hasGroundNormal != 0) {
                 car->groundNormal = car->planeN;
                 car->groundDist = car->planeDist - (car->planeN.x * car->planePt.x + car->planeN.y * car->planePt.y + car->planeN.z * car->planePt.z);
             }
@@ -2247,10 +2247,10 @@ void Coll_PointsVsWorld(void) {
                                         body->frozen = 1;
                                     }
                                 } else {
-                                    Vec3_Add_(&wn, &body->pos, &body->f60);
+                                    Vec3_Add_(&wn, &body->pos, &body->centerOffset);
                                     VEC3_SCALE_M(push, wnorm[j], -wd[j]);
                                     Vec3_Add_(&wn, &wn, &push);
-                                    Vec3_Sub_(&body->pos, &wn, &body->f60);
+                                    Vec3_Sub_(&body->pos, &wn, &body->centerOffset);
                                 }
                             }
                         }
@@ -2500,10 +2500,10 @@ void Coll_BoxCornersVsWorld(void) {
                         body->frozen = 1;
                     }
                 } else {
-                    Vec3_Add_(&wn, &body->pos, &body->f60);
+                    Vec3_Add_(&wn, &body->pos, &body->centerOffset);
                     VEC3_SCALE_M(push, wnorm[k], -wd[k]);
                     Vec3_Add_(&wn, &wn, &push);
-                    Vec3_Sub_(&body->pos, &wn, &body->f60);
+                    Vec3_Sub_(&body->pos, &wn, &body->centerOffset);
                 }
             }
         }
@@ -2693,9 +2693,9 @@ void Coll_BoxVsWorldEdges(CollObj *obj) {
                     push.y = body->r.m[1][axis];
                     push.z = body->r.m[2][axis];
                     Vec3_Scale_(&push, &push, t);
-                    Vec3_Add_(&tmp, &body->pos, &body->f60);
+                    Vec3_Add_(&tmp, &body->pos, &body->centerOffset);
                     Vec3_Add_(&tmp, &tmp, &push);
-                    Vec3_Sub_(&body->pos, &tmp, &body->f60);
+                    Vec3_Sub_(&body->pos, &tmp, &body->centerOffset);
 
                     t = Vec3_Dot_(&seg.norm, &body->vel);
                     if (t < 0.0f) {
