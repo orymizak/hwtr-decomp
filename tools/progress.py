@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Muestra cuánto código está en C, en bytes y en funciones. Requiere un build (make)."""
+"""Shows how much code is in C, by bytes and functions. Requires a build (make)."""
 import glob
 import re
 import subprocess
@@ -21,7 +21,7 @@ CODE_END = ZONES[-1][2]
 
 
 def c_functions():
-    """Funciones escritas en C: las del ELF sin el símbolo gemelo NON_MATCHING de INCLUDE_ASM."""
+    """Functions written in C: ELF symbols without a sibling NON_MATCHING symbol from INCLUDE_ASM."""
     names, asm = set(), set()
     for line in subprocess.check_output([NM, ELF], text=True).splitlines():
         parts = line.split()
@@ -37,7 +37,7 @@ def main():
     symbols = []
     for line in subprocess.check_output([NM, "-n", ELF], text=True).splitlines():
         parts = line.split()
-        # nonmatching añade un segundo símbolo por función; jtbl_L son etiquetas de jump tables
+        # nonmatching adds a second symbol per function; jtbl_L are jump-table labels
         if len(parts) == 3 and parts[1] == "T" and "NON_MATCHING" not in parts[2] and not parts[2].startswith("jtbl_L") and CODE_START <= int(parts[0], 16) < CODE_END:
             symbols.append((int(parts[0], 16), parts[2]))
 
@@ -47,7 +47,7 @@ def main():
     table_pt = ["| Área | Funções | Bytes de código | Progresso |", "|---|---|---|---|"]
     english = {"juego": "game", "sistema": "system"}
     portuguese = {"juego": "jogo"}
-    print(f"{'zona':10} {'funciones':>13} {'bytes':>17} {'avance':>8}")
+    print(f"{'area':10} {'functions':>13} {'bytes':>17} {'progress':>8}")
     rows = [("total", CODE_START, CODE_END)] + ZONES
     for name, start, end in rows:
         funcs = c_funcs = c_bytes = 0
@@ -59,7 +59,7 @@ def main():
                     next_addr = symbols[i + 1][0] if i + 1 < len(symbols) else CODE_END
                     c_bytes += next_addr - addr
         size = end - start
-        print(f"{name:10} {c_funcs:5}/{funcs:<7} {c_bytes:8}/{size:<8} {c_bytes / size * 100:7.2f}%")
+        print(f"{english.get(name, name):10} {c_funcs:5}/{funcs:<7} {c_bytes:8}/{size:<8} {c_bytes / size * 100:7.2f}%")
         table_es.append(f"| {name} | {c_funcs}/{funcs} | {c_bytes}/{size} | {c_bytes / size * 100:.2f} % |")
         table_en.append(f"| {english.get(name, name)} | {c_funcs}/{funcs} | {c_bytes}/{size} | {c_bytes / size * 100:.2f}% |")
         table_pt.append(f"| {portuguese.get(name, name)} | {c_funcs}/{funcs} | {c_bytes}/{size} | {c_bytes / size * 100:.2f}% |")

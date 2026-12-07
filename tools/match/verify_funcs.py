@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""verify_funcs.py: comprueba las funciones en C ya enlazadas, en sus direcciones finales.
+"""verify_funcs.py: checks linked C functions at their final addresses.
 
-Cada función en src/ debe estar en la dirección que dice su nombre y sus bytes enlazados (con las
-reubicaciones ya resueltas) deben ser los de baserom.z64. Sale con 1 si alguna no coincide."""
+Every function in src/ must be at the address indicated by its name and its linked bytes
+(with relocations resolved) must match baserom.z64. Exits with 1 on any mismatch."""
 import glob, re, subprocess, sys
 from pathlib import Path
 
@@ -33,12 +33,12 @@ def main():
         end = symbols[i + 1][0] if i + 1 < len(symbols) else CODE[1]
         m = re.fullmatch(r"func_([0-9A-F]{8})", name)
         if m and int(m.group(1), 16) != addr:
-            bad.append(f"{name}: enlazada en {addr:08X}")
+            bad.append(f"{name}: linked at {addr:08X}")
         if ROM[R(addr):R(end)] != BUILT[R(addr):R(end)]:
-            bad.append(f"{name}: bytes distintos en {addr:08X}")
+            bad.append(f"{name}: differing bytes at {addr:08X}")
         checked += 1
         total += end - addr
-    print(f"{checked} funciones en C, {total} bytes: {'todas coinciden' if not bad else str(len(bad)) + ' no coinciden'} en su dirección final")
+    print(f"{checked} C functions, {total} bytes: {'all match' if not bad else str(len(bad)) + ' mismatch'} at final address")
     for line in bad[:40]:
         print(" ", line)
     sys.exit(1 if bad else 0)

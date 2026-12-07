@@ -15,7 +15,7 @@ ROM, `assets/`, `asm/` ou `build/`.
 
 ## Status
 
-A ROM é reconstruída de forma idêntica; o código restante ainda está em assembly gerado.
+A ROM é reconstruída byte a byte de forma idêntica e todas as 236 unidades (1.965 funções) correspondem 100,00% no objdiff.
 
 <!-- progress -->
 | Área | Funções | Bytes de código | Progresso |
@@ -38,7 +38,7 @@ A ROM é reconstruída de forma idêntica; o código restante ainda está em ass
   usa seus cabeçalhos do SDK (`PR/ultratypes.h`, …).
 - **.rodata:** começa no offset `0x9F3B0` da ROM e está dividida por unidade em `asm/data/`. `tools/cc.py`
   faz o código C usar esses símbolos em vez de emitir duplicatas.
-- **A fazer:** a libc e o assembly escrito à mão da libultra. O código do jogo, do áudio e do sistema está concluído.
+- **Legacy 1.0 completo:** jogo, áudio, sistema, libc (C + `ll.s` do runtime KMC) e libultra (`.s` da ultralib + C) correspondem 100%.
 - **Deslocável:** ponteiros e offsets da ROM passam por símbolos, então o código pode mudar de tamanho;
   veja [docs/SHIFTABILITY.md](docs/SHIFTABILITY.md).
 

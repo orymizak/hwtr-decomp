@@ -15,7 +15,7 @@ copia legal de la ROM: de ella se extrae todo lo demás en tu equipo. No compart
 
 ## Estado
 
-La ROM se reconstruye idéntica; el código restante sigue en ensamblador generado.
+La ROM se reconstruye byte a byte de forma idéntica y las 236 unidades (1965 funciones) emparejan al 100,00 % en objdiff.
 
 <!-- progress -->
 | Zona | Funciones | Bytes de código | Avance |
@@ -38,7 +38,7 @@ La ROM se reconstruye idéntica; el código restante sigue en ensamblador genera
   usa sus cabeceras del SDK (`PR/ultratypes.h`, …).
 - **.rodata:** empieza en la ROM en `0x9F3B0` y está dividida por unidad en `asm/data/`. `tools/cc.py`
   hace que el código C use esos símbolos en lugar de emitir duplicados.
-- **Por hacer:** libc y el ensamblador escrito a mano de libultra. El código del juego, el audio y el sistema está terminado.
+- **Legacy 1.0 completo:** el código del juego, audio, sistema, libc (C + `ll.s` del runtime de KMC) y libultra (`.s` de ultralib + C) emparejan al 100 %.
 - **Desplazable:** los punteros y offsets de la ROM pasan por símbolos, así que el código puede cambiar de tamaño;
   ver [docs/SHIFTABILITY.md](docs/SHIFTABILITY.md).
 

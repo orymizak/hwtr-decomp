@@ -6,7 +6,7 @@ options:
   elf_path: build/hotwheelsturbo.elf
   base_path: .
   platform: n64
-  compiler: KMC # sin confirmar: heurística de splat; apunta a GCC, no distingue KMC de SN64
+  compiler: KMC # unconfirmed: splat heuristic; targets GCC, does not distinguish KMC from SN64
 
   # asm_path: asm
   # src_path: src
@@ -302,7 +302,7 @@ segments:
       - [0x88050, c, libc/tolower]
       - [0x88080, c, libc/toupper]
       - [0x880B0, hasm, libc/ll] # 64-bit arithmetic, handwritten assembly
-      - [0x886A0, bin, rsp_text] # rspboot + microcódigos RSP (texto)
+      - [0x886A0, bin, rsp_text] # rspboot + RSP microcodes (text)
       - [0x90860, data]
       - [0x911F0, .data, file_table]
       - [0x928B0, data]
@@ -365,7 +365,7 @@ segments:
       - [0xA2970, rodata, libultra/libc/xldtob]
       - { type: bss, vram: 0x80101E70 }
 
-  # 201 archivos contiguos (gFileTable), tal como están guardados en la ROM
+  # 201 contiguous files (gFileTable), as stored in the ROM
   - [0xA2A70, bin, rom_files/4X4.DUP]
   - [0xA2B20, bin, rom_files/ACTNFNT.OVL]
   - [0xA5460, bin, rom_files/ACTNOVL1.OVL]

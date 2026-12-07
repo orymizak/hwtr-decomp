@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Extrae y descomprime los archivos del juego usando la tabla de la ROM del usuario.
+"""Extracts and decompresses the game's files using the table in the user's ROM.
 
-Uso: python3 tools/extract_files.py [--rom baserom.z64] [--out assets/files] [--list]
+Usage: python3 tools/extract_files.py [--rom baserom.z64] [--out assets/files] [--list]
 """
 import argparse
 import hashlib
@@ -37,7 +37,7 @@ def read_table(rom):
 
 
 def lz_decompress(src):
-    """Equivalente a func_8007F050. Devuelve (datos, bytes de src consumidos)."""
+    """Equivalent to Lz_Decompress (0x8007F050). Returns (data, src bytes consumed)."""
     size, window_bits, offset_len_extra = struct.unpack_from(">IHH", src)
     length_bits = offset_len_extra & 0xFF
     total_bits = (window_bits & 0xFF) + length_bits
@@ -47,7 +47,7 @@ def lz_decompress(src):
     prefix = ((1 << window_bits) + 1) & 0xFFFF
     out = bytearray(src[8 : 8 + prefix])
 
-    # Los accesos de 2-3 bytes del original pueden leer más allá del final del flujo.
+    # Original 2-3 byte reads can read past the end of the stream.
     data = bytes(src) + b"\0\0\0"
     bit = (8 + prefix) * 8
 
@@ -64,7 +64,7 @@ def lz_decompress(src):
             distance = (value >> length_bits) + 1
             length = (value & length_mask) + 1
             if distance > len(out):
-                raise ValueError(f"referencia fuera de rango: distancia {distance} con {len(out)} bytes")
+                raise ValueError(f"out-of-range backreference: distance {distance} at {len(out)} bytes")
             for _ in range(length):
                 out.append(out[-distance])
         else:
@@ -72,7 +72,7 @@ def lz_decompress(src):
             bit += 8
 
     if len(out) != size:
-        raise ValueError(f"tamaño {len(out):#x}, se esperaba {size:#x}")
+        raise ValueError(f"size {len(out):#x}, expected {size:#x}")
     return bytes(out), (bit + 7) >> 3
 
 
@@ -83,10 +83,10 @@ def unpack(rom, entry):
     if entry.type == TYPE_LZ:
         data, used = lz_decompress(stored)
         if used > len(stored):
-            raise ValueError(f"se consumieron {used:#x} de {len(stored):#x} bytes")
+            raise ValueError(f"consumed {used:#x} of {len(stored):#x} bytes")
         return data
     if entry.type == TYPE_LZ_CHUNKED:
-        # Cada trozo: u32 tamaño del siguiente trozo (0 = último), u32 sin usar, flujo LZ.
+        # Each chunk: u32 next chunk size (0 = last), u32 unused, LZ stream.
         parts = []
         pos = 0
         chunk_size = entry.first_chunk
@@ -95,32 +95,32 @@ def unpack(rom, entry):
             next_size = struct.unpack_from(">I", chunk)[0]
             data, used = lz_decompress(chunk[8:])
             if used > chunk_size - 8:
-                raise ValueError(f"trozo en {pos:#x}: se consumieron {used:#x} de {chunk_size - 8:#x} bytes")
+                raise ValueError(f"chunk at {pos:#x}: consumed {used:#x} of {chunk_size - 8:#x} bytes")
             parts.append(data)
             pos += chunk_size
             chunk_size = next_size
         if pos != entry.stored:
-            raise ValueError(f"los trozos suman {pos:#x}, se esperaba {entry.stored:#x}")
+            raise ValueError(f"chunks total {pos:#x}, expected {entry.stored:#x}")
         return b"".join(parts)
-    raise ValueError(f"tipo desconocido {entry.type}")
+    raise ValueError(f"unknown type {entry.type}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rom", type=Path, default=Path("baserom.z64"))
     parser.add_argument("--out", type=Path, default=Path("assets/files"))
-    parser.add_argument("--list", action="store_true", help="solo muestra la tabla")
+    parser.add_argument("--list", action="store_true", help="only print the file table")
     args = parser.parse_args()
 
     rom = args.rom.read_bytes()
     sha1 = hashlib.sha1(rom).hexdigest()
     if sha1 != ROM_SHA1:
-        sys.exit(f"{args.rom}: SHA-1 {sha1} no coincide con {ROM_SHA1}")
+        sys.exit(f"{args.rom}: SHA-1 {sha1} does not match {ROM_SHA1}")
 
     entries = read_table(rom)
     if args.list:
         for e in entries:
-            print(f"{e.start:08X} {e.end:08X} tipo={e.type} guardado={e.stored:#9x} real={e.size:#9x} {e.name}")
+            print(f"{e.start:08X} {e.end:08X} type={e.type} stored={e.stored:#9x} real={e.size:#9x} {e.name}")
         return
 
     args.out.mkdir(parents=True, exist_ok=True)
@@ -129,14 +129,14 @@ def main():
         try:
             data = unpack(rom, e)
             if len(data) != e.size:
-                raise ValueError(f"tamaño {len(data):#x}, se esperaba {e.size:#x}")
+                raise ValueError(f"size {len(data):#x}, expected {e.size:#x}")
         except (ValueError, IndexError, struct.error) as err:
             print(f"ERROR {e.name}: {err}", file=sys.stderr)
             errors += 1
             continue
         (args.out / e.name).write_bytes(data)
 
-    print(f"{len(entries) - errors}/{len(entries)} archivos en {args.out}")
+    print(f"{len(entries) - errors}/{len(entries)} files in {args.out}")
     if errors:
         sys.exit(1)
 

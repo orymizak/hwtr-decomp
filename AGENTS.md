@@ -248,9 +248,11 @@ Each task proposes the final file name in the table below; R1 applies all rename
       `legibility_report.py --check` passes (`0 D_`/`func_`/`unk`/`src/unit_*.c`; only the 6
       RSP microcode offsets inside `assets/rsp_text.bin` remain as `D_` in `symbol_addrs.txt`/
       `undefined_syms.txt`).
-- [ ] **F2** Docs: READMEs (en/es/pt-BR), `METRICS.md`, final `SESSION.md` summary; Spanish
-      history in `SESSION.md`, `MATCH_LOG.md`, other docs and tool messages translated to English; tag
-      `legacy-1.0`.
+- [x] **F2** (2026-12-06) Docs: READMEs (en/es/pt-BR), `METRICS.md`, final `SESSION.md` summary;
+      Spanish history in `SESSION.md`, `MATCH_LOG.md`, other docs (`ASSET_WORK_PLAN.md`,
+      `CREDITS.md`, `MECHANICS.md`, `PS1_XREF.md`, `tools/match/{README,PATTERNS}.md`,
+      `tools/REMASTER_HD.md`) and tool/source comments/messages translated to English
+      (`legibility_report.py`: `0 es`); tag `legacy-1.0`.
 - [ ] **F3** (optional) Absolute zero.
 
 ### After `legacy-1.0`

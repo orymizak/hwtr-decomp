@@ -1,83 +1,83 @@
-# Plan de trabajo de assets
+# Asset Work Plan
 
-Este documento separa los formatos confirmados de los que siguen en análisis.
-Ninguna fase autoriza reemplazar un binario de `assets/files`: las herramientas
-escriben únicamente en `assets/workbench`.
+This document separates confirmed formats from those still under analysis.
+No phase authorizes replacing a binary in `assets/files`: the tools write
+only to `assets/workbench`.
 
-## 1. Texturas y UI — completado para los formatos confirmados
+## 1. Textures and UI — completed for confirmed formats
 
-- Fondos `.BG`: PNG reversible con paleta original.
-- Datos `.CWH`, `.DUP` y tuning: JSON editable y reconstrucción comprobada.
-- Fuente `ACTNFNT.OVL`: atlas PNG RGBA5551 de 124 glifos.
-- `CLOUD*.TEX`, `ENVMAP1.TEX`: PNG con formato documentado.
-- `EFFECTS.TEX`: 30 PNG individuales y atlas; contenedor verificado.
+- `.BG` backgrounds: reversible PNG with original palette.
+- `.CWH`, `.DUP`, and tuning data: editable JSON with verified rebuild.
+- `ACTNFNT.OVL` font: 124-glyph RGBA5551 PNG atlas.
+- `CLOUD*.TEX`, `ENVMAP1.TEX`: PNG with documented format.
+- `EFFECTS.TEX`: 30 individual PNGs and atlas; container verified.
 
-**Verificación:** exportar y revisar los manifiestos de
+**Verification:** export and inspect the manifests in
 `assets/workbench/previews_clean`.
 
-## 2. Objetos `.OBJ` — geometría estática completada
+## 2. `.OBJ` Objects — static geometry completed
 
-- El cargador y el intérprete de comandos del juego fueron usados para
-  recuperar cargas de vértices y triángulos.
-- Los 22 `.OBJ` se exportan a Wavefront OBJ en
+- The game's loader and command interpreter were used to recover vertex and
+  triangle loads.
+- All 22 `.OBJ` files export to Wavefront OBJ in
   `assets/workbench/meshes`.
-- El exportador se niega a emitir una malla si una variante de comando no es
-  compatible, en vez de sustituirla por geometría aproximada.
+- The exporter refuses to emit a mesh if a command variant is unsupported,
+  rather than substituting approximate geometry.
 
-**Herramientas:** `tools/model_command_inspector.py` y
+**Tools:** `tools/model_command_inspector.py` and
 `tools/obj_mesh_export.py`.
 
-## 3. Vehículos `.CAR` — geometría y texturas completadas (falta GLB)
+## 3. `.CAR` Vehicles — geometry and textures completed (GLB pending)
 
-- `tools/model_mesh_export.py` porta `Mesh_FillVtx` (vértices indexados por
-  grupos) y `Mesh_BuildDisplayList` (comandos), y decodifica texturas según
-  `func_8007F61C` (RGBA16, I8, RGBA32, CI8). Sirve para CAR y OBJ; reemplaza a
-  `obj_mesh_export.py`, que leía mal el opcode 2 y la tabla de posiciones.
-- Cada raíz de un CAR es un LOD de carrocería (4) y sus hijas son las ruedas.
-  El OBJ exporta el LOD 0; el JSON conserva todos.
-- Textura 0 = mapa de entorno (`EnvMap_Apply`: `ENVMAP1.TEX` en alta
-  resolución, captura de pantalla en baja), teñido por el color prim: es la
-  pintura del coche.
-- `tools/car_viewer.py` muestra la malla real con texturas, ruedas que giran y
-  selector de LOD (`build/car_viewer.html#NOMBRE`).
-- Pendiente: GLB.
+- `tools/model_mesh_export.py` ports `Mesh_FillVtx` (group-indexed vertices)
+  and `Mesh_BuildDisplayList` (commands), and decodes textures per
+  `Texture_Load` (`func_8007F61C`: RGBA16, I8, RGBA32, CI8). It handles both
+  CAR and OBJ, replacing `obj_mesh_export.py`, which misread opcode 2 and
+  the position table.
+- Each root of a CAR is a body LOD (4) and its children are the wheels.
+  OBJ exports LOD 0; JSON preserves all of them.
+- Texture 0 = environment map (`EnvMap_Apply`: high-res `ENVMAP1.TEX`,
+  low-res screen capture), tinted by the prim color: this is the car's paint.
+- `tools/car_viewer.py` displays the real mesh with textures, spinning
+  wheels, and LOD selector (`build/car_viewer.html#NAME`).
+- Pending: GLB.
 
-**Criterio de aceptación:** cada una de las 41 carrocerías debe abrirse como
-una malla con su número de piezas y sin referencias de vértice fuera de rango.
+**Acceptance criteria:** each of the 41 car bodies must open as a mesh with
+its exact part count and no out-of-range vertex references.
 
-## 4. Edificios `.BLD` — en análisis
+## 4. `.BLD` Buildings — under analysis
 
-- No comparte el contenedor CAR/OBJ ni se exportará como una malla hasta
-  identificar su cargador y sus bloques internos.
-- Primero: mapa de cabecera, referencias, tamaño de bloques y lista de
-  comandos; después: vértices, caras y materiales.
+- Does not share the CAR/OBJ container and will not be exported as a mesh
+  until its loader and internal blocks are identified.
+- First: header map, references, block sizes, and command list; then:
+  vertices, faces, and materials.
 
-**Criterio de aceptación:** un BLD pequeño se abre como GLB y su conteo de
-bloques coincide con el cargador del juego.
+**Acceptance criteria:** a small BLD opens as GLB and its block count matches
+the game's loader.
 
-## 5. Escenarios `.WLD`, `.SCN`, `.SKY` — pendiente después de BLD
+## 5. `.WLD`, `.SCN`, `.SKY` Stages — pending after BLD
 
-- `.WLD`: geometría/base de pista.
-- `.SCN`: instancias y colocación de OBJ/BLD.
-- `.SKY`: capas de cielo.
-- Entregable: visor que componga los cuatro recursos de una pista.
+- `.WLD`: track geometry/base.
+- `.SCN`: OBJ/BLD instances and placement.
+- `.SKY`: sky layers.
+- Deliverable: viewer that composes all four resources of a track.
 
-## 6. Importación y ROM — pendiente después de exportación validada
+## 6. Importing and ROM — pending after validated export
 
-- Crear importador por formato, con comprobación de tamaño, alineación,
-  offsets, paletas y referencias.
-- Recomprimir los formatos LZ requeridos y actualizar la tabla de archivos.
-- Construir y probar la ROM antes de habilitar modificaciones de vehículos.
+- Create a per-format importer checking size, alignment, offsets, palettes,
+  and references.
+- Recompress the required LZ formats and update the file table.
+- Build and test the ROM before enabling vehicle modifications.
 
-## 7. Vehículos custom — último paso
+## 7. Custom Vehicles — final step
 
-Avance: el garaje de `car_viewer.html` edita pintura (colores prim), texturas,
-proporciones y estadísticas; `tools/car_edit_import.py` escribe un `.CAR`
-descomprimido y un `.CWH` nuevos (pintura, texturas y estadísticas; la forma
-aún no). Falta el compresor LZ y la tabla de archivos para meter el `.CAR` en la
-ROM. `car_viewer.py --demo` genera una página sin datos del juego.
+Progress: the `car_viewer.html` garage edits paint (prim colors), textures,
+proportions, and stats; `tools/car_edit_import.py` writes a new uncompressed
+`.CAR` and `.CWH` (paint, textures, and stats; shape not yet). Still needed:
+the LZ compressor and file table update to pack the `.CAR` into the ROM.
+`car_viewer.py --demo` generates a page without game data.
 
-- Plantilla CAR + CWH + textura/paleta.
-- Usar primero slots disponibles.
-- Si se excede el límite, extender tablas y código del juego, seguido de
-  pruebas de selección, carrera, daño, físicas y sonido.
+- CAR + CWH + texture/palette template.
+- Use available slots first.
+- If the limit is exceeded, extend tables and game code, followed by tests
+  for selection, racing, damage, physics, and sound.

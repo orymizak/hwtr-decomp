@@ -15,7 +15,7 @@ ROM, `assets/`, `asm/` or `build/`.
 
 ## Status
 
-The ROM rebuilds identically; the remaining code is still generated assembly.
+The ROM rebuilds byte-for-byte identically, and all 236 units (1,965 functions) match 100.00% in objdiff.
 
 <!-- progress -->
 | Area | Functions | Code bytes | Progress |
@@ -38,7 +38,7 @@ The ROM rebuilds identically; the remaining code is still generated assembly.
   uses its SDK headers (`PR/ultratypes.h`, …).
 - **.rodata:** starts at ROM offset `0x9F3B0` and is split per unit in `asm/data/`. `tools/cc.py` makes the C
   code use those symbols instead of emitting duplicates.
-- **To do:** libc and the hand-written libultra assembly. The game, audio and system code is done.
+- **Legacy 1.0 complete:** game, audio, system, libc (C + KMC runtime `ll.s`), and libultra (ultralib `.s` + C) all match 100%.
 - **Shiftable:** pointers and ROM offsets go through symbols, so code can change size; see
   [docs/SHIFTABILITY.md](docs/SHIFTABILITY.md).
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Prepara las etiquetas de jump tables generadas por splat para binutils 2.6.
+"""Prepares splat-generated jump table labels for binutils 2.6.
 
-binutils 2.6 trata todo símbolo .L como local aunque sea .global, y las tablas en rodata
-quedan en otro objeto cuando su función se incluye desde C con INCLUDE_ASM. Por eso se
-renombran y jlabel pasa a ser global; splat regenera include/labels.inc en cada split.
+binutils 2.6 treats every .L symbol as local even when marked .global, and rodata tables
+end up in a different object when their function is included from C via INCLUDE_ASM.
+So they are renamed and jlabel becomes global; splat regenerates include/labels.inc on each split.
 """
 import glob
 import re
@@ -14,7 +14,7 @@ sources = {path: open(path).read() for path in files}
 labels = set()
 for source in sources.values():
     labels.update(re.findall(r"^\s*jlabel (\.L\w+)", source, re.M))
-    # Una función ya en C no tiene jlabel, pero la tabla de la ROM sigue nombrando sus etiquetas.
+    # A function already in C has no jlabel, but the ROM table still names its labels.
     labels.update(re.findall(r"\.word (\.L\w+)", source))
 
 pattern = re.compile(r"\.L\w+")

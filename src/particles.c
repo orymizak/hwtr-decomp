@@ -287,7 +287,7 @@ void Particles_Draw(ParticlePool *pool, Mtx34f *cam) {
                 dl = gParticleBillboardSetupDL;
                 dl2 = gParticleQuad32DrawDL;
                 /* TODO (Bug potential):
-                Si en la primera partícula activa flags no tiene el bit 0x80 y kind es 0, cur no se inicializa (permanece NULL), provocando una desreferencia de puntero nulo al evaluar cur->kind.
+                If on the first active particle flags lacks bit 0x80 and kind is 0, cur remains NULL, causing a null-pointer dereference when reading cur->width.
                 */
                 if (cur->width == 16) {
                     dl2 = gParticleQuad16DrawDL;
@@ -591,7 +591,7 @@ void Particle_SpawnBurst(Vec3f pos, u32 n, Texture *tex, Vec3f vel) {
     r[2][1] = m.m[2][1];
     r[2][2] = m.m[2][2];
     /* TODO (Clean version): [evaluated 2026-11-18: removing it changes the ROM]
-    La variable local 't' almacena componentes de traslación de la matriz pero su valor nunca se vuelve a leer (código muerto original). Se mantiene para preservar la distribución de registros y stack frame para el match.
+    The local variable 't' stores the matrix translation components, but its value is never read (original dead code). Kept to preserve register allocation and stack frame for matching.
     */
     t.x = m.m[0][3];
     t.y = m.m[1][3];
@@ -629,7 +629,7 @@ void Particle_SpawnBurst(Vec3f pos, u32 n, Texture *tex, Vec3f vel) {
     p.life = 1000;
     p.alpha = 0xFFFF;
     /* TODO (Clean version): [evaluated 2026-11-18: -(x << 8) changes the ROM]
-    Operación con desplazamiento a la izquierda de un número negativo (-((rand() & 3) + 8) << 8). En C limpio se escribiría explícitamente como -(((rand() & 3) + 8) << 8) para evitar depender de precedencia de operadores y comportamiento de shifts negativos. Se mantiene para el match.
+    Left-shift of a negative value (-((rand() & 3) + 8) << 8). Clean C would write -(((rand() & 3) + 8) << 8) to avoid depending on operator precedence and negative shift behavior; kept for matching.
     */
     p.alphaVel = -((rand() & 3) + 8) << 8;
     p.r = 0xDC;

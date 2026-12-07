@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Estado de la descompilación: compila, comprueba la ROM y muestra el avance. No es el juego.
+"""Decompilation status: builds, verifies the ROM, and shows progress. Not the game itself.
 
-python3 main.py                   muestra el estado en texto
-python3 main.py --screenshot a.png  además lo dibuja en un PNG
-python3 main.py --self-test a.json  guarda las comprobaciones (SHA-1 y direcciones finales) en un JSON
-Sale con 1 si la ROM no es idéntica o alguna función no coincide."""
+python3 main.py                     prints status as text
+python3 main.py --screenshot a.png  also renders it to a PNG
+python3 main.py --self-test a.json  writes checks (SHA-1 and final addresses) to JSON
+Exits with 1 if the ROM is not identical or any function fails to match."""
 import hashlib, json, os, re, struct, subprocess, sys, zlib
 from pathlib import Path
 
@@ -14,7 +14,7 @@ WIDTH, HEIGHT, SCALE = 640, 360, 2
 BACKGROUND, TEXT, DIM, BAR, TRACK = (18, 20, 28), (235, 235, 235), (150, 155, 170), (70, 190, 120), (50, 54, 68)
 BAD = (225, 80, 70)
 
-# Letra de 5x7, por columnas, con el bit bajo arriba.
+# 5x7 font, column-major, low bit at the top.
 FONT = {
     " ": "0000000000", "%": "2313086462", "-": "0808080808", ".": "0060600000", "/": "2010080402",
     ":": "0036360000", "0": "3E5149453E", "1": "00427F4000", "2": "4261514946", "3": "2141454B31",
@@ -33,7 +33,7 @@ def run(*cmd):
 
 
 def collect():
-    """Compila y comprueba de verdad; nada de esto se da por supuesto."""
+    """Build and run real checks; nothing here is assumed."""
     built = run("make", "-j8")
     sha1 = hashlib.sha1(ROM.read_bytes()).hexdigest() if ROM.exists() else ""
     funcs = run(sys.executable, "tools/match/verify_funcs.py")
@@ -64,12 +64,12 @@ def draw(state):
             x += 6 * scale
 
     text(20, 18, "HOT WHEELS TURBO RACING N64", scale=3)
-    text(20, 50, "ESTADO DE LA DESCOMPILACION - NO ES EL JUEGO", DIM)
+    text(20, 50, "DECOMPILATION STATUS - NOT THE GAME", DIM)
     y = 84
-    text(20, y, "ROM: " + ("IDENTICA" if state["identical"] else "DISTINTA"), BAR if state["identical"] else BAD)
-    text(240, y, "FUNCIONES: " + ("COINCIDEN" if state["funcs_ok"] else "NO COINCIDEN"), BAR if state["funcs_ok"] else BAD)
+    text(20, y, "ROM: " + ("IDENTICAL" if state["identical"] else "DIFFERENT"), BAR if state["identical"] else BAD)
+    text(240, y, "FUNCTIONS: " + ("MATCHING" if state["funcs_ok"] else "MISMATCH"), BAR if state["funcs_ok"] else BAD)
     y += 24
-    text(20, y, "SHA-1 " + (state["sha1"] or "SIN ROM").upper()[:40], DIM)
+    text(20, y, "SHA-1 " + (state["sha1"] or "NO ROM").upper()[:40], DIM)
     y += 34
     for zone in state["zones"]:
         text(20, y + 4, zone["name"])
@@ -92,10 +92,10 @@ def write_png(path, pixels):
 
 def self_test(path, state, pixels):
     steps = [
-        dict(step="rom", passed=state["identical"], detail=f"SHA-1 {state['sha1'] or 'sin ROM'}"),
-        dict(step="funciones", passed=state["funcs_ok"], detail=state["funcs_text"]),
-        dict(step="estado", passed=bool(state["zones"]) and bytes(BACKGROUND) * (WIDTH * HEIGHT) != bytes(pixels),
-             detail=f"{len(state['zones'])} zonas de avance dibujadas"),
+        dict(step="rom", passed=state["identical"], detail=f"SHA-1 {state['sha1'] or 'no ROM'}"),
+        dict(step="functions", passed=state["funcs_ok"], detail=state["funcs_text"]),
+        dict(step="status", passed=bool(state["zones"]) and bytes(BACKGROUND) * (WIDTH * HEIGHT) != bytes(pixels),
+             detail=f"{len(state['zones'])} progress areas drawn"),
     ]
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(json.dumps(dict(version=1, steps=steps), ensure_ascii=False, indent=2) + "\n")
@@ -110,7 +110,7 @@ def main():
         write_png(args[args.index("--screenshot") + 1], pixels)
     if "--self-test" in args:
         self_test(args[args.index("--self-test") + 1], state, pixels)
-    print("ROM:", "idéntica" if state["identical"] else "distinta", state["sha1"])
+    print("ROM:", "identical" if state["identical"] else "different", state["sha1"])
     print(state["funcs_text"])
     for zone in state["zones"]:
         print(f"{zone['name']:10} {zone['done']:5}/{zone['funcs']:<5} {zone['percent']:6.2f} %")

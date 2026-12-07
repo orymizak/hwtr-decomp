@@ -67,7 +67,7 @@ Memory_Free = 0x800790C4; // type:func
 LZ_Decompress = 0x8007F050; // type:func
 LZ_AdvanceBits = 0x8007F378; // type:func
 
-// libultra: núcleo
+// libultra: core
 osInitialize = 0x800E2E60; // type:func
 osGetMemSize = 0x800E2DC0; // type:func
 __osExceptionPreamble = 0x800E3150; // type:func
@@ -97,7 +97,7 @@ __osSetFpcCsr = 0x800E4D00; // type:func
 __osSetSR = 0x800E4D10; // type:func
 __osSetWatchLo = 0x800E4D20; // type:func
 
-// libultra: hilos, mensajes y tiempo
+// libultra: threads, messages, and time
 osCreateMesgQueue = 0x800DDF20; // type:func
 osJamMesg = 0x800DDF50; // type:func
 osRecvMesg = 0x800DE090; // type:func
@@ -133,7 +133,7 @@ osViSwapBuffer = 0x800E01B0; // type:func
 __osViSwapContext = 0x800E0200; // type:func
 osViBlack = 0x800E0510; // type:func
 
-// libultra: PI, AI, SI, SP y DP
+// libultra: PI, AI, SI, SP, and DP
 osCreatePiManager = 0x800D7D50; // type:func
 __osEPiRawStartDma = 0x800D7EE0; // type:func
 osEPiStartDma = 0x800D80D0; // type:func
@@ -169,7 +169,7 @@ __osSpRawStartDma = 0x800E4DA0; // type:func
 osDpSetNextBuffer = 0x800E4C30; // type:func
 __osDpDeviceBusy = 0x800E6950; // type:func
 
-// libultra: audio y matemáticas
+// libultra: audio and math
 alHeapDBAlloc = 0x800DBCD0; // type:func
 alLink = 0x800DBC3C; // type:func
 alUnlink = 0x800DBC5C; // type:func

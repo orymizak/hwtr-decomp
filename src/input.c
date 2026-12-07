@@ -348,7 +348,7 @@ s32 Input_InitTable(void) {
 }
 
     /* TODO (Clean version): [evaluated 2026-11-18: original behaviour, in the ROM]
-    sysInputGetLayout y sysInputSetLayout se asignan a 0 dos veces mientras que las variables void* no se limpian. (Original behavior.)
+    sysInputGetLayout and sysInputSetLayout are set to NULL twice while the remaining void * variables are not cleared. (Original behavior.)
     */
 s32 Input_ClearTable(void) {
     sysInputIsKeyHeldAny = NULL;
@@ -641,7 +641,7 @@ s32 Input_GetKeyName(u8 ch, s32 slot) {
 }
 
     /* TODO (Clean version): [evaluated 2026-11-18: the else-if chain changes the ROM]
-    Cadena repetitiva de comprobaciones "if (mask == 0 && ...)" para emular selección de prioridad sin ramas else-if. En C limpio se escribiría con una cadena if / else if directa. Se mantiene para el match.
+    Repetitive "if (mask == 0 && ...)" checks emulate priority selection without else-if branches. Clean C would use a direct if / else if chain; kept for matching.
     */
 s32 Input_BindKey(u8 ch, s32 slot) {
     OSContPad pad;
@@ -723,7 +723,7 @@ s32 Input_ResetLayout(s32 arg0) {
 }
 
     /* TODO (Clean version): [evaluated 2026-11-18: without it the stack frame shrinks; kept]
-    Arreglo local "unused[16]" no utilizado, forzado artificialmente para ajustar el tamaño del frame de pila y lograr el match binario. En C limpio debe eliminarse.
+    Unused local "unused[16]" array forces the stack frame size needed for a binary match. Clean C would remove it.
     */
 s32 Input_HasRumble(u8 i) {
     u8 unused[16];
@@ -823,7 +823,7 @@ s32 Rumble_Probe(u8 i) {
 }
 
     /* TODO (Bug potential):
-    Si nuContRmbCheck retorna un estado distinto de 0 y 11 (o si st == 11 pero st != 10 tras nuContPakOpen), s.mode queda sin inicializar en la primera iteración o retiene el valor de una iteración previa, asignando datos no inicializados o desactualizados a gInput.pads[i].pak.
+    If nuContRmbCheck returns a status other than 0 and 11 (or if st == 11 but st != 10 after nuContPakOpen), s.type remains uninitialized on the first iteration or retains the previous iteration's value, assigning uninitialized or stale data to gInput.pads[i].pak.
     */
 s32 Rumble_ProbeAll(void) {
     NUContPakFile s;

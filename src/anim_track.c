@@ -159,10 +159,10 @@ s32 AnimTrack_FindById(s32 id) {
             return i;
         }
     }
-    /* TODO (Bug potential): 
-    Devolver 0 si no se encuentra es ambiguo si el índice 0 es un elemento válido.
-    Idealmente debería retornar -1 (s32) o un código de error, pero se mantiene 
-    para respetar el contrato original de la función.
+    /* TODO (Bug potential):
+    Returning 0 when not found is ambiguous if index 0 is a valid element.
+    Ideally this should return -1 (s32) or an error code, but 0 is kept to
+    preserve the function's original contract.
     */
     return 0;
 }

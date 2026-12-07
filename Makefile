@@ -21,7 +21,7 @@ CFLAGS   := -G0 -mips3 -mgp32 -mfp32 -Iinclude -Itools/ultralib/include
 
 $(BUILD)/src/lz.o: OPTFLAGS := -O0
 $(BUILD)/src/boot.o: OPTFLAGS := -O0
-# __os{Pi,Si}CreateAccessQueue van insertadas en línea en __os{Pi,Si}GetAccess: estos archivos de libultra usan -O3.
+# __os{Pi,Si}CreateAccessQueue are inlined into __os{Pi,Si}GetAccess: these libultra files use -O3.
 $(BUILD)/src/libultra/io/piacs.o: OPTFLAGS := -O3
 $(BUILD)/src/libultra/audio/drvrnew.o: OPTFLAGS := -O3
 $(BUILD)/src/libultra/audio/env.o: OPTFLAGS := -O3
@@ -36,7 +36,7 @@ $(BUILD)/src/libultra/audio/save.o: OPTFLAGS := -O3
 $(BUILD)/src/libultra/audio/resample.o: OPTFLAGS := -O3
 $(BUILD)/src/libultra/audio/auxbus.o: OPTFLAGS := -O3
 $(BUILD)/src/libultra/io/siacs.o: OPTFLAGS := -O3
-# osSpTaskLoad lleva insertado _VirtualToPhysicalTask (estático): -O3.
+# osSpTaskLoad inlines _VirtualToPhysicalTask (static): -O3.
 $(BUILD)/src/libultra/io/sptask.o: OPTFLAGS := -O3
 
 # KMC libc: -O1 (ldiv.c comes from ultralib and uses the default -O2).

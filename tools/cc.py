@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""cc.py <-O2|-O0|...> <src.c> <out.o>: compila con GCC 2.7.2 sin duplicar .rodata.
+"""cc.py <-O2|-O0|...> <src.c> <out.o>: compiles with GCC 2.7.2 without duplicating .rodata.
 
-La ROM enlaza su .rodata desde asm/data/*.rodata.s, de modo que lo que el compilador genera por su
-cuenta (dobles como 2^32 de u32 -> f64 y las tablas de saltos de un switch) no debe volver a emitirse:
-cada función convertida apunta a los símbolos que ya existen, según rodata_refs.txt.
+The ROM links its .rodata from asm/data/*.rodata.s, so anything the compiler emits on its own
+(doubles such as 2^32 for u32 -> f64 and switch jump tables) must not be emitted again:
+each converted function points to the existing symbols, per rodata_refs.txt.
 
-- `li.d $f,VALOR` pasa a `l.d $f,D_xxx`, tras comprobar que la ROM guarda ese valor en D_xxx.
-- La tabla de un switch se quita y sus etiquetas toman el nombre global (jtbl_Lxxx) que espera la tabla de la ROM.
+- `li.d $f,VALUE` becomes `l.d $f,D_xxx`, after verifying the ROM stores that value at D_xxx.
+- Switch tables are stripped and their labels take the global name (jtbl_Lxxx) expected by the ROM table.
 
-Una función sin entrada en rodata_refs.txt se deja tal cual."""
+A function without an entry in rodata_refs.txt is left untouched."""
 import os, re, struct, subprocess, sys, tempfile
 from pathlib import Path
 
@@ -62,11 +62,11 @@ class Refs:
 
 
 def rewrite_function(lines, name, refs, db, blocks=None, used=None):
-    """Devuelve las líneas de la función con sus referencias a .rodata resueltas."""
+    """Return the function's lines with its .rodata references resolved."""
     blocks = blocks if blocks is not None else {}
     used = used if used is not None else set()
     out, i, aliases, tables, k = [], 0, {}, {}, 0
-    # Primero, las tablas de switch.
+    # First, switch tables.
     body = []
     while k < len(lines):
         line = lines[k]
@@ -88,46 +88,46 @@ def rewrite_function(lines, name, refs, db, blocks=None, used=None):
         m = re.match(r"\s*li\.d\s+(\$f?\d+),(\S+)", line)
         if m and float(m.group(2)) != 0.0:
             if i >= len(refs):
-                raise SystemExit(f"{name}: li.d {m.group(2)} sin referencia en rodata_refs.txt")
+                raise SystemExit(f"{name}: li.d {m.group(2)} missing reference in rodata_refs.txt")
             sym = refs[i]
             if not sym.startswith("D_") or db.double_at(sym) != float(m.group(2)):
-                raise SystemExit(f"{name}: li.d {m.group(2)} no coincide con {sym}")
-            # En registros enteros (par $n,$n+1) el ensamblador lo expande como dos lw con un solo lui.
+                raise SystemExit(f"{name}: li.d {m.group(2)} does not match {sym}")
+            # On integer registers ($n,$n+1 pair) the assembler expands this to two lws with one lui.
             out.append(f"\t{'l.d' if m.group(1).startswith('$f') else 'ld'}\t{m.group(1)},{sym}")
             i += 1
             continue
         m = re.match(r"\s*l\.d\s+\$f\d+,(D_[0-9A-F]{8})\b", line)
         if m and i < len(refs) and refs[i] == m.group(1):
             i += 1
-        # Tabla local inicializada (p. ej. un array de dobles): gcc la copia desde .LCn; se usa la de la ROM.
+        # Initialized local table (e.g. an array of doubles): gcc copies it from .LCn; use the ROM's copy.
         m = re.match(r"(\s*la\s+\$\d+,)(\.LC\d+)\s*$", line)
         if m and m.group(2) in blocks:
             if i >= len(refs) or not refs[i].startswith("D_"):
-                raise SystemExit(f"{name}: tabla {m.group(2)} sin referencia en rodata_refs.txt")
+                raise SystemExit(f"{name}: table {m.group(2)} missing reference in rodata_refs.txt")
             sym = refs[i]
             data = blocks[m.group(2)]
             if db.bytes_at(sym, len(data)) != data:
-                raise SystemExit(f"{name}: {m.group(2)} no coincide con {sym}")
+                raise SystemExit(f"{name}: {m.group(2)} does not match {sym}")
             used.add(m.group(2))
             i += 1
             out.append(f"{m.group(1)}{sym}")
             continue
-        # Con la base de la tabla sacada del bucle, gcc la carga con `la $r,.Ln` en vez de `lw $r,.Ln($x)`.
+        # When the table base is hoisted out of the loop, gcc loads it with `la $r,.Ln` instead of `lw $r,.Ln($x)`.
         m = re.match(r"(\s*la\s+\$\d+,)(\.L\w+)()\s*$", line)
         if not (m and m.group(2) in tables):
             m = re.match(r"(\s*lw\s+\$\d+,)(\.L\w+)(\(\$\d+\))", line)
         if m and m.group(2) in tables:
             if i >= len(refs) or not refs[i].startswith("jtbl_"):
-                raise SystemExit(f"{name}: tabla de saltos sin referencia en rodata_refs.txt")
+                raise SystemExit(f"{name}: jump table missing reference in rodata_refs.txt")
             sym = refs[i]
             i += 1
             rom_table = db.table(sym)
             words = tables[m.group(2)]
             if len(rom_table) < len(words):
-                raise SystemExit(f"{name}: la tabla {sym} tiene {len(rom_table)} entradas, el switch {len(words)}")
+                raise SystemExit(f"{name}: table {sym} has {len(rom_table)} entries, switch has {len(words)}")
             for ours, theirs in zip(words, rom_table):
                 if aliases.setdefault(ours, theirs) != theirs:
-                    raise SystemExit(f"{name}: la tabla {sym} no tiene la forma del switch")
+                    raise SystemExit(f"{name}: table {sym} does not match switch shape")
             out.append(f"{m.group(1)}{sym}{m.group(3)}")
             continue
         out.append(line)
@@ -141,7 +141,7 @@ def rewrite_function(lines, name, refs, db, blocks=None, used=None):
 
 
 def data_blocks(lines):
-    """{.LCn: bytes} de los bloques de .word/.byte que gcc emite para inicializar arrays locales."""
+    """{.LCn: bytes} for .word/.byte blocks emitted by gcc to initialize local arrays."""
     blocks, current = {}, None
     for line in lines:
         m = re.match(r"(\.LC\d+):\s*$", line)
@@ -200,7 +200,7 @@ def rewrite(text, db):
 
 
 def compile_c(opt, src, obj, db=None):
-    """Devuelve (código de salida, stderr)."""
+    """Return (exit_code, stderr)."""
     db = db or Refs()
     fd, tmp = tempfile.mkstemp(suffix=".s", dir=os.path.dirname(os.path.abspath(obj)))
     os.close(fd)
@@ -216,7 +216,7 @@ def compile_c(opt, src, obj, db=None):
         r = subprocess.run(cmd + ["-c", "-o", str(obj), tmp], capture_output=True, text=True)
         return r.returncode, r.stderr
     finally:
-        # gcc borra su salida si falla
+        # gcc deletes its output on failure
         if os.path.exists(tmp):
             os.unlink(tmp)
 
