@@ -19,20 +19,24 @@ tools/ultralib/
 tools/objdiff-cli
 IDEAS.md
 SESSION.md
+AGENTS.md
+ASSET_WORK_PLAN.md
+CREDITS.md
+MATCH_LOG.md
+MECHANICS.md
+mechanics.json
+METRICS.md
+PS1_XREF.md
+main.py
+objdiff.json
+docs/
+report/
+.githooks/
+.github/
 android/
-# tools/: only the scripts needed by the build, pre-commit hook and CI are tracked
+# tools/: only the scripts needed by the build
 tools/*
 !tools/cc.py
 !tools/fix_jump_labels.py
 !tools/extract_files.py
-!tools/progress.py
-!tools/objdiff_report.py
-!tools/treemap.py
-!tools/check_no_asm.py
 !tools/prune_undefined_syms.py
-!tools/check_shiftability.py
-!tools/legibility_report.py
-!tools/match/
-tools/match/*
-!tools/match/verify_funcs.py
-!tools/asm_allowlist.txt

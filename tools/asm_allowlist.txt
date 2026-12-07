@@ -1,4 +1,0 @@
-# Match debt: inline asm that predates tools/check_no_asm.py.
-# One line per hit: <path><TAB><normalized code>. Only ever delete lines.
-src/file_table.c	register s32 offset asm("$16");
-src/file_table.c	register s32 temp asm("$2");
