@@ -4,8 +4,6 @@
 
 [![Progreso](https://bytematch.dev/orymizak/hwtr-decomp.svg)](https://bytematch.dev/orymizak/hwtr-decomp)
 
-[<img src="report/us/units.svg" width="1024" height="320" alt="Mapa de progreso: un bloque por función, agrupado por unidad; verde es C emparejado, gris sigue en ensamblador">](https://bytematch.dev/orymizak/hwtr-decomp)
-
 Reconstrucción en C del código de *Hot Wheels Turbo Racing* para Nintendo 64. El objetivo es que el
 código compile a una ROM idéntica byte a byte a la original.
 
