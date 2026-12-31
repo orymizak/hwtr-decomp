@@ -1,5 +1,7 @@
 # Hot Wheels Turbo Racing (N64, EUA): descompilação
 
+# Jogue agora em https://orymizak.com/hwtr!
+
 [English](README.md) | [Español](README.es.md) | **Português (Brasil)**
 
 [![Progresso](https://bytematch.dev/orymizak/hwtr-decomp.svg)](https://bytematch.dev/orymizak/hwtr-decomp)
